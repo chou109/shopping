@@ -1,0 +1,64 @@
+.support-page {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  width: 100%;
+  height: var(--viewport-height, 100dvh);
+  padding: 14px clamp(12px, 4vw, 56px) max(14px, env(safe-area-inset-bottom));
+  background: var(--shop-page);
+  color: var(--shop-ink);
+  font-size: 14px;
+}
+
+.support-page > * {
+  width: 100%;
+  max-width: 1320px;
+  margin-inline: auto;
+}
+
+.support-page .support-surface {
+  min-width: 0;
+  min-height: 0;
+  border: 1px solid var(--shop-line);
+  border-radius: var(--shop-radius);
+  background: var(--shop-surface);
+  box-shadow: var(--shop-shadow);
+}
+
+.support-page .support-thread {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+}
+
+.support-page .support-body {
+  max-width: 880px;
+  margin-inline: auto;
+  padding: clamp(14px, 3vw, 32px);
+}
+
+.support-page .support-send {
+  flex: none;
+  min-height: 38px;
+  padding: 6px 13px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--shop-accent);
+  color: #fff;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.support-page .support-send:disabled {
+  background: var(--shop-page);
+  color: var(--shop-muted);
+  cursor: default;
+}
+
+@media (max-width: 580px) {
+  .support-page { gap: 8px; padding: 8px 8px max(8px, env(safe-area-inset-bottom)); }
+  .support-page textarea { font-size: 16px; }
+}

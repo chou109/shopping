@@ -293,7 +293,7 @@ defineExpose({
 }
 
 .product-item:focus-visible {
-  outline: 3px solid #ff5500;
+  outline: 3px solid var(--shop-accent);
   outline-offset: 3px;
   border-radius: 12px;
 }
@@ -415,7 +415,7 @@ defineExpose({
 }
 
 .product-category {
-  color: #409eff;
+  color: var(--shop-accent);
 }
 
 .product-sales {
@@ -479,7 +479,7 @@ defineExpose({
   padding: 15px 25px;
   background: #f0f9ff;
   border-radius: 25px;
-  color: #409eff;
+  color: var(--shop-accent);
   font-size: 14px;
 }
 

@@ -1,0 +1,102 @@
+html:root {
+  --shop-accent: #bf452e;
+  --shop-accent-strong: #9d3423;
+  --shop-accent-soft: #fbede8;
+  --shop-accent-line: #efd0c6;
+  --shop-ink: #252a31;
+  --shop-muted: #5d6775;
+  --shop-line: #e5e9ee;
+  --shop-surface: #fff;
+  --shop-page: #f5f6f8;
+  --shop-radius: 12px;
+  --shop-shadow: 0 6px 24px rgb(36 45 56 / .065);
+
+  --el-color-primary: var(--shop-accent);
+  --el-color-primary-dark-2: var(--shop-accent-strong);
+  --el-color-primary-light-3: #d07967;
+  --el-color-primary-light-5: #dfa295;
+  --el-color-primary-light-7: #ecd0c8;
+  --el-color-primary-light-8: #f4ded8;
+  --el-color-primary-light-9: var(--shop-accent-soft);
+  --el-text-color-primary: var(--shop-ink);
+  --el-text-color-regular: #434c58;
+  --el-text-color-secondary: var(--shop-muted);
+  --el-border-color: var(--shop-line);
+  --el-border-radius-base: 8px;
+  --el-fill-color-light: var(--shop-page);
+}
+
+html :focus-visible {
+  outline: 2px solid var(--shop-accent);
+  outline-offset: 2px;
+}
+
+html #nprogress .bar {
+  background: var(--shop-accent);
+}
+
+html #nprogress .peg {
+  box-shadow: 0 0 10px var(--shop-accent);
+}
+
+html #nprogress .spinner-icon {
+  border-top-color: var(--shop-accent);
+  border-left-color: var(--shop-accent);
+}
+
+.auth-page {
+  display: grid;
+  place-items: center;
+  min-height: 100dvh;
+  padding: 20px 14px max(24px, env(safe-area-inset-bottom));
+  color: var(--shop-ink);
+  background: radial-gradient(ellipse at 26% 0%, var(--shop-accent-soft), transparent 55%), var(--shop-page);
+}
+
+.auth-card {
+  width: min(100%, 410px);
+  padding: clamp(16px, 4vw, 30px);
+  border: 1px solid var(--shop-line);
+  border-radius: var(--shop-radius);
+  background: var(--shop-surface);
+  box-shadow: var(--shop-shadow);
+}
+
+.auth-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 14px;
+  color: var(--shop-accent-strong);
+  font-size: 14px;
+  font-weight: 650;
+}
+
+.auth-brand img { width: 28px; height: 28px; object-fit: contain; }
+.auth-title { margin: 0 0 16px; font-size: clamp(20px, 5vw, 25px); line-height: 1.2; }
+.auth-card :is(.el-form-item, .form-item) { margin-bottom: 16px; }
+.auth-card .el-input { --el-input-height: 40px; }
+.auth-card .el-checkbox { margin-bottom: 12px; }
+.auth-card .auth-submit { width: 100%; min-height: 40px; }
+.auth-card .auth-switch { margin: 10px 0 0; text-align: center; color: var(--shop-muted); font-size: 13px; }
+.auth-card .auth-switch a { color: var(--shop-accent-strong); text-decoration: underline; text-underline-offset: 2px; }
+.auth-captcha { display: grid; grid-template-columns: minmax(0, 1fr) minmax(82px, 110px); gap: 8px; width: 100%; }
+.auth-captcha button { min-height: 40px; border: 1px solid var(--shop-line); border-radius: 8px; background: var(--shop-page); color: var(--shop-muted); padding: 0; cursor: pointer; }
+.auth-captcha button img { display: block; width: 100%; height: 38px; object-fit: contain; }
+.auth-captcha button span { font-size: 12px; }
+
+.el-dialog {
+  max-width: calc(100vw - 24px);
+  border-radius: var(--shop-radius);
+}
+
+@media (max-width: 580px) {
+  .auth-card :is(input, .el-input__inner) { font-size: 16px; }
+  .el-dialog {
+    --el-dialog-padding-primary: 12px;
+    margin-top: 7dvh;
+  }
+}
+
+.status-page p { color: var(--shop-muted); }
+.status-page a { color: var(--shop-accent-strong); font-weight: 600; text-decoration: underline; text-underline-offset: 2px; }

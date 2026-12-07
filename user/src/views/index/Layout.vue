@@ -130,7 +130,7 @@ const handleSearch = () => {
 /* 导航栏样式 */
 .nav-header {
   width: 100%;
-  background: linear-gradient(135deg, #ff5500 0%, #ff9900 100%);
+  background: var(--shop-accent);
   padding: 10px 0;
   box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
 }
@@ -156,7 +156,7 @@ const handleSearch = () => {
 }
 
 .logo a:focus-visible {
-  outline: 3px solid #409eff;
+  outline: 3px solid var(--shop-accent);
   outline-offset: 3px;
 }
 
@@ -166,7 +166,7 @@ const handleSearch = () => {
 
 .header-search .wrapper {
   height: 40px;
-  border: 2px solid #409eff;
+  border: 2px solid var(--shop-accent);
   border-radius: 20px;
   display: flex;
   align-items: center;
@@ -176,8 +176,8 @@ const handleSearch = () => {
 }
 
 .header-search .wrapper:hover {
-  border-color: #66b1ff;
-  box-shadow: 0 0 8px rgba(64, 158, 255, 0.3);
+  border-color: var(--shop-accent-strong);
+  box-shadow: 0 0 8px var(--shop-accent-line);
 }
 
 .header-search input {
@@ -198,7 +198,7 @@ const handleSearch = () => {
 .header-search button {
   width: 80px;
   height: 100%;
-  background: #409eff;
+  background: var(--shop-accent);
   color: white;
   text-decoration: none;
   display: flex;
@@ -212,7 +212,7 @@ const handleSearch = () => {
 }
 
 .header-search button:hover {
-  background: #66b1ff;
+  background: var(--shop-accent-strong);
 }
 
 .header-search button:focus-visible {
@@ -233,7 +233,7 @@ const handleSearch = () => {
 /* 页脚样式 - 修改为与导航栏相同风格 */
 .home-footer {
   width: 100%;
-  background: linear-gradient(135deg, #ff5500 0%, #ff9900 100%);
+  background: var(--shop-accent);
   color: #fff;
   padding: 40px 0 20px;
   box-shadow: 0 -2px 10px rgba(0, 0, 0, 0.1);
@@ -276,7 +276,7 @@ const handleSearch = () => {
   display: flex;
   align-items: center;
   justify-content: center;
-  color: #409eff;
+  color: var(--shop-accent);
 }
 
 .service-icon svg {
@@ -340,7 +340,7 @@ const handleSearch = () => {
 }
 
 .footer-link:hover {
-  color: #409eff;
+  color: var(--shop-accent);
 }
 
 .link-divider {

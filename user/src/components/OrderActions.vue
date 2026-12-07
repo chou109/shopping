@@ -50,9 +50,12 @@ const actions = computed(() => getOrderActions(props.order))
 <style scoped>
 .order-actions {
   display: flex;
-  gap: 10px;
+  flex-wrap: wrap;
+  gap: 6px;
   align-items: center;
 }
+
+.order-actions > .el-button { margin: 0; }
 
 .no-refund-tip {
   color: #909399;

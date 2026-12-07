@@ -1,115 +1,105 @@
 <template>
-  <div class="register-container">
-    <div class="header">
-      <img src="@/assets/logo/logo.png" class="logo" alt="" aria-hidden="true" />
-      <div class="title">网购商城 - 用户注册</div>
-    </div>
+  <main class="auth-page">
+    <form class="auth-card" @submit.prevent="handleRegister">
+      <RouterLink to="/index" class="auth-brand"><img src="@/assets/logo/logo.png" alt="" />ESHOP 商城</RouterLink>
+      <h1 class="auth-title">注册商城账号</h1>
 
-    <div class="register-box">
-      <img src="@/assets/images/login-sub-bg.webp" class="sub-bg" alt="" aria-hidden="true" />
-
-      <form class="register-form" @submit.prevent="handleRegister">
-        <h3 class="title">用户注册</h3>
-
-        <!-- 用户名 -->
-        <div class="form-item">
-          <div class="input-wrapper">
-            <el-icon class="input-icon">
-              <User />
-            </el-icon>
-            <input ref="usernameInput" v-model="registerForm.username" type="text" aria-label="用户名" placeholder="请输入用户名（2-20位字符）"
-              :disabled="loading" @input="onUsernameInput" autocomplete="username" class="custom-input" />
-          </div>
-          <div v-if="errors.username" class="error-message">{{ errors.username }}</div>
+      <!-- 用户名 -->
+      <div class="form-item">
+        <div class="input-wrapper">
+          <el-icon class="input-icon">
+            <User />
+          </el-icon>
+          <input ref="usernameInput" v-model="registerForm.username" type="text" aria-label="用户名" placeholder="请输入用户名（2-20位字符）"
+            :disabled="loading" @input="onUsernameInput" autocomplete="username" class="custom-input" />
         </div>
+        <div v-if="errors.username" class="error-message">{{ errors.username }}</div>
+      </div>
 
-        <!-- 密码 -->
-        <div class="form-item">
-          <div class="input-wrapper">
-            <el-icon class="input-icon">
-              <Lock />
-            </el-icon>
-            <input ref="passwordInput" v-model="registerForm.password" :type="showPassword ? 'text' : 'password'"
-              aria-label="密码"
-              placeholder="请输入密码（5-20位字符）" :disabled="loading" @input="onPasswordInput" autocomplete="new-password"
-              class="custom-input" />
-            <button type="button" class="password-toggle" :aria-label="showPassword ? '隐藏密码' : '显示密码'"
-              :aria-pressed="showPassword" @click="showPassword = !showPassword">
-              <el-icon><Hide v-if="showPassword" /><View v-else /></el-icon>
-            </button>
-          </div>
-          <div v-if="errors.password" class="error-message">{{ errors.password }}</div>
-        </div>
-
-        <!-- 确认密码 -->
-        <div class="form-item">
-          <div class="input-wrapper">
-            <el-icon class="input-icon">
-              <Lock />
-            </el-icon>
-            <input ref="confirmPasswordInput" v-model="registerForm.confirmPassword"
-              :type="showConfirmPassword ? 'text' : 'password'" aria-label="确认密码"
-              placeholder="请再次输入密码" :disabled="loading"
-              @input="onConfirmPasswordInput" autocomplete="new-password" class="custom-input" />
-            <button type="button" class="password-toggle" :aria-label="showConfirmPassword ? '隐藏确认密码' : '显示确认密码'"
-              :aria-pressed="showConfirmPassword" @click="showConfirmPassword = !showConfirmPassword">
-              <el-icon><Hide v-if="showConfirmPassword" /><View v-else /></el-icon>
-            </button>
-          </div>
-          <div v-if="errors.confirmPassword" class="error-message">{{ errors.confirmPassword }}</div>
-        </div>
-
-        <!-- 验证码 -->
-        <div v-if="captchaEnabled" class="form-item">
-          <div class="code-container">
-            <div class="input-wrapper" style="width: 65%;">
-              <el-icon class="input-icon">
-                <Key />
-              </el-icon>
-              <input ref="codeInput" v-model="registerForm.code" type="text" aria-label="验证码" placeholder="请输入验证码" :disabled="loading"
-                @input="onCodeInput" autocomplete="off" class="custom-input" />
-            </div>
-            <div class="register-code">
-              <button type="button" class="register-code-button" aria-label="刷新验证码"
-                :disabled="loading" :title="loading ? '正在加载...' : '点击刷新验证码'" @click="getCode">
-                <img :src="codeUrl" alt="验证码" class="register-code-img" />
-              </button>
-            </div>
-          </div>
-          <div v-if="errors.code" class="error-message">{{ errors.code }}</div>
-        </div>
-
-        <!-- 协议 -->
-        <div class="form-item">
-          <div class="agreement-checkbox">
-            <label class="agreement-control">
-              <input type="checkbox" v-model="registerForm.agreed" :disabled="loading" class="checkbox-input" />
-              <span class="checkbox-custom"></span>
-              我已阅读并同意
-            </label>
-            <button type="button" class="agreement-link" @click="showAgreement">《用户注册协议》</button>
-          </div>
-        </div>
-
-        <!-- 注册按钮 -->
-        <div class="form-item" style="width:100%;">
-          <button type="submit" :disabled="loading || !registerForm.agreed" class="register-button"
-            :class="{ 'loading': loading }">
-            <span v-if="!loading">立即注册</span>
-            <span v-else class="loading-text">
-              <span class="loading-spinner"></span>注册中...
-            </span>
+      <!-- 密码 -->
+      <div class="form-item">
+        <div class="input-wrapper">
+          <el-icon class="input-icon">
+            <Lock />
+          </el-icon>
+          <input ref="passwordInput" v-model="registerForm.password" :type="showPassword ? 'text' : 'password'"
+            aria-label="密码"
+            placeholder="请输入密码（5-20位字符）" :disabled="loading" @input="onPasswordInput" autocomplete="new-password"
+            class="custom-input" />
+          <button type="button" class="password-toggle" :aria-label="showPassword ? '隐藏密码' : '显示密码'"
+            :aria-pressed="showPassword" @click="showPassword = !showPassword">
+            <el-icon><Hide v-if="showPassword" /><View v-else /></el-icon>
           </button>
         </div>
+        <div v-if="errors.password" class="error-message">{{ errors.password }}</div>
+      </div>
 
-        <!-- 登录链接 -->
-        <div class="login-link">
-          已有账号？
-          <router-link to="/login">立即登录</router-link>
+      <!-- 确认密码 -->
+      <div class="form-item">
+        <div class="input-wrapper">
+          <el-icon class="input-icon">
+            <Lock />
+          </el-icon>
+          <input ref="confirmPasswordInput" v-model="registerForm.confirmPassword"
+            :type="showConfirmPassword ? 'text' : 'password'" aria-label="确认密码"
+            placeholder="请再次输入密码" :disabled="loading"
+            @input="onConfirmPasswordInput" autocomplete="new-password" class="custom-input" />
+          <button type="button" class="password-toggle" :aria-label="showConfirmPassword ? '隐藏确认密码' : '显示确认密码'"
+            :aria-pressed="showConfirmPassword" @click="showConfirmPassword = !showConfirmPassword">
+            <el-icon><Hide v-if="showConfirmPassword" /><View v-else /></el-icon>
+          </button>
         </div>
-      </form>
-    </div>
-  </div>
+        <div v-if="errors.confirmPassword" class="error-message">{{ errors.confirmPassword }}</div>
+      </div>
+
+      <!-- 验证码 -->
+      <div v-if="captchaEnabled" class="form-item">
+        <div class="auth-captcha">
+          <div class="input-wrapper">
+            <el-icon class="input-icon">
+              <Key />
+            </el-icon>
+            <input ref="codeInput" v-model="registerForm.code" type="text" aria-label="验证码" placeholder="请输入验证码" :disabled="loading"
+              @input="onCodeInput" autocomplete="off" class="custom-input" />
+          </div>
+            <button type="button" class="register-code-button" aria-label="刷新验证码"
+              :disabled="loading" :title="loading ? '正在加载...' : '点击刷新验证码'" @click="getCode">
+              <img v-if="codeUrl" :src="codeUrl" alt="验证码" />
+              <span v-else>重新加载</span>
+            </button>
+        </div>
+        <div v-if="errors.code" class="error-message">{{ errors.code }}</div>
+      </div>
+
+      <!-- 协议 -->
+      <div class="form-item">
+        <div class="agreement-checkbox">
+          <label class="agreement-control">
+            <input type="checkbox" v-model="registerForm.agreed" :disabled="loading" class="checkbox-input" />
+            我已阅读并同意
+          </label>
+          <button type="button" class="agreement-link" @click="showAgreement">《用户注册协议》</button>
+        </div>
+      </div>
+
+      <!-- 注册按钮 -->
+      <div class="form-item" style="width:100%;">
+        <button type="submit" :disabled="loading || !registerForm.agreed" class="register-button"
+          :class="{ 'loading': loading }">
+          <span v-if="!loading">立即注册</span>
+          <span v-else class="loading-text">
+            <span class="loading-spinner"></span>注册中...
+          </span>
+        </button>
+      </div>
+
+      <!-- 登录链接 -->
+      <div class="auth-switch">
+        已有账号？
+        <router-link to="/login">立即登录</router-link>
+      </div>
+    </form>
+  </main>
 </template>
 
 <script setup>
@@ -318,111 +308,15 @@ async function handleRegister() {
   }
 }
 
-// 初始化验证码
-onMounted(() => {
-  getCode()
-
-  // 添加全局样式，防止输入被阻止
-  const style = document.createElement('style')
-  style.textContent = `
-    /* 防止输入被阻止 */
-    .custom-input {
-      caret-color: #409EFF !important;
-      user-select: text !important;
-      -webkit-user-select: text !important;
-      -moz-user-select: text !important;
-      -ms-user-select: text !important;
-    }
-    
-    /* 移除可能干扰的样式 */
-    .register-form input {
-      all: unset;
-    }
-    
-    /* 确保输入框可输入 */
-    .register-form input[type="text"],
-    .register-form input[type="password"] {
-      -webkit-user-modify: read-write-plaintext-only !important;
-      user-modify: read-write !important;
-    }
-  `
-  document.head.appendChild(style)
-})
+onMounted(getCode)
 </script>
 
 <style scoped>
-.register-container {
-  min-height: 100vh;
-  background-color: #f5f5f5;
-  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
-}
-
-.header {
-  width: 100%;
-  height: 60px;
-  display: flex;
-  align-items: center;
-  background: white;
-  box-shadow: 0 2px 12px 0 rgba(0, 0, 0, .1);
-}
-
-.header .logo {
-  width: 36px;
-  height: 36px;
-  margin-left: 30px;
-  margin-right: 10px;
-}
-
-.header .title {
-  font-size: 24px;
-  font-weight: bold;
-  color: #222222;
-}
-
-.register-box {
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  min-height: calc(100vh - 60px);
-  background-image: url("@/assets/images/login-bg.png");
-  background-size: cover;
-  position: relative;
-}
-
-.sub-bg {
-  width: 30%;
-  position: absolute;
-  left: 20%;
-  top: 20%;
-}
-
-.register-form {
-  margin-left: 500px;
-  border-radius: 6px;
-  background: #ffffff;
-  width: 400px;
-  padding: 25px;
-  box-shadow: 0 2px 12px 0 rgba(0, 0, 0, .1);
-}
-
-.register-form .title {
-  margin: 0px auto 30px auto;
-  text-align: center;
-  color: #707070;
-  font-size: 20px;
-  font-weight: 500;
-}
-
-.form-item {
-  margin-bottom: 22px;
-  position: relative;
-}
-
 .input-wrapper {
   position: relative;
-  height: 40px;
-  border: 1px solid #dcdfe6;
-  border-radius: 20px;
+  min-height: 40px;
+  border: 1px solid var(--shop-line);
+  border-radius: 8px;
   display: flex;
   align-items: center;
   padding: 0 15px;
@@ -430,8 +324,8 @@ onMounted(() => {
 }
 
 .input-wrapper:focus-within {
-  border-color: #409EFF;
-  box-shadow: 0 0 0 1px #409EFF;
+  border-color: var(--shop-accent);
+  box-shadow: 0 0 0 1px var(--shop-accent);
 }
 
 .input-icon {
@@ -441,9 +335,11 @@ onMounted(() => {
 
 .custom-input {
   flex: 1;
-  height: 100%;
+  min-width: 0;
+  min-height: 38px;
   border: none;
   outline: none;
+  caret-color: var(--shop-accent);
   font-size: 14px;
   color: #606266;
   background: transparent;
@@ -462,8 +358,7 @@ onMounted(() => {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  position: absolute;
-  right: 15px;
+  flex: none;
   width: 32px;
   height: 32px;
   padding: 0;
@@ -476,51 +371,13 @@ onMounted(() => {
 }
 
 .password-toggle:hover {
-  color: #409EFF;
+  color: var(--shop-accent);
 }
 
 .password-toggle:focus-visible {
   border-radius: 4px;
-  outline: 2px solid #409EFF;
+  outline: 2px solid var(--shop-accent);
   outline-offset: 2px;
-}
-
-.code-container {
-  display: flex;
-  gap: 5%;
-  align-items: center;
-}
-
-.register-code {
-  width: 30%;
-  height: 40px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.register-code-img {
-  height: 100%;
-  border-radius: 4px;
-  border: 1px solid #dcdfe6;
-  transition: all 0.3s ease;
-}
-
-.register-code-button {
-  height: 100%;
-  padding: 0;
-  border: 0;
-  background: transparent;
-  cursor: pointer;
-}
-
-.register-code-button:focus-visible {
-  outline: 3px solid #409eff;
-  outline-offset: 2px;
-}
-
-.register-code-img:hover {
-  border-color: #409EFF;
 }
 
 .error-message {
@@ -532,6 +389,7 @@ onMounted(() => {
 
 .agreement-checkbox {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   font-size: 14px;
   color: #606266;
@@ -544,51 +402,15 @@ onMounted(() => {
 }
 
 .checkbox-input {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  padding: 0;
-  margin: -1px;
-  overflow: hidden;
-  clip: rect(0, 0, 0, 0);
-  white-space: nowrap;
-  border: 0;
-}
-
-.checkbox-custom {
   width: 16px;
   height: 16px;
-  border: 1px solid #dcdfe6;
-  border-radius: 3px;
-  margin-right: 8px;
-  position: relative;
-  transition: all 0.3s ease;
-}
-
-.checkbox-input:checked+.checkbox-custom {
-  background-color: #409EFF;
-  border-color: #409EFF;
-}
-
-.checkbox-input:checked+.checkbox-custom::after {
-  content: '';
-  position: absolute;
-  left: 5px;
-  top: 1px;
-  width: 4px;
-  height: 8px;
-  border: solid white;
-  border-width: 0 2px 2px 0;
-  transform: rotate(45deg);
-}
-
-.checkbox-input:focus-visible + .checkbox-custom {
-  outline: 2px solid #409EFF;
-  outline-offset: 2px;
+  margin: 0 8px 0 0;
+  accent-color: var(--shop-accent);
+  cursor: pointer;
 }
 
 .agreement-link {
-  color: #409EFF;
+  color: var(--shop-accent);
   margin-left: 4px;
   padding: 0;
   border: 0;
@@ -598,7 +420,7 @@ onMounted(() => {
 }
 
 .agreement-link:focus-visible {
-  outline: 2px solid #409EFF;
+  outline: 2px solid var(--shop-accent);
   outline-offset: 2px;
 }
 
@@ -609,18 +431,18 @@ onMounted(() => {
 .register-button {
   width: 100%;
   height: 40px;
-  background: #409EFF;
+  background: var(--shop-accent);
   color: white;
   border: none;
-  border-radius: 20px;
-  font-size: 16px;
-  font-weight: 500;
+  border-radius: 8px;
+  font-size: 14px;
+  font-weight: 600;
   cursor: pointer;
   transition: all 0.3s ease;
 }
 
 .register-button:hover:not(:disabled) {
-  background: #66b1ff;
+  background: var(--shop-accent-strong);
   transform: translateY(-1px);
 }
 
@@ -655,21 +477,4 @@ onMounted(() => {
   }
 }
 
-.login-link {
-  text-align: center;
-  margin-top: 25px;
-  color: #666;
-  font-size: 14px;
-}
-
-.login-link a {
-  color: #409EFF;
-  text-decoration: none;
-  margin-left: 5px;
-  font-weight: 500;
-}
-
-.login-link a:hover {
-  text-decoration: underline;
-}
 </style>

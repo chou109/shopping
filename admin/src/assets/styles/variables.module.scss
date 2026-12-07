@@ -9,17 +9,17 @@ $yellow: #FEC171;
 $panGreen: #30B08F;
 
 // 默认菜单主题风格
-$base-menu-color: #bfcbd9;
+$base-menu-color: #e1d7d3;
 $base-menu-color-active: #f4f4f5;
-$base-menu-background: #304156;
+$base-menu-background: #302a28;
 $base-logo-title-color: #ffffff;
 
 $base-menu-light-color: rgba(0, 0, 0, 0.7);
 $base-menu-light-background: #ffffff;
 $base-logo-light-title-color: #001529;
 
-$base-sub-menu-background: #1f2d3d;
-$base-sub-menu-hover: #001528;
+$base-sub-menu-background: #251f1d;
+$base-sub-menu-hover: #352b27;
 
 // 自定义暗色菜单风格
 /**
@@ -33,10 +33,10 @@ $base-menu-light-background:#ffffff;
 $base-logo-light-title-color: #001529;
 
 $base-sub-menu-background:#000c17;
-$base-sub-menu-hover:#001528;
+$base-sub-menu-hover:#352b27;
 */
 
-$color-primary: #409EFF;
+$color-primary: var(--shop-accent);
 $color-success: #67C23A;
 $color-warning: #E6A23C;
 $color-danger: #F56C6C;

@@ -3,7 +3,7 @@
     <div id="app">
       <router-view />
       <!-- 右侧固定侧边栏 -->
-      <FixedSidebar v-if="$route.name !== 'Chat'" />
+      <FixedSidebar v-if="!$route.meta.hideQuickNav" />
     </div>
   </el-config-provider>
 </template>
@@ -38,7 +38,7 @@ body,
   padding: 0;
   height: 100%;
   min-height: 100vh;
-  background-color: #f5f5f5;
+  background-color: var(--shop-page);
   width: 100%;
   font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
 }
@@ -211,7 +211,7 @@ img {
   display: flex;
   flex-direction: column;
   line-height: 1.6;
-  color: #333;
-  background-color: #f5f5f5;
+  color: var(--shop-ink);
+  background-color: var(--shop-page);
 }
 </style>

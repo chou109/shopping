@@ -76,15 +76,10 @@
 
                   <!-- 数量控制 -->
                   <div class="quantity-control">
-                    <el-button size="small" :disabled="quantitySavingIds.has(item.id) || item.quantity <= 1 || cartItemStock(item) === 0 || cartInteractionLocked" @click="decreaseQuantity(item)">
-                      -
-                    </el-button>
-                    <el-input-number v-model="item.quantity" :min="1" :max="cartItemStock(item) ?? 999" :disabled="quantitySavingIds.has(item.id) || cartItemStock(item) === 0 || cartInteractionLocked" size="small"
-                      controls-position="right" @change="updateQuantity(item)" />
-                    <el-button size="small" :disabled="quantitySavingIds.has(item.id) || (cartItemStock(item) != null && item.quantity >= cartItemStock(item)) || cartInteractionLocked"
-                      @click="increaseQuantity(item)">
-                      +
-                    </el-button>
+                    <el-input-number :model-value="item.quantity" :min="1" :precision="0" :max="Math.max(1, cartItemStock(item) ?? 999)"
+                      :aria-label="`${item.productName}的数量`"
+                      :disabled="quantitySavingIds.has(item.id) || cartItemStock(item) === 0 || cartInteractionLocked"
+                      size="small" @change="updateQuantity(item, $event)" />
                   </div>
 
                   <!-- 小计 -->
@@ -136,7 +131,7 @@
             </div>
 
             <div class="checkout-actions">
-              <el-button type="danger" size="large" class="checkout-btn"
+              <el-button type="primary" size="large" class="checkout-btn"
                 :disabled="selectedCount === 0 || hasMultipleSelectedShops || checkoutPreparing || checkoutInFlight || cartMutationInFlight"
                 :loading="checkoutPreparing"
                 @click="handleCheckout">
@@ -337,43 +332,9 @@ const handleItemSelect = async (item) => {
   }
 }
 
-// 增加数量
-const increaseQuantity = async (item) => {
-  if (cartInteractionLocked.value || quantitySavingIds.value.has(item.id)) return
-  const stockLimit = cartItemStock(item) ?? 999
-  if (item.quantity >= stockLimit) {
-    ElMessage.warning('库存不足')
-    return
-  }
-
-  item.quantity++
-  await updateCartItem(item)
-}
-
-// 减少数量
-const decreaseQuantity = async (item) => {
-  if (cartInteractionLocked.value || quantitySavingIds.value.has(item.id)) return
-  if (item.quantity <= 1) {
-    return
-  }
-
-  item.quantity--
-  await updateCartItem(item)
-}
-
-// 更新数量
-const updateQuantity = async (item) => {
-  if (cartInteractionLocked.value || quantitySavingIds.value.has(item.id)) return
-  if (item.quantity < 1) {
-    item.quantity = 1
-  }
-
-  const stockLimit = cartItemStock(item) ?? 999
-  if (item.quantity > stockLimit) {
-    item.quantity = stockLimit
-    ElMessage.warning('库存不足')
-  }
-
+const updateQuantity = async (item, quantity) => {
+  if (cartInteractionLocked.value || quantitySavingIds.value.has(item.id) || !Number.isSafeInteger(quantity)) return
+  item.quantity = quantity
   await updateCartItem(item)
 }
 
@@ -763,7 +724,7 @@ onMounted(() => {
 }
 
 .cart-item.selected {
-  background-color: #fffaf0;
+  background-color: var(--shop-accent-soft);
 }
 
 .item-select {
@@ -792,14 +753,14 @@ onMounted(() => {
 
 .item-image:focus-visible,
 .product-name-link:focus-visible {
-  outline: 3px solid #ee0a24;
+  outline: 3px solid var(--shop-accent-strong);
   outline-offset: 3px;
 }
 
 .item-image img {
   width: 100%;
   height: 100%;
-  object-fit: cover;
+  object-fit: contain;
 }
 
 .item-info {
@@ -821,7 +782,7 @@ onMounted(() => {
 }
 
 .product-name:hover {
-  color: #ff5500;
+  color: var(--shop-accent);
 }
 
 .product-name-link {
@@ -830,7 +791,7 @@ onMounted(() => {
 }
 
 .product-name-link:hover {
-  color: #ff5500;
+  color: var(--shop-accent);
 }
 
 .product-subtitle {
@@ -866,7 +827,7 @@ onMounted(() => {
 .current-price {
   font-size: 16px;
   font-weight: 600;
-  color: #ff5500;
+  color: var(--shop-accent);
 }
 
 .quantity {
@@ -959,7 +920,7 @@ onMounted(() => {
 }
 
 .total-amount {
-  color: #ff5500;
+  color: var(--shop-accent);
   font-size: 18px;
 }
 
@@ -992,79 +953,34 @@ onMounted(() => {
   text-align: center;
 }
 
-/* 响应式设计 */
-@media (max-width: 992px) {
-  .cart-container {
-    flex-direction: column;
-  }
-
-  .checkout-section {
-    width: 100%;
-    position: static;
-  }
+@media (max-width: 1180px) {
+  .cart-container { flex-direction: column; gap: 12px; }
+  .cart-list-section, .checkout-section { width: 100%; }
+  .checkout-section { position: static; }
+  .checkout-panel { display: grid; grid-template-columns: minmax(0, 1fr) minmax(140px, 210px); align-items: end; }
+  .panel-header, .multi-shop-alert { grid-column: 1 / -1; }
+  .checkout-actions, .price-details { padding: 12px; }
 }
 
-@media (max-width: 768px) {
-  .page-header {
-    flex-direction: column;
-    gap: 15px;
-    align-items: flex-start;
-  }
-
-  .cart-item {
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 15px;
-  }
-
-  .item-content {
-    width: 100%;
-    flex-wrap: wrap;
-  }
-
-  .item-info {
-    margin-right: 0;
-    margin-bottom: 10px;
-  }
-
-  .item-controls {
-    flex-direction: row;
-    justify-content: space-between;
-    width: 100%;
-    align-items: center;
-  }
-
-  .item-actions {
-    flex-direction: row;
-    width: 100%;
-    justify-content: flex-end;
-    gap: 15px;
-  }
-}
-
-@media (max-width: 480px) {
-  .cart-content {
-    padding: 0 10px;
-  }
-
-  .cart-toolbar {
-    flex-direction: column;
-    gap: 10px;
-    align-items: flex-start;
-  }
-
-  .toolbar-right {
-    align-self: flex-end;
-  }
-
-  .item-content {
-    gap: 10px;
-  }
-
-  .item-image {
-    width: 60px;
-    height: 60px;
-  }
+@media (max-width: 680px) {
+  .cart-content { padding: 0; }
+  .cart-toolbar, .cart-item { padding: 10px; }
+  .cart-toolbar, .toolbar-left { gap: 6px; }
+  .cart-item { align-items: start; }
+  .item-select { margin-right: 7px; }
+  .item-content { display: grid; grid-template-columns: 52px minmax(0, 1fr); gap: 8px; }
+  .item-image { width: 52px; height: 52px; }
+  .item-info { margin: 0; }
+  .product-name { font-size: 13px; white-space: normal; overflow-wrap: anywhere; }
+  .item-controls, .item-actions { grid-column: 1 / -1; flex-flow: row wrap; gap: 6px; min-width: 0; }
+  .item-controls { justify-content: space-between; }
+  .item-actions { justify-content: end; }
+  .total-price { min-width: 0; }
+  .price-details, .checkout-actions { min-width: 0; }
+  .checkout-panel { grid-template-columns: minmax(0, 1fr) minmax(100px, .8fr); }
+  .checkout-btn { height: 38px; font-size: 13px; }
+  .security-tips { font-size: 11px; }
+  .total-amount { font-size: 15px; }
 }
 
 /* 抽奖弹窗样式 */
@@ -1099,7 +1015,7 @@ onMounted(() => {
 
 .lottery-drawing .drawing-text {
   font-size: 18px;
-  color: #ff5000;
+  color: var(--shop-accent);
   font-weight: bold;
 }
 

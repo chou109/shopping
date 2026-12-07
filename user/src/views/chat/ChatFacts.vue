@@ -66,22 +66,22 @@ const useFallback = event => {
 .facts-group { display: grid; gap: 8px; min-width: 0; }
 .facts-group + .facts-group { margin-top: 20px; }
 .facts-heading { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
-.facts-heading h3 { margin: 0; font-size: 14px; color: #282522; }
-.facts-heading span, .facts-note { margin: 0; color: #706963; font-size: 12px; }
+.facts-heading h3 { margin: 0; font-size: 14px; color: var(--shop-ink); }
+.facts-heading span, .facts-note { margin: 0; color: var(--shop-muted); font-size: 12px; }
 .catalog-card {
   display: grid; grid-template-columns: 48px minmax(0, 1fr) auto; align-items: center; gap: 10px;
-  padding: 7px; border: 1px solid #e8e1db; border-radius: 10px; background: #fff; color: #282522; text-decoration: none;
+  padding: 7px; border: 1px solid var(--shop-line); border-radius: 10px; background: #fff; color: var(--shop-ink); text-decoration: none;
 }
-.catalog-card:hover { border-color: #ce6b49; }
-.catalog-card img { width: 48px; height: 48px; object-fit: contain; background: #f7f5f2; border-radius: 6px; }
+.catalog-card:hover { border-color: var(--shop-accent); }
+.catalog-card img { width: 48px; height: 48px; object-fit: contain; background: var(--shop-page); border-radius: 6px; }
 .catalog-copy { display: grid; gap: 2px; min-width: 0; }
 .catalog-copy strong { font-size: 13px; line-height: 1.3; overflow-wrap: anywhere; }
-.catalog-copy span { color: #615952; font-size: 12px; }
-.catalog-copy b, .catalog-all, .fact-source a { color: #a33c25; }
-.catalog-arrow { padding: 2px 4px; color: #7d6d63; }
+.catalog-copy span { color: var(--shop-muted); font-size: 12px; }
+.catalog-copy b, .catalog-all, .fact-source a { color: var(--shop-accent-strong); }
+.catalog-arrow { padding: 2px 4px; color: var(--shop-muted); }
 .catalog-all { font-size: 13px; font-weight: 600; width: fit-content; padding: 4px 0; }
-.fact-source, .fact-order { padding: 9px 10px; border: 1px solid #e8e1db; border-radius: 8px; background: #fff; font-size: 13px; }
+.fact-source, .fact-order { padding: 9px 10px; border: 1px solid var(--shop-line); border-radius: 8px; background: #fff; font-size: 13px; }
 .fact-source summary { cursor: pointer; overflow-wrap: anywhere; }
-.fact-source p { white-space: pre-wrap; overflow-wrap: anywhere; margin: 6px 0 0; color: #5f564e; }
+.fact-source p { white-space: pre-wrap; overflow-wrap: anywhere; margin: 6px 0 0; color: var(--shop-muted); }
 .fact-order { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 5px; }
 </style>

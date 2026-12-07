@@ -273,10 +273,10 @@ h1 { margin: 0; font-size: clamp(19px, 2vw, 25px); overflow-wrap: anywhere; }
 .catalog-controls :is(input, select) { width: 100%; min-width: 0; padding: 5px 8px; }
 .catalog-controls button, .catalog-pagination button { padding: 5px 12px; cursor: pointer; }
 .catalog-controls button:disabled, .catalog-pagination button:disabled { cursor: default; opacity: .45; }
-.catalog-controls .primary-action { background: #c13c24; color: #fff; border-color: #c13c24; }
+.catalog-controls .primary-action { background: var(--shop-accent); color: #fff; border-color: var(--shop-accent); }
 .catalog-bar, .catalog-filters, .search-constraints { grid-column: 1 / -1; }
 .catalog-bar, .result-types, .search-constraints { display: flex; flex-wrap: wrap; gap: 8px; }
-.result-types [aria-pressed="true"], .search-constraints button { background: #fff0e9; border-color: #f4c4b2; color: #9b351f; }
+.result-types [aria-pressed="true"], .search-constraints button { background: var(--shop-accent-soft); border-color: var(--shop-accent-line); color: var(--shop-accent-strong); }
 .search-constraints button { min-height: 30px; }
 .catalog-filters { display: flex; gap: 10px; align-items: end; }
 .catalog-filters label { display: grid; gap: 4px; flex: 1 1 0; min-width: 0; max-width: 235px; font-size: 13px; }
@@ -285,7 +285,7 @@ h1 { margin: 0; font-size: clamp(19px, 2vw, 25px); overflow-wrap: anywhere; }
 .result-count { margin: 0 0 12px; color: #556171; font-size: 13px; }
 .catalog-results h2 { margin: 0 0 8px; font-size: 16px; }
 .product-item, .shop-card { color: inherit; text-decoration: none; min-width: 0; }
-.product-item:focus-visible, .shop-card:focus-visible { outline: 2px solid #c13c24; outline-offset: 3px; border-radius: 10px; }
+.product-item:focus-visible, .shop-card:focus-visible { outline: 2px solid var(--shop-accent); outline-offset: 3px; border-radius: 10px; }
 .product-card { height: 100%; overflow: hidden; }
 .product-image img { display: block; width: 100%; height: 100%; object-fit: contain; }
 .product-name { margin-top: 0; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow-wrap: anywhere; }

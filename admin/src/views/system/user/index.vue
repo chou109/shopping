@@ -46,7 +46,7 @@
                      v-hasPermi="['system:user:add']">新增</el-button>
                </el-col>
                <el-col :span="1.5">
-                  <el-button type="success" plain icon="Edit" :disabled="single" @click="handleUpdate"
+                  <el-button icon="Edit" :disabled="single" @click="handleUpdate"
                      v-hasPermi="['system:user:edit']">修改</el-button>
                </el-col>
                <el-col :span="1.5">
@@ -56,11 +56,11 @@
                      v-hasPermi="['system:user:remove']">删除</el-button>
                </el-col>
                <el-col :span="1.5">
-                  <el-button type="info" plain icon="Upload" @click="handleImport"
+                  <el-button icon="Upload" @click="handleImport"
                      v-hasPermi="['system:user:import']">导入</el-button>
                </el-col>
                <el-col :span="1.5">
-                  <el-button type="warning" plain icon="Download" @click="handleExport"
+                  <el-button icon="Download" @click="handleExport"
                      v-hasPermi="['system:user:export']">导出</el-button>
                </el-col>
                <right-toolbar v-model:showSearch="showSearch" @queryTable="getList" :columns="columns"></right-toolbar>

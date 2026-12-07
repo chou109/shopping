@@ -44,7 +44,7 @@
         <el-button type="primary" plain icon="Plus" @click="handleAdd" v-hasPermi="['online:mb:add']">新增</el-button>
       </el-col>
       <el-col :span="1.5">
-        <el-button type="success" plain icon="Edit" :disabled="single" @click="handleUpdate"
+        <el-button icon="Edit" :disabled="single" @click="handleUpdate"
           v-hasPermi="['online:mb:edit']">修改</el-button>
       </el-col>
       <el-col :span="1.5">
@@ -52,7 +52,7 @@
           v-hasPermi="['online:mb:remove']">删除</el-button>
       </el-col>
       <el-col :span="1.5">
-        <el-button type="warning" plain icon="Download" @click="handleExport"
+        <el-button icon="Download" @click="handleExport"
           v-hasPermi="['online:mb:export']">导出</el-button>
       </el-col>
       <right-toolbar v-model:showSearch="showSearch" @queryTable="getList"></right-toolbar>

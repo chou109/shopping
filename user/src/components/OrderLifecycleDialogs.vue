@@ -109,7 +109,7 @@ const emit = defineEmits([
 }
 
 .pay-dialog-content strong {
-  color: #ff5000;
+  color: var(--shop-accent);
   font-size: 24px;
 }
 </style>

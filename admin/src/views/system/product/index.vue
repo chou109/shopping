@@ -96,11 +96,11 @@
     <div class="toolbar-wrapper">
       <div class="action-buttons">
         <el-button type="primary" plain icon="Plus" @click="handleAdd" v-hasPermi="['system:product:add']">新增</el-button>
-        <el-button type="success" plain icon="Edit" :disabled="single" @click="handleUpdate" v-hasPermi="['system:product:edit']">修改</el-button>
+        <el-button icon="Edit" :disabled="single" @click="handleUpdate" v-hasPermi="['system:product:edit']">修改</el-button>
         <el-button type="danger" plain icon="Delete"
           :disabled="multiple || deletingProductIds.size > 0 || statusUpdatingIds.size > 0 || hotUpdatingIds.size > 0"
           :loading="deletingProductIds.size > 0" @click="handleDelete" v-hasPermi="['system:product:remove']">删除</el-button>
-        <el-button type="warning" plain icon="Download" @click="handleExport" v-hasPermi="['system:product:export']">导出</el-button>
+        <el-button icon="Download" @click="handleExport" v-hasPermi="['system:product:export']">导出</el-button>
       </div>
       <right-toolbar v-model:showSearch="showSearch" @queryTable="getList"></right-toolbar>
     </div>

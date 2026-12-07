@@ -127,7 +127,7 @@ onMounted(() => {
   margin: 0;
   line-height: 1.2;
   display: inline-block;
-  background: linear-gradient(135deg, #ff5500 0%, #ff9900 100%);
+  background: var(--shop-accent);
   -webkit-background-clip: text;
   -webkit-text-fill-color: transparent;
   background-clip: text;
@@ -142,7 +142,7 @@ onMounted(() => {
   transform: translateX(-50%);
   width: 60px;
   height: 3px;
-  background: linear-gradient(135deg, #ff5500 0%, #ff9900 100%);
+  background: var(--shop-accent);
   border-radius: 2px;
 }
 
@@ -157,7 +157,7 @@ onMounted(() => {
 }
 
 .view-more:hover {
-  color: #ff5500 !important;
+  color: var(--shop-accent) !important;
   transform: translateY(-50%) translateX(5px);
 }
 
@@ -177,7 +177,7 @@ onMounted(() => {
 }
 
 .product-item:focus-visible {
-  outline: 3px solid #ff6034;
+  outline: 3px solid var(--shop-accent);
   outline-offset: 3px;
   border-radius: 8px;
 }

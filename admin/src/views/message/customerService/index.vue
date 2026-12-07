@@ -1,5 +1,5 @@
 <template>
-  <div class="customer-service-admin">
+  <div class="app-container customer-service-admin" :class="{ 'has-session': currentSession }">
     <!-- 左侧会话列表 -->
     <div class="session-list-panel">
       <div class="panel-header">
@@ -10,7 +10,7 @@
           客服消息
         </h3>
         <el-badge :value="totalUnreadCount" :hidden="totalUnreadCount === 0" class="unread-total">
-          <el-button type="primary" size="small" @click="refreshSessions" :loading="loadingSession">
+          <el-button type="primary" size="small" aria-label="刷新会话" @click="refreshSessions" :loading="loadingSession">
             <el-icon>
               <Refresh />
             </el-icon>
@@ -19,7 +19,7 @@
       </div>
 
       <div class="session-list" v-loading="loadingSession">
-        <button v-for="session in sessionList" :key="session.sessionId" type="button"
+        <button v-for="session in sessionList" :key="session.sessionId" type="button" :disabled="sending"
           :class="['session-item', { active: currentSession?.sessionId === session.sessionId }]"
           :aria-pressed="currentSession?.sessionId === session.sessionId"
           :aria-label="`打开与${session.userName || '用户'}的会话，未读${session.unreadCount || 0}条`"
@@ -68,6 +68,7 @@
       <template v-else>
         <!-- 聊天头部 -->
         <div class="chat-header">
+          <el-button class="back-to-sessions" link type="primary" :disabled="sending" @click="currentSession = null">← 会话列表</el-button>
           <div class="chat-user-info">
             <el-avatar :size="40" :src="currentSession.userAvatar">
               <el-icon>
@@ -227,7 +228,10 @@ const refreshSessions = () => {
 
 // 选择会话
 const selectSession = async (session) => {
-  if (currentSession.value?.sessionId !== session.sessionId) inputMessage.value = ''
+  if (currentSession.value?.sessionId !== session.sessionId) {
+    inputMessage.value = ''
+    messageList.value = []
+  }
   currentSession.value = session
   const loaded = await loadMessages(session.sessionId)
   // 标记为已读
@@ -273,7 +277,7 @@ const loadMessages = async (sessionId) => {
 
 // 发送回复
 const sendReply = async () => {
-  if (!inputMessage.value.trim() || !currentSession.value || sending.value) return
+  if (!inputMessage.value.trim() || !currentSession.value || sending.value || loadingMessages.value) return
 
   const content = inputMessage.value.trim()
   const sessionId = currentSession.value.sessionId
@@ -443,18 +447,24 @@ onUnmounted(() => {
 
 <style scoped lang="scss">
 .customer-service-admin {
-  display: flex;
-  height: calc(100vh - 84px);
-  background: #f5f5f5;
+  display: grid;
+  grid-template-columns: minmax(200px, 28%) minmax(0, 1fr);
+  min-height: 440px;
+  height: calc(100dvh - 118px);
+  overflow: hidden;
+  padding: 0;
 }
 
-/* 左侧会话列表 */
-.session-list-panel {
-  width: 320px;
-  background: white;
-  border-right: 1px solid #e8e8e8;
+.session-list-panel, .chat-panel {
   display: flex;
   flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  background: var(--shop-surface);
+}
+
+.session-list-panel {
+  border-right: 1px solid var(--shop-line);
 }
 
 .panel-header {
@@ -496,13 +506,13 @@ onUnmounted(() => {
   }
 
   &.active {
-    background: #fff5f0;
-    border-left: 3px solid #ff5500;
+    background: var(--shop-accent-soft);
+    border-left: 3px solid var(--shop-accent);
   }
 }
 
 .session-item:focus-visible {
-  outline: 2px solid #ff5500;
+  outline: 2px solid var(--shop-accent);
   outline-offset: -2px;
 }
 
@@ -562,13 +572,6 @@ onUnmounted(() => {
 }
 
 /* 右侧聊天区域 */
-.chat-panel {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  background: white;
-}
-
 .no-session-selected {
   flex: 1;
   display: flex;
@@ -582,10 +585,14 @@ onUnmounted(() => {
 }
 
 .chat-header {
-  padding: 15px 20px;
-  border-bottom: 1px solid #e8e8e8;
-  background: #fafafa;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 16px;
+  border-bottom: 1px solid var(--shop-line);
 }
+
+.chat-header .back-to-sessions { display: none; }
 
 .chat-user-info {
   display: flex;
@@ -612,7 +619,9 @@ onUnmounted(() => {
 /* 消息列表 */
 .message-list {
   flex: 1;
+  min-height: 0;
   overflow-y: auto;
+  overscroll-behavior: contain;
   padding: 20px;
 }
 
@@ -644,7 +653,8 @@ onUnmounted(() => {
 }
 
 .bubble {
-  max-width: 60%;
+  max-width: min(80%, 640px);
+  min-width: 0;
   padding: 10px 15px;
   border-radius: 8px;
 }
@@ -655,8 +665,8 @@ onUnmounted(() => {
 }
 
 .admin-message .bubble {
-  background: #ff5500;
-  color: white;
+  background: var(--shop-accent-soft);
+  color: var(--shop-ink);
   border-bottom-right-radius: 2px;
 }
 
@@ -673,17 +683,18 @@ onUnmounted(() => {
 }
 
 .admin-message .sender-info {
-  color: rgba(255, 255, 255, 0.8);
+  color: var(--shop-accent-strong);
 }
 
 .text {
   font-size: 14px;
   line-height: 1.5;
-  word-break: break-word;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
 
 .admin-avatar {
-  background: linear-gradient(135deg, #ff5500 0%, #ff9900 100%);
+  background: var(--shop-accent);
 }
 
 /* 输入区域 */
@@ -716,13 +727,13 @@ onUnmounted(() => {
   cursor: pointer;
 
   &:hover {
-    border-color: #c6e2ff;
-    color: #409eff;
-    background: #ecf5ff;
+    border-color: var(--shop-accent-line);
+    color: var(--shop-accent);
+    background: var(--shop-accent-soft);
   }
 
   &:focus-visible {
-    outline: 2px solid #409eff;
+    outline: 2px solid var(--shop-accent);
     outline-offset: 2px;
   }
 }
@@ -747,5 +758,17 @@ onUnmounted(() => {
 .char-count {
   font-size: 12px;
   color: #999;
+}
+
+@media (max-width: 900px) {
+  .customer-service-admin { grid-template-columns: minmax(0, 1fr); }
+  .session-list-panel { border-right: 0; }
+  .customer-service-admin:not(.has-session) .chat-panel,
+  .customer-service-admin.has-session .session-list-panel { display: none; }
+  .chat-header .back-to-sessions { display: inline-flex; }
+  .panel-header, .chat-header, .message-list, .input-area { padding: 10px; }
+  .quick-replies { flex-wrap: nowrap; overflow-x: auto; padding: 4px; }
+  .quick-replies > * { flex: none; }
+  .input-wrapper :deep(textarea) { font-size: 16px; }
 }
 </style>

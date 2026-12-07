@@ -328,7 +328,7 @@ watch(() => route.query.id, () => {
 }
 
 .shop-header {
-  background: linear-gradient(135deg, #ff6b35 0%, #ff8c42 100%);
+  background: linear-gradient(135deg, var(--shop-accent) 0%, #ff8c42 100%);
 
   .shop-banner {
     max-width: 1200px;
@@ -584,7 +584,7 @@ watch(() => route.query.id, () => {
         color: #fff;
 
         &.hot {
-          background: #ff4757;
+          background: var(--shop-accent);
         }
       }
     }
@@ -623,7 +623,7 @@ watch(() => route.query.id, () => {
       .current-price {
         font-size: 18px;
         font-weight: 600;
-        color: #ff4757;
+        color: var(--shop-accent);
       }
 
       .original-price {
@@ -704,7 +704,7 @@ watch(() => route.query.id, () => {
       .item-price {
         font-size: 20px;
         font-weight: 600;
-        color: #ff4757;
+        color: var(--shop-accent);
       }
 
       .item-sales,

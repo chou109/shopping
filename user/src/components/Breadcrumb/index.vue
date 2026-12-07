@@ -122,12 +122,12 @@ export default {
 
     .home-icon {
       font-size: 16px;
-      color: #ff6b35;
+      color: var(--shop-accent);
     }
 
     &:hover {
       background: rgba(255, 107, 53, 0.08);
-      color: #ff6b35;
+      color: var(--shop-accent);
     }
   }
 
@@ -146,7 +146,7 @@ export default {
 
     &:hover {
       background: rgba(255, 107, 53, 0.08);
-      color: #ff6b35;
+      color: var(--shop-accent);
     }
   }
 
@@ -166,7 +166,7 @@ export default {
       transform: translateY(-50%);
       width: 3px;
       height: 14px;
-      background: #ff6b35;
+      background: var(--shop-accent);
       border-radius: 2px;
     }
   }

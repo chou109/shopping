@@ -130,6 +130,7 @@
                 @delete="handleDeleteOrder"
               />
             </div>
+            <RouterLink class="order-help" :to="{ path: '/customer-service', query: { receiverId: 1, shopName: '平台客服' } }">咨询订单客服</RouterLink>
           </div>
         </div>
       </div>
@@ -137,7 +138,7 @@
       <!-- 分页 -->
       <div class="pagination-container" v-if="total > pageSize">
         <el-pagination v-model:current-page="pageNum" v-model:page-size="pageSize" :total="total"
-          :page-sizes="[10, 20, 50]" layout="total, sizes, prev, pager, next, jumper" @size-change="handleSizeChange"
+          :page-sizes="[10, 20, 50]" layout="prev, pager, next, total" :pager-count="5" @size-change="handleSizeChange"
           @current-change="handleCurrentChange" />
       </div>
     </div>
@@ -518,13 +519,13 @@ onMounted(() => {
 }
 
 .status-wait-pay {
-  color: #ff5000;
-  background: #fff7f5;
+  color: var(--shop-accent);
+  background: var(--shop-accent-soft);
 }
 
 .status-wait-ship {
-  color: #409eff;
-  background: #ecf5ff;
+  color: var(--shop-accent);
+  background: var(--shop-accent-soft);
 }
 
 .status-wait-receive {
@@ -533,8 +534,8 @@ onMounted(() => {
 }
 
 .status-wait-review {
-  color: #9c27b0;
-  background: #f3e5f5;
+  color: var(--shop-accent-strong);
+  background: var(--shop-accent-soft);
 }
 
 .status-completed {
@@ -569,7 +570,7 @@ onMounted(() => {
 }
 
 .product-item:focus-visible {
-  outline: 2px solid #409eff;
+  outline: 2px solid var(--shop-accent);
   outline-offset: 2px;
 }
 
@@ -588,7 +589,7 @@ onMounted(() => {
 .product-image img {
   width: 100%;
   height: 100%;
-  object-fit: cover;
+  object-fit: contain;
 }
 
 .product-info {
@@ -635,7 +636,7 @@ onMounted(() => {
 }
 
 .product-subtotal {
-  color: #ff5000;
+  color: var(--shop-accent);
   font-size: 14px;
   font-weight: 600;
   min-width: 100px;
@@ -658,7 +659,7 @@ onMounted(() => {
 }
 
 .order-address .el-icon {
-  color: #ff5000;
+  color: var(--shop-accent);
 }
 
 .address-detail {
@@ -678,12 +679,12 @@ onMounted(() => {
 }
 
 .total-info .count {
-  color: #ff5000;
+  color: var(--shop-accent);
   font-weight: 600;
 }
 
 .total-info .total-price {
-  color: #ff5000;
+  color: var(--shop-accent);
   font-size: 18px;
   font-weight: 700;
 }
@@ -697,4 +698,20 @@ onMounted(() => {
   border-radius: 8px;
 }
 
+.order-help { display: inline-block; margin-top: 6px; color: var(--shop-accent-strong); font-size: 13px; }
+.order-help:hover { text-decoration: underline; }
+.order-info, .order-address, .order-summary { flex-wrap: wrap; gap: 8px; min-width: 0; overflow-wrap: anywhere; }
+.order-header { flex-wrap: wrap; gap: 8px; }
+@media (max-width: 768px) {
+  .order-header, .order-footer, .order-products { padding: 9px; }
+  .product-item { display: grid; grid-template-columns: 54px minmax(0, 1fr) auto; padding: 5px; gap: 6px; }
+  .product-image { width: 54px; height: 54px; grid-row: span 2; }
+  .product-price { min-width: 0; grid-column: 2; text-align: left; }
+  .product-subtotal { min-width: 0; grid-column: 3; grid-row: 2; }
+  .product-info { grid-column: 2 / -1; }
+  .order-no, .order-time, .order-status, .total-info { font-size: 12px; }
+  .total-info .total-price { font-size: 15px; }
+  .pagination-container { padding-inline: 0; }
+  .pagination-container :deep(.el-pagination) { flex-wrap: wrap; justify-content: center; }
+}
 </style>

@@ -19,27 +19,26 @@ export const constantRoutes = [
   {
     path: '/login',
     component: () => import('@/views/login'),
-    hidden: true
+    hidden: true,
+    meta: { hideQuickNav: true }
   },
   {
     path: '/register',
     component: () => import('@/views/register'),
-    hidden: true
-  },
-  {
-    path: '/qq-callback',
-    component: () => import('@/views/qq-callback'),
-    hidden: true
+    hidden: true,
+    meta: { hideQuickNav: true }
   },
   {
     path: "/:pathMatch(.*)*",
     component: () => import('@/views/error/404'),
-    hidden: true
+    hidden: true,
+    meta: { hideQuickNav: true }
   },
   {
     path: '/401',
     component: () => import('@/views/error/401'),
-    hidden: true
+    hidden: true,
+    meta: { hideQuickNav: true }
   },
   {
     path: '',
@@ -66,6 +65,7 @@ export const constantRoutes = [
         meta: {
           title: '逛逛',
           icon: 'chat-dot-round',
+          hideQuickNav: true,
           requiresAuth: true
         }
       }
@@ -83,6 +83,7 @@ export const constantRoutes = [
         meta: {
           title: '人工客服',
           icon: 'service',
+          hideQuickNav: true,
           requiresAuth: true
         }
       }

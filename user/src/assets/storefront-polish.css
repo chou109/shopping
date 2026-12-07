@@ -1,16 +1,3 @@
-:root {
-  --shop-accent: #e85d3f;
-  --shop-accent-strong: #d94a31;
-  --shop-accent-soft: #fff1ec;
-  --shop-ink: #252a31;
-  --shop-muted: #78808b;
-  --shop-line: #e9edf1;
-  --shop-surface: #fff;
-  --shop-page: #f5f6f8;
-  --shop-radius: 12px;
-  --shop-shadow: 0 8px 26px rgba(31, 41, 55, .06);
-}
-
 html,
 body,
 #app {
@@ -768,17 +755,7 @@ body {
   font-size: 19px;
 }
 
-#app .user-center .user-main {
-  grid-template-columns: 210px minmax(0, 1fr);
-  gap: 16px;
-}
-
 /* 登录、注册、客服等其余路由共享容器边距和表单密度。 */
-#app .register-container,
-#app .login {
-  font-size: 14px;
-}
-
 #app .el-button,
 #app .el-input,
 #app .el-select,
@@ -890,7 +867,7 @@ body {
 }
 
 @media (max-width: 768px) {
-  #app::after {
+  #app:has(> .fixed-sidebar)::after {
     content: '';
     display: block;
     height: 68px;
@@ -1257,25 +1234,6 @@ body {
   #app .filter-stats {
     flex-wrap: wrap;
     justify-content: flex-start;
-  }
-
-  #app .user-center .user-main {
-    grid-template-columns: 1fr;
-  }
-
-  #app .user-center .user-sidebar {
-    position: static;
-    width: 100%;
-  }
-
-  #app .user-center .sidebar-nav ul {
-    display: flex;
-    flex-wrap: nowrap;
-    overflow-x: auto;
-  }
-
-  #app .user-center .sidebar-nav li {
-    flex: 0 0 auto;
   }
 
   #app .main-footer {

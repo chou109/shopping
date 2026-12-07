@@ -141,7 +141,7 @@
 /** 表格更多操作下拉样式 */
 .el-table .el-dropdown-link {
 	cursor: pointer;
-	color: #409EFF;
+	color: var(--shop-accent);
 	margin-left: 10px;
 }
 

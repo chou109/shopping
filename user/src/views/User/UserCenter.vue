@@ -7,9 +7,6 @@
           <div class="avatar-box" role="button" tabindex="0" aria-label="打开个人资料"
             @click="goToProfile" @keydown.enter.prevent="goToProfile" @keydown.space.prevent="goToProfile">
             <img :src="avatarUrl" alt="头像" class="header-avatar" />
-            <div class="avatar-overlay">
-              <span>个人中心</span>
-            </div>
           </div>
           <div class="user-text">
             <div class="user-nickname">{{ userInfo.name || '用户' }}</div>
@@ -28,32 +25,30 @@
     </div>
 
     <!-- 主体内容 -->
-    <div class="user-main" ref="mainRef">
+    <div class="user-main">
       <!-- 左侧导航 -->
-      <div class="user-sidebar" ref="sidebarRef">
+      <div class="user-sidebar">
         <nav class="sidebar-nav">
           <ul>
-            <li v-for="item in navItems" :key="item.key" :class="{ active: activeNav === item.key }"
-              role="button" tabindex="0" :aria-current="activeNav === item.key ? 'page' : undefined"
-              @click="switchNav(item)" @keydown.enter.prevent="switchNav(item)"
-              @keydown.space.prevent="switchNav(item)">
-              <el-icon class="nav-icon">
-                <component :is="item.icon" />
-              </el-icon>
-              <span class="nav-text">{{ item.text }}</span>
-              <span v-if="getBadgeCount(item.key)" class="sidebar-badge">
-                {{ formatCount(getBadgeCount(item.key)) }}
-              </span>
+            <li v-for="item in navItems" :key="item.key" :class="{ active: activeNav === item.key }">
+              <RouterLink :to="item.route" :aria-current="activeNav === item.key ? 'page' : undefined">
+                <el-icon class="nav-icon">
+                  <component :is="item.icon" />
+                </el-icon>
+                <span class="nav-text">{{ item.text }}</span>
+                <span v-if="getBadgeCount(item.key)" class="sidebar-badge">
+                  {{ formatCount(getBadgeCount(item.key)) }}
+                </span>
+              </RouterLink>
             </li>
           </ul>
         </nav>
       </div>
 
       <!-- 右侧内容区域 - 滚动容器 -->
-      <div class="user-content" style="margin-top: -50px;" ref="contentRef" @scroll="handleContentScroll">
+      <div class="user-content" ref="contentRef" @scroll="handleContentScroll">
         <div class="page-header">
           <h2>{{ pageTitle }}</h2>
-          <div class="page-subtitle">{{ pageSubtitle }}</div>
         </div>
         <component :is="currentComponent" :key="activeNav" />
       </div>
@@ -72,10 +67,9 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted, onUnmounted, watch, provide } from 'vue'
+import { ref, computed, onMounted, watch, provide } from 'vue'
 import { useStore } from 'vuex'
-import { useRoute, useRouter } from 'vue-router'
-import { ElMessage } from 'element-plus'
+import { useRouter } from 'vue-router'
 
 import {
   User, List, ShoppingCart, Clock, Shop, Star, ChatDotRound, HomeFilled, Top, Message
@@ -97,7 +91,6 @@ const props = defineProps({
 })
 
 const store = useStore()
-const route = useRoute()
 const router = useRouter()
 
 // 用户信息
@@ -148,14 +141,14 @@ const loadUserInfo = async () => {
 
 // 页面配置
 const pageConfig = {
-  profile: { title: '个人中心', subtitle: '管理您的个人信息和账户设置' },
-  orders: { title: '我的订单', subtitle: '查看和管理您的所有订单' },
-  cart: { title: '购物车', subtitle: '查看和管理购物车中的商品' },
-  footprint: { title: '我的足迹', subtitle: '查看您浏览过的商品记录' },
-  favoriteShop: { title: '收藏店铺', subtitle: '查看您收藏的店铺' },
-  favoriteProduct: { title: '收藏商品', subtitle: '查看您收藏的商品' },
-  review: { title: '我的评价', subtitle: '查看和管理您的评价' },
-  message: { title: '我的消息', subtitle: '查看您与客服的对话记录' }
+  profile: { title: '个人中心' },
+  orders: { title: '我的订单' },
+  cart: { title: '购物车' },
+  footprint: { title: '我的足迹' },
+  favoriteShop: { title: '收藏店铺' },
+  favoriteProduct: { title: '收藏商品' },
+  review: { title: '我的评价' },
+  message: { title: '我的消息' }
 }
 
 const navItems = [
@@ -173,7 +166,6 @@ const activeNav = ref(props.page)
 const badgeCounts = ref({ cartCount: 0, orderCount: 0, productFavoriteCount: 0, shopFavoriteCount: 0, reviewCount: 0 })
 
 const pageTitle = computed(() => pageConfig[activeNav.value]?.title || '用户中心')
-const pageSubtitle = computed(() => pageConfig[activeNav.value]?.subtitle || '')
 
 const currentComponent = computed(() => {
   const map = {
@@ -208,35 +200,15 @@ const scrollToTop = () => {
   }
 }
 
-const switchNav = (navItem) => {
-  if (activeNav.value === navItem.key) return
-  activeNav.value = navItem.key
-  router.push({ path: navItem.route, query: {} })
-}
-
 const formatCount = (count) => count > 99 ? '99+' : count.toString()
 const getBadgeCount = (navKey) => {
   const item = navItems.find(i => i.key === navKey)
   return item?.badgeKey ? (badgeCounts.value[item.badgeKey] || 0) : 0
 }
 
-// 侧边栏引用
-const sidebarRef = ref(null)
-const mainRef = ref(null)
-
 onMounted(async () => {
-  // 禁用 body 滚动
-  document.body.style.overflow = 'hidden'
-  document.documentElement.style.overflow = 'hidden'
-
   await loadUserInfo()
-  if (!userInfo.value.name) { router.push('/login'); return }
-})
-
-onUnmounted(() => {
-  // 恢复 body 滚动
-  document.body.style.overflow = ''
-  document.documentElement.style.overflow = ''
+  if (!userInfo.value.name) router.replace('/login')
 })
 
 watch(() => props.page, (newPage) => {
@@ -245,357 +217,32 @@ watch(() => props.page, (newPage) => {
 </script>
 
 <style scoped>
-.user-center {
-  height: 100vh;
-  background-color: #f5f5f5;
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-}
-
-/* 顶部用户卡片 */
-.user-header-card {
-  background: linear-gradient(135deg, #ff6034 0%, #ee0a24 100%);
-  padding: 30px 20px;
-  flex-shrink: 0;
-}
-
-.header-card-content {
-  max-width: 1300px;
-  margin: 0 auto;
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-}
-
-.user-info-section {
-  display: flex;
-  align-items: center;
-  gap: 20px;
-}
-
-.avatar-box {
-  position: relative;
-  width: 70px;
-  height: 70px;
-  cursor: pointer;
-  flex-shrink: 0;
-}
-
-.header-avatar {
-  width: 70px;
-  height: 70px;
-  border-radius: 50%;
-  border: 3px solid rgba(255, 255, 255, 0.9);
-  object-fit: cover;
-  display: block;
-}
-
-.avatar-overlay {
-  position: absolute;
-  bottom: 0;
-  left: 0;
-  right: 0;
-  height: 24px;
-  background: rgba(0, 0, 0, 0.5);
-  border-radius: 0 0 35px 35px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: white;
-  font-size: 12px;
-  opacity: 0;
-  transition: opacity 0.3s;
-}
-
-.avatar-box:hover .avatar-overlay {
-  opacity: 1;
-}
-
-.user-text {
-  color: white;
-}
-
-.user-nickname {
-  font-size: 20px;
-  font-weight: 600;
-  margin-bottom: 5px;
-}
-
-.user-id {
-  font-size: 13px;
-  opacity: 0.85;
-}
-
-.header-actions {
-  display: flex;
-  gap: 10px;
-}
-
-.action-btn {
-  display: flex;
-  align-items: center;
-  gap: 5px;
-  padding: 8px 16px;
-  background: rgba(255, 255, 255, 0.2);
-  border-radius: 20px;
-  color: white;
-  cursor: pointer;
-  font-size: 13px;
-  transition: background 0.3s;
-  border: 0;
-  cursor: pointer;
-}
-
-.action-btn:hover {
-  background: rgba(255, 255, 255, 0.3);
-}
-
-.action-btn:focus-visible,
-.avatar-box:focus-visible,
-.sidebar-nav li:focus-visible,
-.back-to-top:focus-visible {
-  outline: 3px solid #1f2937;
-  outline-offset: 3px;
-}
-
-/* 主体内容 */
-.user-main {
-  flex: 1;
-  max-width: 1300px;
-  width: 100%;
-  margin: 0 auto;
-  padding: 20px;
-  display: flex;
-  gap: 20px;
-  overflow: hidden;
-  box-sizing: border-box;
-}
-
-.user-sidebar {
-  width: 220px;
-  background: white;
-  border-radius: 8px;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
-  height: fit-content;
-  flex-shrink: 0;
-  height: fit-content;
-  max-height: 100%;
-  overflow-y: auto;
-}
-
-.sidebar-nav ul {
-  list-style: none;
-  padding: 10px 0;
-  margin: 0;
-}
-
-.sidebar-nav li {
-  padding: 14px 20px;
-  cursor: pointer;
-  display: flex;
-  align-items: center;
-  transition: all 0.2s;
-  border-left: 3px solid transparent;
-  color: #666;
-}
-
-.sidebar-nav li:hover {
-  background-color: #fff5f5;
-  color: #ee0a24;
-}
-
-.sidebar-nav li.active {
-  background-color: #fff1f0;
-  color: #ee0a24;
-  border-left-color: #ee0a24;
-  font-weight: 500;
-}
-
-.nav-icon {
-  margin-right: 10px;
-  font-size: 18px;
-}
-
-.nav-text {
-  flex: 1;
-  font-size: 14px;
-}
-
-.sidebar-badge {
-  background: #ee0a24;
-  color: white;
-  border-radius: 10px;
-  min-width: 20px;
-  height: 20px;
-  font-size: 11px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 0 6px;
-}
-
-.user-content {
-  flex: 1;
-  background: white;
-  border-radius: 8px;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
-  padding: 25px;
-  min-width: 0;
-  max-width: calc(100% - 240px);
-  overflow-y: auto;
-  overflow-x: hidden;
-}
-
-.page-header {
-  margin-bottom: 25px;
-  padding: 15px 0;
-  border-bottom: 1px solid #f0f0f0;
-  position: sticky;
-  top: 0;
-  background: white;
-  z-index: 20;
-}
-
-.page-header h2 {
-  margin: 0 0 6px 0;
-  font-size: 20px;
-  color: #333;
-}
-
-.page-subtitle {
-  font-size: 13px;
-  color: #999;
-}
-
-/* 响应式 - 大屏幕 */
-@media (min-width: 1600px) {
-
-  .header-card-content,
-  .user-main {
-    max-width: 1600px;
-  }
-}
-
-/* 响应式 - 中等屏幕 */
-@media (max-width: 1200px) {
-
-  .header-card-content,
-  .user-main {
-    max-width: 100%;
-    padding: 15px;
-  }
-
-  .user-sidebar {
-    width: 180px;
-  }
-
-  .user-content {
-    max-width: calc(100% - 200px);
-  }
-}
-
-/* 响应式 - 小屏幕 */
+.user-center { display: flex; flex-direction: column; height: 100dvh; overflow: hidden; background: var(--shop-page); }
+.user-header-card { flex: none; background: var(--shop-surface); border-bottom: 1px solid var(--shop-line); }
+.header-card-content { display: flex; justify-content: space-between; align-items: center; gap: 10px; max-width: 1320px; margin: auto; padding: 10px clamp(10px, 3vw, 24px); }
+.user-info-section { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.avatar-box { flex: none; width: 42px; height: 42px; border-radius: 10px; cursor: pointer; overflow: hidden; }
+.header-avatar { display: block; width: 100%; height: 100%; object-fit: cover; }
+.user-text { min-width: 0; }
+.user-nickname { font-size: 16px; font-weight: 650; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.user-id { color: var(--shop-muted); font-size: 12px; }
+.action-btn { display: flex; align-items: center; gap: 6px; border: 1px solid var(--shop-line); border-radius: 8px; background: var(--shop-surface); color: var(--shop-accent-strong); padding: 7px 10px; white-space: nowrap; cursor: pointer; }
+.user-main { position: relative; flex: 1; display: grid; grid-template-columns: 194px minmax(0, 1fr); align-items: start; gap: 14px; width: 100%; min-height: 0; max-width: 1320px; margin: auto; padding: 14px clamp(10px, 3vw, 24px); }
+.user-sidebar { min-width: 0; max-height: 100%; overflow: auto; border: 1px solid var(--shop-line); border-radius: var(--shop-radius); background: var(--shop-surface); }
+.sidebar-nav ul { display: grid; gap: 4px; list-style: none; margin: 0; padding: 7px; }
+.sidebar-nav a { display: flex; align-items: center; gap: 8px; padding: 8px 9px; min-height: 36px; border-radius: 7px; color: var(--shop-muted); font-size: 13px; white-space: nowrap; }
+.sidebar-nav .active a, .sidebar-nav a:hover { color: var(--shop-accent-strong); background: var(--shop-accent-soft); }
+.sidebar-nav .active a { font-weight: 650; }
+.sidebar-badge { margin-left: auto; border-radius: 20px; padding: 0 5px; background: var(--shop-accent); color: #fff; font-size: 11px; }
+.user-content { align-self: stretch; min-width: 0; min-height: 0; overflow: auto; overscroll-behavior: contain; padding: 0 clamp(10px, 1.6vw, 20px) 16px; border: 1px solid var(--shop-line); border-radius: var(--shop-radius); background: var(--shop-surface); }
+.page-header { padding: 12px 0; border-bottom: 1px solid var(--shop-line); margin-bottom: 12px; }
+.page-header h2 { margin: 0; font-size: 19px; }
+.back-to-top { position: absolute; right: 24px; bottom: 26px; z-index: 5; display: grid; place-items: center; width: 36px; height: 36px; border-radius: 8px; border: 1px solid var(--shop-accent-line); background: var(--shop-surface); color: var(--shop-accent-strong); cursor: pointer; }
 @media (max-width: 768px) {
-  .user-center {
-    height: auto;
-    min-height: 100vh;
-    overflow: auto;
-  }
-
-  .header-card-content {
-    flex-direction: column;
-    gap: 15px;
-    text-align: center;
-  }
-
-  .user-info-section {
-    flex-direction: column;
-  }
-
-  .avatar-box,
-  .header-avatar {
-    width: 60px;
-    height: 60px;
-  }
-
-  .user-nickname {
-    font-size: 18px;
-  }
-
-  .user-main {
-    flex-direction: column;
-    padding: 10px;
-    overflow: visible;
-  }
-
-  .user-sidebar {
-    width: 100%;
-    max-height: none;
-    overflow: visible;
-  }
-
-  .sidebar-nav ul {
-    display: flex;
-    overflow-x: auto;
-    padding: 10px;
-  }
-
-  .sidebar-nav li {
-    flex: 0 0 auto;
-    white-space: nowrap;
-    border-left: none;
-    border-bottom: 3px solid transparent;
-    padding: 10px 15px;
-  }
-
-  .sidebar-nav li.active {
-    border-left: none;
-    border-bottom-color: #ee0a24;
-  }
-
-  .user-content {
-    max-width: 100%;
-    padding: 15px;
-    overflow: visible;
-  }
-}
-
-/* 回到顶部按钮 */
-.back-to-top {
-  position: absolute;
-  right: 30px;
-  bottom: 30px;
-  width: 44px;
-  height: 44px;
-  background: #ee0a24;
-  border-radius: 50%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: white;
-  font-size: 20px;
-  cursor: pointer;
-  box-shadow: 0 4px 12px rgba(238, 10, 36, 0.4);
-  transition: all 0.3s;
-  z-index: 100;
-  border: 0;
-}
-
-.back-to-top:hover {
-  transform: translateY(-3px);
-  box-shadow: 0 6px 16px rgba(238, 10, 36, 0.5);
-}
-
-/* 过渡动画 */
-.fade-enter-active,
-.fade-leave-active {
-  transition: opacity 0.3s, transform 0.3s;
-}
-
-.fade-enter-from,
-.fade-leave-to {
-  opacity: 0;
-  transform: translateY(20px);
+  .user-main { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); gap: 8px; padding-top: 8px; }
+  .sidebar-nav ul { display: flex; overflow-x: auto; padding: 5px; }
+  .sidebar-nav li { flex: none; }
+  .user-content { padding-bottom: calc(62px + env(safe-area-inset-bottom)); }
+  .back-to-top { bottom: calc(66px + env(safe-area-inset-bottom)); right: 16px; }
 }
 </style>

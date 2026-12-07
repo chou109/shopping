@@ -69,7 +69,7 @@
         <el-button type="primary" plain :loading="batchShipping" :disabled="!hasShippableOrders || batchShipping || shippingOrderNo !== null" @click="handleBatchShip" v-hasPermi="['system:info:edit', 'system:order:edit']">
           <el-icon><Van /></el-icon>一键发货
         </el-button>
-        <el-button type="warning" plain icon="Download" @click="handleExport" v-hasPermi="['system:info:export']">导出</el-button>
+        <el-button icon="Download" @click="handleExport" v-hasPermi="['system:info:export']">导出</el-button>
       </div>
       <right-toolbar v-model:showSearch="showSearch" @queryTable="getList"></right-toolbar>
     </div>
@@ -833,7 +833,7 @@ onMounted(() => {
   color: #303133;
   margin-bottom: 20px;
   padding-left: 12px;
-  border-left: 3px solid #409eff;
+  border-left: 3px solid var(--shop-accent);
 }
 
 .order-form :deep(.el-form-item) {

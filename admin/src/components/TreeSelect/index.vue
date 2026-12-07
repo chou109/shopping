@@ -129,7 +129,6 @@ watch(valueId, () => {
 </script>
 
 <style lang='scss' scoped>
-@use "sass:color";
 @use "@/assets/styles/variables.module" as *;
 .el-scrollbar .el-scrollbar__view .el-select-dropdown__item {
   padding: 0;
@@ -154,7 +153,7 @@ ul li .el-tree .el-tree-node__content {
 :deep(.el-tree-node__content:active),
 :deep(.is-current > div:first-child),
 :deep(.el-tree-node__content:focus) {
-  background-color: color.mix(#fff, $color-primary, 90%);
-  color: $color-primary;
+  background-color: var(--shop-accent-soft);
+  color: var(--shop-accent-strong);
 }
 </style>

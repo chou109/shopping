@@ -57,6 +57,10 @@ const usePermissionStore = defineStore(
 // 遍历后台传来的路由字符串，转换为组件对象
 function filterAsyncRouter(asyncRouterMap:Array<any>, lastRouter = false, type = false) {
   return asyncRouterMap.filter(route => {
+    if (type && /[^\u0000-\u007f]/.test(route.path)) {
+      // 浏览器刷新时 URL 中的中文路径会以百分号编码传给路由。
+      route.alias = encodeURI(route.path)
+    }
     if (type && route.children) {
       route.children = filterChildren(route.children)
     }

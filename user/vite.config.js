@@ -27,6 +27,7 @@ export default defineConfig(({ mode, command }) => {
     },
     // vite 相关配置
     server: {
+      fs: { allow: [__dirname, path.resolve(__dirname, '../ui')] },
       port: 18183,
       host: true,
       open: true,
@@ -44,23 +45,16 @@ export default defineConfig(({ mode, command }) => {
           target: websocketTarget,
           ws: true, // 启用 WebSocket 代理
           changeOrigin: true,
-           secure: false,
-            // 重要：添加重试和超时配置
-          configure: (proxy, options) => {
-            proxy.on('error', (err, req, res) => {
+          secure: false,
+          configure: (proxy) => {
+            proxy.on('error', (err) => {
               console.log('WebSocket 代理错误:', err.message)
-            })
-            proxy.on('proxyReq', (proxyReq, req, res) => {
-              console.log('代理请求:', req.method, req.url)
             })
           }
           // 这里不需要 rewrite，因为要保持路径 /ai/chat 不变
         }
       },
       hmr: {
-        protocol: 'ws',
-        host: 'localhost',
-        port: 18183,
         // 禁用 HMR 覆盖层
         overlay: false
       },

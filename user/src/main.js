@@ -2,7 +2,9 @@ import { createApp } from 'vue'
 
 import { ElLoading, ElLoadingDirective, ElMessage, ElMessageBox, ElNotification } from 'element-plus'
 
+import '../../ui/shop-theme.css'
 import '@/assets/styles/index.scss' // global css
+import '@/assets/support-workspace.css'
 import '@/assets/storefront-polish.css' // storefront visual system and responsive layout
 
 import App from './App'

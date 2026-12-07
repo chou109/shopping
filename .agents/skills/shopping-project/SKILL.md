@@ -51,7 +51,7 @@ mvn -pl Neuedu-admin -am test
 mvn -pl Neuedu-admin -am package -DskipTests
 ```
 
-Choose checks that cover the changed behavior, then run the relevant frontend build or backend test. If a check depends on MySQL, Redis, payment, QQ login, or an external AI service that is unavailable, report that limit rather than claiming the integration passed.
+Choose checks that cover the changed behavior, then run the relevant frontend checks or backend tests. For local UI work, use the Vite development server and a browser to verify the affected layouts. If a check depends on MySQL, Redis, payment, or an external AI service that is unavailable, report that limit rather than claiming the integration passed.
 
 ## Database and image troubleshooting
 

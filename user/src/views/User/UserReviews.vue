@@ -324,11 +324,11 @@ onBeforeUnmount(() => {
 }
 
 .product-name:hover {
-  color: #409EFF;
+  color: var(--shop-accent);
 }
 
 .product-info:focus-visible {
-  outline: 2px solid #409EFF;
+  outline: 2px solid var(--shop-accent);
   outline-offset: 3px;
   border-radius: 4px;
 }

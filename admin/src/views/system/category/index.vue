@@ -723,7 +723,7 @@ onMounted(() => {
   width: 18px;
   height: 18px;
   margin-right: 6px;
-  color: #409eff;
+  color: var(--shop-accent);
 }
 
 .expanded-icon {

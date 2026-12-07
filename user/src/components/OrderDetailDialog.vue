@@ -192,7 +192,7 @@ const emit = defineEmits(['update:modelValue'])
 }
 
 .detail-product-item .product-total {
-  color: #ff5000;
+  color: var(--shop-accent);
   font-size: 14px;
   font-weight: 600;
   min-width: 80px;
@@ -216,7 +216,7 @@ const emit = defineEmits(['update:modelValue'])
 }
 
 .total-row .total-price {
-  color: #ff5000;
+  color: var(--shop-accent);
   font-size: 20px;
   font-weight: 700;
 }

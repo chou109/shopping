@@ -219,7 +219,7 @@ onBeforeUnmount(() => {
 
 .product-card-open:focus-visible,
 .favorite-btn:focus-visible {
-  outline: 3px solid #ee0a24;
+  outline: 3px solid var(--shop-accent-strong);
   outline-offset: 3px;
   z-index: 1;
 }
@@ -264,7 +264,7 @@ onBeforeUnmount(() => {
 
 .favorite-btn .el-icon {
   font-size: 18px;
-  color: #ff5000;
+  color: var(--shop-accent);
 }
 
 .favorite-btn:hover {
@@ -299,7 +299,7 @@ onBeforeUnmount(() => {
 }
 
 .product-price .price {
-  color: #ff5000;
+  color: var(--shop-accent);
   font-size: 18px;
   font-weight: 700;
 }

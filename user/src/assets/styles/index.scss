@@ -110,11 +110,11 @@ aside {
   -moz-osx-font-smoothing: grayscale;
 
   a {
-    color: #337ab7;
+    color: var(--shop-accent-strong);
     cursor: pointer;
 
     &:hover {
-      color: rgb(32, 160, 255);
+      color: var(--shop-accent);
     }
   }
 }
@@ -163,7 +163,7 @@ aside {
 
 .link-type,
 .link-type:focus {
-  color: #337ab7;
+  color: var(--shop-accent-strong);
   cursor: pointer;
 
   &:hover {

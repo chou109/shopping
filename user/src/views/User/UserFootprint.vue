@@ -82,7 +82,7 @@
                     @click="handleAddToCart(item)">
                     加入购物车
                   </el-button>
-                  <el-button v-if="item.targetType === 2" type="success" text size="small"
+                  <el-button v-if="item.targetType === 2" type="primary" text size="small"
                     :loading="followActionIds.has(item.id)" :disabled="followActionIds.has(item.id)"
                     @click="handleFollowShop(item)">
                     关注店铺
@@ -586,7 +586,7 @@ onUnmounted(() => {
 }
 
 .load-more-tip {
-  color: #409eff;
+  color: var(--shop-accent);
 }
 
 .footprint-group {
@@ -605,7 +605,7 @@ onUnmounted(() => {
   font-size: 16px;
   font-weight: 600;
   color: #333;
-  border-left: 3px solid #ff5500;
+  border-left: 3px solid var(--shop-accent);
   padding-left: 10px;
 }
 
@@ -642,7 +642,7 @@ onUnmounted(() => {
 
 /* 商品和店铺的不同样式 */
 .product-item {
-  border-left-color: #409eff;
+  border-left-color: var(--shop-accent);
 }
 
 .shop-item {
@@ -684,7 +684,7 @@ onUnmounted(() => {
 }
 
 .product-badge {
-  background: rgba(64, 158, 255, 0.9);
+  background: var(--shop-accent-strong);
 }
 
 .shop-badge {
@@ -722,11 +722,11 @@ onUnmounted(() => {
 }
 
 .item-title:hover {
-  color: #ff5500;
+  color: var(--shop-accent);
 }
 
 .item-title:focus-visible {
-  outline: 2px solid #ff5500;
+  outline: 2px solid var(--shop-accent);
   outline-offset: 3px;
   border-radius: 2px;
 }
@@ -742,7 +742,7 @@ onUnmounted(() => {
 
 .item-price {
   font-size: 16px;
-  color: #ff5500;
+  color: var(--shop-accent);
   font-weight: 600;
   margin-top: 5px;
 }

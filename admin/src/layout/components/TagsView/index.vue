@@ -51,7 +51,6 @@ const router = useRouter();
 
 const visitedViews = computed(() => useTagsViewStore().visitedViews);
 const routes = computed(() => usePermissionStore().routes);
-const theme = computed(() => useSettingsStore().theme);
 
 watch(route, () => {
   addTags()
@@ -78,8 +77,8 @@ function isActive(r) {
 function activeStyle(tag) {
   if (!isActive(tag)) return {};
   return {
-    "background-color": theme.value,
-    "border-color": theme.value
+    "background-color": 'var(--shop-accent)',
+    "border-color": 'var(--shop-accent)'
   };
 }
 function isAffix(tag) {

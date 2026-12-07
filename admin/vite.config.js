@@ -26,6 +26,7 @@ export default defineConfig(({ mode, command }) => {
     },
     // vite 相关配置
     server: {
+      fs: { allow: [__dirname, path.resolve(__dirname, '../ui')] },
       port: 8080,
       host: true,
       open: true,

@@ -34,31 +34,39 @@
       </el-alert>
 
       <el-table v-loading="loading" :data="filteredRows" row-key="id" empty-text="暂无知识，可新增 FAQ 或商品说明">
-        <el-table-column prop="question" label="问题 / 标题" min-width="220" show-overflow-tooltip />
-        <el-table-column prop="answer" label="回答 / 内容" min-width="360">
+        <el-table-column prop="question" label="问题 / 标题" :min-width="compactTable ? 130 : 220">
+          <template #default="{ row }">
+            <strong>{{ row.question }}</strong>
+            <template v-if="compactTable">
+              <div class="answer-cell">{{ row.answer }}</div>
+              <small class="compact-meta">{{ sourceLabel(row.sourceType) }} · {{ row.productId == null ? '通用' : `商品 #${row.productId}` }} · v{{ row.version || 1 }}</small>
+            </template>
+          </template>
+        </el-table-column>
+        <el-table-column v-if="!compactTable" prop="answer" label="回答 / 内容" min-width="360">
           <template #default="{ row }"><div class="answer-cell">{{ row.answer }}</div></template>
         </el-table-column>
-        <el-table-column label="适用范围" width="150">
+        <el-table-column v-if="!compactTable" label="适用范围" width="150">
           <template #default="{ row }">
             <el-tag v-if="row.productId == null" type="success" effect="light">通用知识</el-tag>
             <span v-else>商品 #{{ row.productId }}</span>
           </template>
         </el-table-column>
-        <el-table-column label="资料类型" width="110" align="center">
+        <el-table-column v-if="!compactTable" label="资料类型" width="110" align="center">
           <template #default="{ row }">{{ sourceLabel(row.sourceType) }}</template>
         </el-table-column>
-        <el-table-column prop="priority" label="优先级" width="100" align="center" />
-        <el-table-column label="状态" width="100" align="center">
+        <el-table-column v-if="!compactTable" prop="priority" label="优先级" width="100" align="center" />
+        <el-table-column label="状态" :width="compactTable ? 66 : 100" align="center">
           <template #default="{ row }">
             <el-tag :type="row.enabled === 0 ? 'info' : 'success'" size="small" class="status-tag">{{ row.enabled === 0 ? '停用' : '启用' }}</el-tag>
             <el-switch v-hasPermi="['system:ai:knowledge:edit']" :model-value="row.enabled !== 0" :loading="statusUpdatingId === row.id"
               active-text="启用" inactive-text="停用" inline-prompt @change="value => changeStatus(row, value)" />
           </template>
         </el-table-column>
-        <el-table-column label="版本 / 更新" min-width="160">
+        <el-table-column v-if="!compactTable" label="版本 / 更新" min-width="160">
           <template #default="{ row }"><span>v{{ row.version || 1 }} · {{ formatUpdatedAt(row.updatedAt) }}</span></template>
         </el-table-column>
-        <el-table-column label="操作" width="150" fixed="right" align="center">
+        <el-table-column label="操作" :width="compactTable ? 72 : 150" :fixed="compactTable ? false : 'right'" align="center">
           <template #default="{ row }">
             <el-button v-hasPermi="['system:ai:knowledge:edit']" link type="primary" @click="openEdit(row)">编辑</el-button>
             <el-button v-hasPermi="['system:ai:knowledge:edit']" link type="danger" @click="removeRow(row)">删除</el-button>
@@ -83,22 +91,30 @@
         <template #default><el-button link type="primary" :disabled="loadingDocuments" @click="loadDocuments">重试</el-button></template>
       </el-alert>
       <el-table v-loading="loadingDocuments" :data="documentRows" row-key="id" empty-text="暂无长文档">
-        <el-table-column prop="title" label="文档标题" min-width="220" show-overflow-tooltip />
-        <el-table-column label="内容预览" min-width="320">
+        <el-table-column prop="title" label="文档标题" :min-width="compactTable ? 130 : 220">
+          <template #default="{ row }">
+            <strong>{{ row.title }}</strong>
+            <template v-if="compactTable">
+              <div class="answer-cell">{{ row.content }}</div>
+              <small class="compact-meta">{{ sourceLabel(row.sourceType) }} · {{ row.productId == null ? '通用' : `商品 #${row.productId}` }} · v{{ row.version || 1 }}</small>
+            </template>
+          </template>
+        </el-table-column>
+        <el-table-column v-if="!compactTable" label="内容预览" min-width="320">
           <template #default="{ row }"><div class="answer-cell">{{ row.content }}</div></template>
         </el-table-column>
-        <el-table-column label="适用范围" width="140">
+        <el-table-column v-if="!compactTable" label="适用范围" width="140">
           <template #default="{ row }"><el-tag v-if="row.productId == null" type="success" effect="light">通用知识</el-tag><span v-else>商品 #{{ row.productId }}</span></template>
         </el-table-column>
-        <el-table-column label="资料类型" width="110" align="center"><template #default="{ row }">{{ sourceLabel(row.sourceType) }}</template></el-table-column>
-        <el-table-column label="状态" width="100" align="center">
+        <el-table-column v-if="!compactTable" label="资料类型" width="110" align="center"><template #default="{ row }">{{ sourceLabel(row.sourceType) }}</template></el-table-column>
+        <el-table-column label="状态" :width="compactTable ? 66 : 100" align="center">
           <template #default="{ row }">
             <el-tag :type="row.enabled === 0 ? 'info' : 'success'" size="small">{{ row.enabled === 0 ? '停用' : '启用' }}</el-tag>
             <el-switch v-hasPermi="['system:ai:knowledge:edit']" :model-value="row.enabled !== 0" :loading="documentStatusUpdatingId === row.id" inline-prompt @change="value => changeDocumentStatus(row, value)" />
           </template>
         </el-table-column>
-        <el-table-column label="版本 / 更新" min-width="150"><template #default="{ row }">v{{ row.version || 1 }} · {{ formatUpdatedAt(row.updatedAt) }}</template></el-table-column>
-        <el-table-column label="操作" width="130" fixed="right" align="center">
+        <el-table-column v-if="!compactTable" label="版本 / 更新" min-width="150"><template #default="{ row }">v{{ row.version || 1 }} · {{ formatUpdatedAt(row.updatedAt) }}</template></el-table-column>
+        <el-table-column label="操作" :width="compactTable ? 72 : 130" :fixed="compactTable ? false : 'right'" align="center">
           <template #default="{ row }">
             <el-button v-hasPermi="['system:ai:knowledge:edit']" link type="primary" @click="openDocumentEdit(row)">编辑</el-button>
             <el-button v-hasPermi="['system:ai:knowledge:edit']" link type="danger" @click="removeDocument(row)">删除</el-button>
@@ -166,6 +182,7 @@
 import { computed, onMounted, reactive, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { Plus, Refresh, Search } from '@element-plus/icons-vue'
+import { useWindowSize } from '@vueuse/core'
 import { addAiKnowledge, addAiKnowledgeDocument, deleteAiKnowledge, deleteAiKnowledgeDocument, getAiKnowledgeMetrics, listAiKnowledge, listAiKnowledgeDocuments, updateAiKnowledge, updateAiKnowledgeDocument, updateAiKnowledgeDocumentStatus, updateAiKnowledgeStatus } from '@/api/system/aiKnowledge'
 import { listProduct } from '@/api/system/product'
 
@@ -177,6 +194,8 @@ const dialogVisible = ref(false)
 const documentDialogVisible = ref(false)
 const errorMessage = ref('')
 const keyword = ref('')
+const { width } = useWindowSize()
+const compactTable = computed(() => width.value <= 720)
 const knowledgeRows = ref([])
 const documentRows = ref([])
 const loadingDocuments = ref(false)
@@ -432,29 +451,31 @@ onMounted(() => {
 <style scoped>
 .intro-card, .knowledge-card { border: 1px solid var(--el-border-color-lighter); border-radius: 10px; }
 .knowledge-card { margin-top: 16px; }
-.intro-heading, .toolbar, .toolbar-actions, .metrics-row, .scope-control { display: flex; align-items: center; }
+.intro-heading, .toolbar, .toolbar-actions, .scope-control { display: flex; align-items: center; }
 .intro-heading, .toolbar { justify-content: space-between; gap: 16px; }
 .intro-heading h2 { margin: 0; font-size: 18px; color: var(--el-text-color-primary); }
 .section-title { margin: 0 0 4px; font-size: 16px; color: var(--el-text-color-primary); }
 .intro-heading p { margin: 7px 0 0; color: var(--el-text-color-secondary); font-size: 13px; line-height: 1.6; }
-.metrics-row { gap: 12px; margin-top: 18px; }
-.metric { display: flex; flex: 1; flex-direction: column; gap: 6px; min-width: 120px; padding: 12px 14px; border-radius: 8px; background: var(--el-fill-color-light); }
+.metrics-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 125px), 1fr)); gap: 8px; margin-top: 14px; }
+.metric { display: flex; flex-direction: column; gap: 6px; min-width: 0; padding: 10px 12px; border-radius: 8px; background: var(--el-fill-color-light); }
 .metric span, .metrics-note, .field-hint, .table-footnote { color: var(--el-text-color-secondary); font-size: 12px; }
-.metric strong { color: var(--el-text-color-primary); font-size: 20px; font-weight: 600; }
+.metric strong { color: var(--shop-accent-strong); font-size: 18px; font-weight: 600; overflow-wrap: anywhere; }
 .metrics-note { margin-top: 10px; line-height: 1.6; }
 .toolbar { margin-bottom: 16px; }
 .toolbar-actions { gap: 8px; }
 .keyword-input { max-width: 360px; }
 .error-alert { margin-bottom: 14px; }
 .answer-cell { display: -webkit-box; overflow: hidden; line-height: 1.6; white-space: pre-line; -webkit-box-orient: vertical; -webkit-line-clamp: 3; }
+.compact-meta { display: block; color: var(--shop-muted); }
 .table-footnote { padding-top: 12px; line-height: 1.6; }
-.scope-control { gap: 14px; }
+.scope-control { flex-wrap: wrap; gap: 8px 14px; min-width: 0; }
 .product-select { width: min(320px, 100%); }
 .field-hint { display: block; margin-top: 4px; line-height: 1.5; }
 .inline-hint { display: inline-block; margin: 0 0 0 10px; }
 @media (max-width: 720px) {
   .intro-heading, .toolbar { align-items: stretch; flex-direction: column; }
-  .metrics-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .gogo-knowledge :deep(.el-card__body) { padding: 10px; }
+  .gogo-knowledge :deep(.el-table .el-button) { display: flex; margin: 2px auto; }
   .keyword-input { max-width: none; }
   .toolbar-actions { justify-content: flex-end; }
 }

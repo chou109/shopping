@@ -347,9 +347,7 @@ const logout = () => {
 .brand-name {
   font-size: 28px;
   font-weight: 700;
-  background: linear-gradient(135deg, #ff5500 0%, #ff9900 50%, #ffcc00 100%);
-  -webkit-background-clip: text;
-  -webkit-text-fill-color: transparent;
+  color: var(--shop-accent-strong);
   background-clip: text;
   letter-spacing: 1px;
   text-shadow: 0 2px 4px rgba(255, 85, 0, 0.1);
@@ -395,13 +393,13 @@ const logout = () => {
 
 .user-name {
   font-size: 15px;
-  color: #ff5500;
+  color: var(--shop-accent);
   font-weight: 600;
   margin-right: 6px;
 }
 
 .dropdown-icon {
-  color: #ff5500;
+  color: var(--shop-accent);
   font-size: 14px;
   transition: transform 0.3s ease;
 }
@@ -435,7 +433,7 @@ const logout = () => {
 }
 
 .nav-link:hover {
-  color: #ff5500;
+  color: var(--shop-accent);
   background: rgba(255, 85, 0, 0.08);
   border-color: rgba(255, 85, 0, 0.15);
   transform: translateY(-2px);
@@ -444,9 +442,9 @@ const logout = () => {
 
 .nav-link.router-link-active {
   color: #fff;
-  background: linear-gradient(135deg, #ff5500 0%, #ff7700 100%);
+  background: var(--shop-accent);
   font-weight: 600;
-  box-shadow: 0 4px 12px rgba(255, 85, 0, 0.3);
+  box-shadow: 0 4px 12px var(--shop-accent-line);
 }
 
 .link-text {
@@ -498,15 +496,15 @@ const logout = () => {
   padding: 10px 24px;
   border-radius: 24px;
   transition: all 0.3s ease;
-  background: linear-gradient(135deg, #ff5500 0%, #ff7700 100%);
-  box-shadow: 0 4px 12px rgba(255, 85, 0, 0.3);
+  background: var(--shop-accent);
+  box-shadow: 0 4px 12px var(--shop-accent-line);
   text-decoration: none;
 }
 
 .login-link:hover {
-  background: linear-gradient(135deg, #ff7700 0%, #ff9900 100%);
+  background: var(--shop-accent-strong);
   transform: translateY(-2px);
-  box-shadow: 0 6px 16px rgba(255, 85, 0, 0.4);
+  box-shadow: 0 6px 16px var(--shop-accent-line);
 }
 
 .login-text {
@@ -533,7 +531,7 @@ const logout = () => {
 .search-input {
   border-radius: 28px;
   overflow: hidden;
-  border: 2px solid #ff5500;
+  border: 2px solid var(--shop-accent);
   box-shadow: 0 4px 16px rgba(255, 85, 0, 0.15);
   transition: all 0.3s ease;
 }
@@ -561,7 +559,7 @@ const logout = () => {
 }
 
 .search-btn {
-  background: linear-gradient(135deg, #ff5500 0%, #ff7700 100%);
+  background: var(--shop-accent);
   color: white;
   border: none;
   border-radius: 0 28px 28px 0;
@@ -572,7 +570,7 @@ const logout = () => {
 }
 
 .search-btn:hover {
-  background: linear-gradient(135deg, #ff7700 0%, #ff9900 100%);
+  background: var(--shop-accent-strong);
   transform: scale(1.05);
 }
 
@@ -602,13 +600,13 @@ const logout = () => {
 }
 
 :deep(.el-dropdown-menu__item:hover) {
-  color: #ff5500;
+  color: var(--shop-accent);
   background: linear-gradient(135deg, rgba(255, 85, 0, 0.08) 0%, rgba(255, 119, 0, 0.08) 100%);
   transform: translateX(4px);
 }
 
 :deep(.el-dropdown-menu__item:hover .el-icon) {
-  color: #ff5500;
+  color: var(--shop-accent);
 }
 
 :deep(.el-dropdown-menu__item--divided) {
@@ -666,7 +664,7 @@ const logout = () => {
 .service-icon {
   width: 50px;
   height: 50px;
-  background: linear-gradient(135deg, #ff5500 0%, #ff9900 100%);
+  background: var(--shop-accent);
   border-radius: 50%;
   display: flex;
   align-items: center;

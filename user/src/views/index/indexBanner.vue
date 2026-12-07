@@ -338,7 +338,7 @@ onUnmounted(() => {
 .jump-module {
   width: 250px;
   height: 400px;
-  background-color: #ff6034;
+  background-color: var(--shop-accent);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -531,7 +531,7 @@ onUnmounted(() => {
 .menu li:hover,
 .menu li.active {
   background-color: var(--category-hover);
-  color: #ff6034;
+  color: var(--shop-accent);
   font-weight: 500;
 }
 

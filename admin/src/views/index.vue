@@ -9,7 +9,7 @@
     
     <!-- 用户欢迎区域 -->
     <div class="welcome-section">
-      <el-card shadow="hover" class="welcome-card">
+      <el-card shadow="never" class="welcome-card">
         <div class="welcome-content">
           <div class="user-info">
             <el-avatar :size="64" :src="userInfo.avatar" class="user-avatar">
@@ -31,15 +31,15 @@
               <el-icon><ShoppingCart /></el-icon>
               商品管理
             </el-button>
-            <el-button type="success" @click="handleAction('order')">
+            <el-button @click="handleAction('order')">
               <el-icon><List /></el-icon>
               订单管理
             </el-button>
-            <el-button v-if="userStore.userId === 1" type="warning" @click="handleAction('shop')">
+            <el-button v-if="userStore.userId === 1" @click="handleAction('shop')">
               <el-icon><Shop /></el-icon>
               店铺管理
             </el-button>
-            <el-button v-if="userStore.userId === 1" type="info" @click="handleAction('user')">
+            <el-button v-if="userStore.userId === 1" @click="handleAction('user')">
               <el-icon><User /></el-icon>
               用户管理
             </el-button>
@@ -52,9 +52,9 @@
     <div class="stats-section">
       <el-row :gutter="20">
         <el-col :xs="24" :sm="12" :md="6" v-for="stat in statsData" :key="stat.title">
-          <el-card shadow="hover" class="stat-card" :loading="loading.stats">
+          <el-card shadow="never" class="stat-card" :loading="loading.stats">
             <div class="stat-content">
-              <div class="stat-icon" :style="{ background: stat.color }">
+              <div class="stat-icon" >
                 <el-icon :size="28">
                   <component :is="getIconComponent(stat.icon)" />
                 </el-icon>
@@ -77,7 +77,7 @@
     <div class="charts-section">
       <el-row :gutter="20">
         <el-col :xs="24" :lg="16">
-          <el-card shadow="hover">
+          <el-card shadow="never">
             <template #header>
               <div class="chart-header">
                 <h3>销售趋势</h3>
@@ -97,7 +97,7 @@
           </el-card>
         </el-col>
         <el-col :xs="24" :lg="8">
-          <el-card shadow="hover">
+          <el-card shadow="never">
             <template #header>
               <h3>订单状态分布</h3>
             </template>
@@ -115,7 +115,7 @@
     <div class="content-section">
       <el-row :gutter="20">
         <el-col :xs="24" :lg="12">
-          <el-card shadow="hover">
+          <el-card shadow="never">
             <template #header>
               <div class="card-header">
                 <h3>热门商品</h3>
@@ -151,7 +151,7 @@
           </el-card>
         </el-col>
         <el-col :xs="24" :lg="12">
-          <el-card shadow="hover">
+          <el-card shadow="never">
             <template #header>
               <div class="card-header">
                 <h3>最新订单</h3>
@@ -184,7 +184,7 @@
 
     <!-- 分类统计 -->
     <div class="category-section">
-      <el-card shadow="hover">
+      <el-card shadow="never">
         <template #header>
           <h3>商品分类分布</h3>
         </template>
@@ -224,6 +224,8 @@ import {
   readDashboardSalesTrend
 } from '@/utils/dashboardData.mjs'
 import useUserStore from '@/store/modules/user'
+
+const dashboardColor = name => getComputedStyle(document.documentElement).getPropertyValue(name).trim()
 
 const router = useRouter()
 const userStore = useUserStore()
@@ -478,13 +480,13 @@ const renderSalesChart = () => {
       {
         type: 'value',
         name: '销售额',
-        axisLine: { lineStyle: { color: '#1890ff' } },
+        axisLine: { lineStyle: { color: dashboardColor('--shop-accent') } },
         splitLine: { lineStyle: { color: '#f0f0f0' } }
       },
       {
         type: 'value',
         name: '订单数',
-        axisLine: { lineStyle: { color: '#52c41a' } }
+        axisLine: { lineStyle: { color: dashboardColor('--shop-muted') } }
       }
     ],
     series: [
@@ -494,8 +496,8 @@ const renderSalesChart = () => {
         data: amounts,
         itemStyle: {
           color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
-            { offset: 0, color: '#83bff6' },
-            { offset: 1, color: '#188df0' }
+            { offset: 0, color: dashboardColor('--el-color-primary-light-5') },
+            { offset: 1, color: dashboardColor('--shop-accent') }
           ])
         }
       },
@@ -505,7 +507,7 @@ const renderSalesChart = () => {
         yAxisIndex: 1,
         data: orderCounts,
         smooth: true,
-        itemStyle: { color: '#52c41a' }
+        itemStyle: { color: dashboardColor('--shop-muted') }
       }
     ]
   }
@@ -599,8 +601,8 @@ const renderCategoryChart = () => {
         data: values.reverse(),
         itemStyle: {
           color: new echarts.graphic.LinearGradient(0, 0, 1, 0, [
-            { offset: 0, color: '#1890ff' },
-            { offset: 1, color: '#36cfc9' }
+            { offset: 0, color: dashboardColor('--shop-accent') },
+            { offset: 1, color: dashboardColor('--shop-accent-strong') }
           ])
         }
       }
@@ -689,7 +691,8 @@ onUnmounted(() => {
   margin-bottom: 20px;
   
   .welcome-card {
-    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    background: var(--shop-surface);
+    border: 1px solid var(--shop-line);
     border: none;
     
     :deep(.el-card__body) {
@@ -710,11 +713,11 @@ onUnmounted(() => {
           margin-right: 20px;
           background: rgba(255, 255, 255, 0.2);
           font-size: 24px;
-          color: white;
+          color: var(--shop-ink);
         }
         
         .user-details {
-          color: white;
+          color: var(--shop-ink);
           
           .greeting {
             margin: 0 0 8px 0;
@@ -746,7 +749,7 @@ onUnmounted(() => {
           margin-left: 10px;
           background: rgba(255, 255, 255, 0.1);
           border: 1px solid rgba(255, 255, 255, 0.2);
-          color: white;
+          color: var(--shop-ink);
           
           &:hover {
             background: rgba(255, 255, 255, 0.2);
@@ -770,6 +773,7 @@ onUnmounted(() => {
       padding: 10px 0;
       
       .stat-icon {
+        background: var(--shop-accent-soft);
         width: 56px;
         height: 56px;
         border-radius: 12px;
@@ -777,7 +781,7 @@ onUnmounted(() => {
         align-items: center;
         justify-content: center;
         margin-right: 16px;
-        color: white;
+        color: var(--shop-accent-strong);
       }
       
       .stat-info {

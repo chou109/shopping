@@ -64,7 +64,7 @@ const formatPrice = formatProductPrice
   height: 21px;
   margin-right: 10px;
   border-radius: 3px;
-  background: linear-gradient(180deg, #ff5500, #ff9900);
+  background: var(--shop-accent);
   content: '';
   vertical-align: -3px;
 }
@@ -109,7 +109,7 @@ const formatPrice = formatProductPrice
 }
 
 .product-card:focus-visible {
-  outline: 3px solid #ff5500;
+  outline: 3px solid var(--shop-accent);
   outline-offset: 3px;
 }
 

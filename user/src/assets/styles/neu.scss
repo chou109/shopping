@@ -106,7 +106,7 @@
 }
 
 .el-table .fixed-width .el-button--mini {
-	color: #409EFF;
+	color: var(--shop-accent);
 	padding-left: 0;
 	padding-right: 0;
 	width: inherit;

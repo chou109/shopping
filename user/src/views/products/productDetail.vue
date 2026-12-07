@@ -1216,7 +1216,7 @@ watch(() => route.query.id, (newId, oldId) => {
 
 .breadcrumb-nav :deep(.el-breadcrumb__inner:hover) {
   background: rgba(255, 80, 0, 0.08);
-  color: #ff5000;
+  color: var(--shop-accent);
 }
 
 .breadcrumb-nav :deep(.el-breadcrumb__item:last-child .el-breadcrumb__inner) {
@@ -1235,7 +1235,7 @@ watch(() => route.query.id, (newId, oldId) => {
   transform: translateY(-50%);
   width: 3px;
   height: 14px;
-  background: #ff5000;
+  background: var(--shop-accent);
   border-radius: 2px;
 }
 
@@ -1355,7 +1355,7 @@ watch(() => route.query.id, (newId, oldId) => {
 
 .thumbnail-item:hover,
 .thumbnail-item.active {
-  border-color: #ff5000;
+  border-color: var(--shop-accent);
 }
 
 .thumbnail-item:focus-visible {
@@ -1417,7 +1417,7 @@ watch(() => route.query.id, (newId, oldId) => {
 }
 
 .rating-score {
-  color: #ff5000;
+  color: var(--shop-accent);
   font-weight: bold;
   font-size: 16px;
 }
@@ -1453,8 +1453,8 @@ watch(() => route.query.id, (newId, oldId) => {
 }
 
 .contact-service {
-  background: #ff5000;
-  border-color: #ff5000;
+  background: var(--shop-accent);
+  border-color: var(--shop-accent);
   color: #fff;
 }
 
@@ -1487,16 +1487,16 @@ watch(() => route.query.id, (newId, oldId) => {
 }
 
 .tab-item:focus-visible {
-  outline: 3px solid #ff5000;
+  outline: 3px solid var(--shop-accent);
   outline-offset: -3px;
 }
 
 .tab-item:hover {
-  color: #ff5000;
+  color: var(--shop-accent);
 }
 
 .tab-item.active {
-  color: #ff5000;
+  color: var(--shop-accent);
   font-weight: 600;
   background: #fff;
 }
@@ -1508,7 +1508,7 @@ watch(() => route.query.id, (newId, oldId) => {
   left: 0;
   right: 0;
   height: 3px;
-  background: #ff5000;
+  background: var(--shop-accent);
 }
 
 .comment-count {
@@ -1553,7 +1553,7 @@ watch(() => route.query.id, (newId, oldId) => {
 
 .score-main {
   font-size: 36px;
-  color: #ff5000;
+  color: var(--shop-accent);
   font-weight: bold;
   margin-bottom: 10px;
 }
@@ -1807,7 +1807,7 @@ watch(() => route.query.id, (newId, oldId) => {
 
 .shop-tag {
   display: inline-block;
-  background: linear-gradient(135deg, #ff5000 0%, #ff9000 100%);
+  background: linear-gradient(135deg, var(--shop-accent) 0%, var(--shop-accent) 100%);
   color: #fff;
   font-size: 10px;
   padding: 1px 4px;
@@ -1820,7 +1820,7 @@ watch(() => route.query.id, (newId, oldId) => {
 .reply-item[data-shop="true"],
 .sub-reply-item[data-shop="true"] {
   background: #f8f9fa;
-  border-left: 3px solid #ff5000;
+  border-left: 3px solid var(--shop-accent);
   margin-left: -15px;
   padding-left: 12px;
 }
@@ -1921,13 +1921,13 @@ watch(() => route.query.id, (newId, oldId) => {
 
 .price-currency {
   font-size: 18px;
-  color: #ff5000;
+  color: var(--shop-accent);
   font-weight: 600;
 }
 
 .price-value {
   font-size: 30px;
-  color: #ff5000;
+  color: var(--shop-accent);
   font-weight: bold;
   line-height: 1;
 }
@@ -1948,7 +1948,7 @@ watch(() => route.query.id, (newId, oldId) => {
   background: #f8f9fa;
   border-radius: 4px;
   margin-bottom: 20px;
-  border-left: 3px solid #ff5000;
+  border-left: 3px solid var(--shop-accent);
 }
 
 .service-item {
@@ -2030,7 +2030,7 @@ watch(() => route.query.id, (newId, oldId) => {
 
 .quantity-input:focus {
   outline: none;
-  border-color: #ff5000;
+  border-color: var(--shop-accent);
 }
 
 /* 操作按钮 */
@@ -2077,7 +2077,7 @@ watch(() => route.query.id, (newId, oldId) => {
 }
 
 .btn.add-cart {
-  background: linear-gradient(135deg, #ff9000 0%, #ff5000 100%);
+  background: linear-gradient(135deg, var(--shop-accent) 0%, var(--shop-accent) 100%);
   color: #fff;
 }
 
@@ -2112,7 +2112,7 @@ watch(() => route.query.id, (newId, oldId) => {
 }
 
 .btn.favorite .el-icon.favorited {
-  color: #ff5000;
+  color: var(--shop-accent);
 }
 
 .btn.loading {

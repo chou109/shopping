@@ -4,16 +4,21 @@ import { defineStore } from 'pinia'
 
 const { sideTheme, showSettings, topNav, tagsView, fixedHeader, sidebarLogo, dynamicTitle } = defaultSettings
 
-const storageSetting: typeof defaultSettings & { theme: string } = JSON.parse(
-  localStorage.getItem('layout-setting') || '{"theme":"#409EFF"}'
-)
+function readLayoutSettings(): Partial<typeof defaultSettings> {
+  try {
+    return JSON.parse(localStorage.getItem('layout-setting') || '{}') || {}
+  } catch {
+    return {}
+  }
+}
+
+const storageSetting = readLayoutSettings()
 
 const useSettingsStore = defineStore(
   'settings',
   {
     state: () => ({
       title: '',
-      theme: storageSetting.theme,
       sideTheme: storageSetting.sideTheme || sideTheme,
       showSettings: showSettings,
       topNav: storageSetting.topNav === undefined ? topNav : storageSetting.topNav,

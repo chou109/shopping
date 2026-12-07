@@ -264,23 +264,23 @@ onUnmounted(() => {
 }
 
 .sidebar-item:focus-visible {
-  outline: 3px solid #ff5500;
+  outline: 3px solid var(--shop-accent);
   outline-offset: 3px;
 }
 
 .sidebar-item:hover {
-  background: #fff5f0;
+  background: var(--shop-accent-soft);
   transform: translateY(-2px);
   box-shadow: 0 4px 16px rgba(255, 85, 0, 0.15);
-  border-color: #ff5500;
+  border-color: var(--shop-accent);
 }
 
 .sidebar-item:hover .item-icon {
-  color: #ff5500;
+  color: var(--shop-accent);
 }
 
 .sidebar-item:hover .item-text {
-  color: #ff5500;
+  color: var(--shop-accent);
 }
 
 .item-icon {
@@ -305,7 +305,7 @@ onUnmounted(() => {
   position: absolute;
   top: -8px;
   right: -8px;
-  background: #ff5500;
+  background: var(--shop-accent);
   color: white;
   border-radius: 10px;
   min-width: 18px;
@@ -316,13 +316,13 @@ onUnmounted(() => {
   justify-content: center;
   padding: 0 4px;
   font-weight: bold;
-  box-shadow: 0 2px 4px rgba(255, 85, 0, 0.3);
+  box-shadow: 0 2px 4px var(--shop-accent-line);
   animation: pulse 2s infinite;
 }
 
 /* 人工客服按钮特殊样式 */
 .sidebar-item.human-service {
-  background: linear-gradient(135deg, #ff5500 0%, #ff9900 100%);
+  background: var(--shop-accent);
 }
 
 .sidebar-item.human-service .item-icon {
@@ -334,8 +334,8 @@ onUnmounted(() => {
 }
 
 .sidebar-item.human-service:hover {
-  background: linear-gradient(135deg, #ff6600 0%, #ffaa00 100%);
-  border-color: #ff7700;
+  background: linear-gradient(135deg, var(--shop-accent) 0%, #ffaa00 100%);
+  border-color: var(--shop-accent-strong);
 }
 
 /* 红点脉冲动画 */
@@ -418,7 +418,7 @@ onUnmounted(() => {
   }
 
   .sidebar-item:hover {
-    border-color: #ff5500;
+    border-color: var(--shop-accent);
     background: #fff0e6;
   }
 }

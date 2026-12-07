@@ -243,7 +243,7 @@ onBeforeUnmount(() => {
 }
 
 .shop-card-link:focus-visible {
-  outline: 3px solid #ee0a24;
+  outline: 3px solid var(--shop-accent-strong);
   outline-offset: 4px;
 }
 

@@ -1,0 +1,58 @@
+body {
+  background: var(--shop-page);
+  color: var(--shop-ink);
+}
+
+.admin-workspace .app-container {
+  min-width: 0;
+  margin: clamp(8px, 2vw, 20px);
+  padding: clamp(10px, 1.6vw, 20px);
+  border: 1px solid var(--shop-line);
+  border-radius: var(--shop-radius);
+  background: var(--shop-surface);
+  box-shadow: var(--shop-shadow);
+}
+
+.app-wrapper .navbar {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  border-bottom: 1px solid var(--shop-line);
+  box-shadow: none;
+}
+
+.app-wrapper .navbar .right-menu { display: flex; align-items: center; flex: none; margin-left: auto; }
+.app-wrapper .navbar .breadcrumb-container { min-width: 0; overflow: hidden; white-space: nowrap; }
+.app-wrapper .navbar .avatar-container { margin-right: 26px; }
+.app-wrapper .sidebar-container { box-shadow: none; border-right: 1px solid var(--shop-line); }
+.app-wrapper .sidebar-container .theme-dark .el-menu-item.is-active {
+  background: var(--shop-accent-strong) !important;
+  color: #fff !important;
+}
+.app-wrapper .sidebar-container .theme-light .el-menu-item.is-active { background: var(--shop-accent-soft); }
+.admin-workspace :where(.el-table, .el-card) { max-width: 100%; border-radius: 9px; }
+.admin-workspace .el-form--inline { display: flex; flex-wrap: wrap; align-items: start; gap: 0 12px; }
+.admin-workspace .el-form--inline .el-form-item { margin: 0 0 10px; max-width: 100%; }
+.admin-workspace .el-form--inline > .el-row,
+.admin-workspace .el-form--inline > .advanced-search-section { flex: 1 0 100%; }
+.admin-workspace .el-form--inline :is(.el-input, .el-select, .el-date-editor) { max-width: 100%; }
+.admin-workspace .pagination-container { display: flex; justify-content: end; min-width: 0; margin-top: 12px; padding: 8px 0; }
+.admin-workspace .pagination-container .el-pagination { flex-wrap: wrap; max-width: 100%; }
+
+@media (max-width: 700px) {
+  .admin-workspace .el-form--inline .el-form-item { width: 100%; }
+  .admin-workspace .el-form--inline .el-row { row-gap: 2px; }
+  .admin-workspace .el-form--inline .el-row > .el-col { flex: 0 0 100%; max-width: 100%; }
+  .admin-workspace .el-form--inline .el-form-item__content { min-width: 0; }
+  .admin-workspace .el-form--inline .el-date-editor { width: 100%; }
+  .admin-workspace .pagination-container .el-pagination { justify-content: start; }
+  .admin-workspace .el-table :is(.el-table-fixed-column--left, .el-table-fixed-column--right) { position: static !important; }
+  .admin-workspace :is(.el-row > .el-col, .el-card__body) { min-width: 0; }
+  .admin-workspace .dashboard-container { padding: 10px; }
+  .admin-workspace .dashboard-container .el-row { margin-inline: 0 !important; }
+  .admin-workspace .dashboard-container .el-col { padding-inline: 0 !important; }
+  .admin-workspace .toolbar-wrapper, .admin-workspace .action-buttons { flex-wrap: wrap; gap: 6px; }
+  .admin-workspace .action-buttons > .el-button { margin-inline: 0; }
+  .el-dialog .el-form .el-row > .el-col { flex: 0 0 100%; max-width: 100%; }
+  .el-dialog .el-form-item__content > :is(.el-input, .el-select, .el-input-number) { max-width: 100%; }
+}

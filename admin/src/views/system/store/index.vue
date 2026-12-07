@@ -236,7 +236,7 @@
       </el-table-column>
       <el-table-column label="商品数量" align="center" prop="productCount" width="100">
         <template #default="scope">
-          <span style="color: #409eff; font-weight: bold;">{{ scope.row.productCount || 0 }}</span>
+          <span style="color: var(--shop-accent); font-weight: bold;">{{ scope.row.productCount || 0 }}</span>
         </template>
       </el-table-column>
       <el-table-column label="粉丝数量" align="center" prop="followerCount" width="100">
@@ -696,10 +696,6 @@ onMounted(() => {
   white-space: nowrap;
 }
 
-.app-container {
-  padding: 20px;
-}
-
 .mb8 {
   margin-bottom: 20px;
 }
@@ -716,25 +712,11 @@ onMounted(() => {
 
 .compact-input {
   width: 100%;
-  min-width: 120px;
+  min-width: 0;
 }
 
 .search-actions {
-  display: flex;
-  align-items: center;
-  white-space: nowrap;
-  margin-left: 10px;
-}
-
-/* 确保整个表单行不换行 */
-:deep(.el-form--inline .el-form-item) {
-  display: inline-flex;
-  margin-right: 0;
-  flex-shrink: 0; /* 防止form-item被压缩 */
-}
-
-:deep(.el-col) {
-  flex-shrink: 0; /* 防止列被压缩 */
+  margin-inline: 0;
 }
 
 /* 调整间距 */
@@ -743,9 +725,14 @@ onMounted(() => {
   margin-right: 0;
 }
 
-/* 确保搜索区域整体布局 */
-:deep(.el-row) {
-  flex-wrap: nowrap;
+.advanced-search {
+  flex: 1 0 100%;
+  min-width: 0;
+}
+
+@media (max-width: 700px) {
+  .search-form :deep(.el-row) { margin-inline: 0 !important; }
+  .search-form :deep(.el-col) { padding-inline: 0 !important; }
 }
 
 :deep(.el-table .cell) {
@@ -775,7 +762,7 @@ onMounted(() => {
 
 .avatar-uploader:hover,
 .banner-uploader:hover {
-  border-color: #409eff;
+  border-color: var(--shop-accent);
 }
 
 .avatar-uploader-icon {

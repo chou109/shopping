@@ -52,7 +52,7 @@
                 我的订单
               </el-button>
               <br>
-              <el-button style="margin-top: -10px;" type="warning" plain round @click="$router.push('/user/cart')">
+              <el-button style="margin-top: -10px;" type="primary" plain round @click="$router.push('/user/cart')">
                 <el-icon>
                   <ShoppingCart />
                 </el-icon>

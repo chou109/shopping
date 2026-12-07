@@ -47,7 +47,7 @@ export default {
 }
 
 .hamburger-toggle:focus-visible {
-  outline: 2px solid #409EFF;
+  outline: 2px solid var(--shop-accent);
   outline-offset: -2px;
   border-radius: 3px;
 }

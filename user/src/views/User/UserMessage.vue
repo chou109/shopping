@@ -198,7 +198,7 @@ onBeforeUnmount(() => {
 }
 
 .session-item:focus-visible {
-  outline: 3px solid #ee0a24;
+  outline: 3px solid var(--shop-accent-strong);
   outline-offset: -3px;
 }
 
@@ -274,7 +274,7 @@ onBeforeUnmount(() => {
 }
 
 .unread-badge {
-  background: #ff5500;
+  background: var(--shop-accent);
   color: white;
   font-size: 11px;
   padding: 2px 6px;

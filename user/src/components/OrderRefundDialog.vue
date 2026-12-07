@@ -89,5 +89,5 @@ const submit = async () => {
 .product-name { margin-bottom: 4px; overflow: hidden; color: #333; font-size: 13px; text-overflow: ellipsis; white-space: nowrap; }
 .product-spec { margin-bottom: 4px; color: #999; font-size: 12px; }
 .product-quantity { color: #666; font-size: 12px; }
-.refund-amount { padding: 10px 0; color: #ff5000; font-size: 20px; font-weight: 700; }
+.refund-amount { padding: 10px 0; color: var(--shop-accent); font-size: 20px; font-weight: 700; }
 </style>

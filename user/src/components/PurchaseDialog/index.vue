@@ -2,8 +2,8 @@
   <el-dialog
     v-model="dialogVisible"
     class="purchase-main-dialog"
-    title="确认购买"
-    width="min(900px, calc(100vw - 24px))"
+    title="确认订单"
+    width="min(860px, calc(100vw - 24px))" align-center
     :show-close="!processing"
     :close-on-click-modal="false"
     :close-on-press-escape="false"
@@ -16,7 +16,7 @@
         <div class="order-section">
           <div class="section-title">
             <el-icon><Document /></el-icon>
-            <span>支付信息</span>
+            <span>订单与收货信息</span>
           </div>
           
           <div class="order-info">
@@ -125,7 +125,7 @@
         <div class="payment-section">
           <div class="section-title">
             <el-icon><CreditCard /></el-icon>
-            <span>选择支付方式</span>
+            <span>支付方式</span>
           </div>
           
           <div class="payment-methods">
@@ -573,12 +573,13 @@ defineExpose({
 }
 
 :deep(.purchase-main-dialog) {
-  max-height: calc(100vh - 24px);
+  max-height: calc(100dvh - 24px);
   display: flex;
   flex-direction: column;
 }
 
 :deep(.purchase-main-dialog .el-dialog__body) {
+  min-height: 0;
   overflow-y: auto;
 }
 
@@ -589,7 +590,7 @@ defineExpose({
 
 .purchase-content {
   display: flex;
-  gap: 24px;
+  gap: 16px;
 }
 
 .order-section {
@@ -610,12 +611,12 @@ defineExpose({
   font-weight: 600;
   color: #333;
   padding-bottom: 12px;
-  border-bottom: 2px solid #ff5000;
+  border-bottom: 1px solid var(--shop-line);
   margin-bottom: 16px;
 }
 
 .section-title .el-icon {
-  color: #ff5000;
+  color: var(--shop-accent);
   font-size: 20px;
 }
 
@@ -652,7 +653,7 @@ defineExpose({
 }
 
 .status-tag {
-  color: #ff5000 !important;
+  color: var(--shop-accent) !important;
 }
 
 .sub-title {
@@ -727,7 +728,7 @@ defineExpose({
 }
 
 .product-price .price {
-  color: #ff5000;
+  color: var(--shop-accent);
   font-size: 14px;
   font-weight: 600;
 }
@@ -739,7 +740,7 @@ defineExpose({
 }
 
 .product-subtotal {
-  color: #ff5000;
+  color: var(--shop-accent);
   font-size: 14px;
   font-weight: 600;
   min-width: 80px;
@@ -781,7 +782,7 @@ defineExpose({
 }
 
 .summary-row .total-price {
-  color: #ff5000;
+  color: var(--shop-accent);
   font-size: 18px;
   font-weight: 700;
 }
@@ -846,18 +847,18 @@ defineExpose({
 }
 
 .payment-method:focus-visible {
-  outline: 3px solid #ff5000;
+  outline: 3px solid var(--shop-accent);
   outline-offset: 2px;
 }
 
 .payment-method:hover {
   background: #fff;
-  border-color: #ff5000;
+  border-color: var(--shop-accent);
 }
 
 .payment-method.active {
-  background: #fff7f5;
-  border-color: #ff5000;
+  background: var(--shop-accent-soft);
+  border-color: var(--shop-accent);
 }
 
 .method-icon {
@@ -890,7 +891,7 @@ defineExpose({
 }
 
 .method-check {
-  color: #ff5000;
+  color: var(--shop-accent);
   font-size: 20px;
 }
 
@@ -903,7 +904,7 @@ defineExpose({
   background: #f0f9ff;
   border-radius: 6px;
   font-size: 12px;
-  color: #409eff;
+  color: var(--shop-accent);
 }
 
 /* 确认弹窗 */
@@ -973,18 +974,18 @@ defineExpose({
 }
 
 .address-item:focus-visible {
-  outline: 3px solid #ff5000;
+  outline: 3px solid var(--shop-accent);
   outline-offset: 2px;
 }
 
 .address-item:hover {
-  border-color: #ff5000;
-  background: #fff7f5;
+  border-color: var(--shop-accent);
+  background: var(--shop-accent-soft);
 }
 
 .address-item.active {
-  border-color: #ff5000;
-  background: #fff7f5;
+  border-color: var(--shop-accent);
+  background: var(--shop-accent-soft);
 }
 
 .address-content {
@@ -1012,7 +1013,7 @@ defineExpose({
 }
 
 .address-check {
-  color: #ff5000;
+  color: var(--shop-accent);
   font-size: 24px;
 }
 
