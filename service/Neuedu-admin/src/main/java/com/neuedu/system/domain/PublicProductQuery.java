@@ -16,8 +16,14 @@ public class PublicProductQuery {
     private final Long categoryId;
     private final String categoryName;
     private final BigDecimal maxPrice;
+    private final String sort;
 
     public PublicProductQuery(String keyword, Long categoryId, String categoryName, BigDecimal maxPrice) {
+        this(keyword, categoryId, categoryName, maxPrice, null);
+    }
+
+    public PublicProductQuery(String keyword, Long categoryId, String categoryName, BigDecimal maxPrice, String sort) {
+        this.sort = trimmed(sort);
         String term = trimmed(keyword);
         this.categoryId = categoryId;
         this.categoryName = categoryLabel(trimmed(categoryName));
@@ -34,6 +40,7 @@ public class PublicProductQuery {
     public boolean isValid() {
         return (keyword == null || keyword.length() <= 80)
                 && (categoryId == null || categoryId > 0)
+                && (sort == null || "price-asc".equals(sort) || "price-desc".equals(sort))
                 && (categoryName == null || categoryName.length() <= 80)
                 && (maxPrice == null || (maxPrice.signum() >= 0 && maxPrice.scale() <= 2
                     && maxPrice.compareTo(MAX_CATALOG_PRICE) <= 0));

@@ -659,35 +659,6 @@ body {
   box-shadow: none;
 }
 
-#app .search-header {
-  display: grid;
-  grid-template-columns: minmax(180px, 1fr) minmax(260px, 500px);
-  align-items: center;
-  gap: 3px 20px;
-  margin-bottom: 12px;
-  text-align: left;
-}
-
-#app .search-header h2 {
-  margin: 0;
-  color: var(--shop-ink);
-  font-size: 20px;
-}
-
-#app .search-header p {
-  grid-row: 2;
-  margin: 0;
-  color: var(--shop-muted);
-  font-size: 12px;
-}
-
-#app .inline-search-box {
-  grid-column: 2;
-  grid-row: 1 / span 2;
-  max-width: none;
-  margin: 0;
-}
-
 #app .filter-tabs {
   flex-direction: row;
   align-items: center;
@@ -711,14 +682,8 @@ body {
   font-size: 12px;
 }
 
-#app .search-stats {
-  margin-bottom: 12px;
-  padding: 8px 10px;
-  border-radius: 8px;
-  background: #fff;
-}
-
 #app .product-search-page .product-grid {
+  display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: 12px;
 }
@@ -745,25 +710,6 @@ body {
 #app .product-detail .product-main {
   padding: 16px 0 28px;
   background: transparent;
-}
-
-#app .product-detail .product-layout {
-  display: grid;
-  grid-template-columns: minmax(0, 1.08fr) minmax(320px, .92fr);
-  gap: 16px;
-}
-
-#app .product-detail .left-column {
-  margin-right: 0;
-}
-
-#app .product-detail .right-column {
-  position: sticky;
-  top: 84px;
-  right: auto;
-  width: auto;
-  height: calc(100vh - 100px);
-  overflow: auto;
 }
 
 #app .product-detail .product-gallery,
@@ -1288,43 +1234,18 @@ body {
     width: calc(100% - 28px);
   }
 
-  #app .product-detail .product-layout {
-    grid-template-columns: 1fr;
-    gap: 12px;
-  }
-
-  #app .product-detail .right-column {
-    position: static;
-    height: auto;
-    overflow: visible;
-  }
-
   #app .product-detail .main-image-container {
-    max-height: none;
+    max-height: min(76vw, 450px);
   }
 
   #app .product-search-page {
     padding-top: 10px;
   }
 
-  #app .search-header {
-    grid-template-columns: 1fr;
-    gap: 3px;
-    text-align: left;
-  }
-
-  #app .search-header h2 {
-    font-size: 18px;
-  }
-
-  #app .search-header p {
-    grid-row: auto;
-  }
-
-  #app .inline-search-box {
-    grid-column: 1;
-    grid-row: auto;
-    margin-top: 8px;
+  #app .product-search-page,
+  #app .shop-detail-page,
+  #app .product-detail {
+    padding-bottom: calc(66px + env(safe-area-inset-bottom));
   }
 
   #app .filter-tabs {

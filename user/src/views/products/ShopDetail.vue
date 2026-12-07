@@ -1,11 +1,15 @@
 <template>
   <div class="shop-detail-page">
+    <nav class="shop-breadcrumb" aria-label="当前位置">
+      <RouterLink to="/">首页</RouterLink><span aria-hidden="true"> / </span><span>店铺</span>
+    </nav>
     <!-- 店铺头部 -->
     <div class="shop-header">
       <div class="shop-banner">
         <div class="shop-info-wrapper">
           <div class="shop-logo">
-            <img :src="getProductImageUrl(shopInfo.shopLogo)" alt="店铺logo" />
+            <img :src="getProductImageUrl(shopInfo.shopLogo, DEFAULT_SHOP_IMAGE)" alt=""
+              @error="handleImageError($event, DEFAULT_SHOP_IMAGE)" />
           </div>
           <div class="shop-meta">
             <h1 class="shop-name">{{ shopInfo.shopName || '店铺名称' }}</h1>
@@ -30,23 +34,8 @@
               :disabled="followUpdating">
               {{ isFollowed ? '已关注' : '关注店铺' }}
             </el-button>
-            <el-button style="margin-left: -0.1px;" @click="contactService" :icon="Service">联系客服</el-button>
-            <div class="view-options">
-              <el-button-group>
-                <el-button style="width: 20px;" :type="viewMode === 'grid' ? 'primary' : ''" size="small"
-                  aria-label="网格视图" :aria-pressed="viewMode === 'grid'" @click="viewMode = 'grid'">
-                  <el-icon>
-                    <Grid />
-                  </el-icon>
-                </el-button>
-                <el-button style="width: 20px;" :type="viewMode === 'list' ? 'primary' : ''" size="small"
-                  aria-label="列表视图" :aria-pressed="viewMode === 'list'" @click="viewMode = 'list'">
-                  <el-icon>
-                    <List />
-                  </el-icon>
-                </el-button>
-              </el-button-group>
-            </div>
+            <el-button @click="contactService" :icon="Service" :disabled="!shopInfo.userId">联系客服</el-button>
+
           </div>
 
         </div>
@@ -56,26 +45,38 @@
     <!-- 店铺导航 -->
     <div class="shop-nav">
       <div class="nav-content">
-        <el-tabs v-model="activeTab" @tab-click="handleTabClick">
-          <el-tab-pane label="全部商品" name="all"></el-tab-pane>
-          <el-tab-pane :label="`价格（${priceOrder === 'asc' ? '升序' : '降序'}）`" name="price"></el-tab-pane>
-          <el-tab-pane label="销量排行" name="sales"></el-tab-pane>
-        </el-tabs>
-        <div class="search-box">
-          <el-input v-model="searchKeyword" label="搜索店内商品" placeholder="搜索店内商品" clearable @keyup.enter="searchProducts">
+        <form class="search-box" role="search" @submit.prevent="updateShopQuery({ q: draftKeyword.trim() || undefined })">
+          <el-input v-model="draftKeyword" aria-label="搜索店内商品" placeholder="搜索店内商品" maxlength="80" clearable
+            @clear="updateShopQuery({ q: undefined })">
             <template #append>
-              <el-button :icon="Search" aria-label="搜索店内商品" @click="searchProducts" />
+              <el-button :icon="Search" aria-label="搜索店内商品" native-type="submit" />
             </template>
           </el-input>
+        </form>
+        <div class="shop-list-options">
+          <label class="shop-sort">排序
+            <select :value="sortBy" @change="updateShopQuery({ sort: $event.target.value || undefined })">
+              <option value="">综合</option>
+              <option value="price-asc">价格升序</option>
+              <option value="price-desc">价格降序</option>
+              <option value="sales">销量排行</option>
+            </select>
+          </label>
+          <el-button-group aria-label="浏览方式">
+            <el-button :type="viewMode === 'grid' ? 'primary' : ''" :icon="Grid" aria-label="网格视图"
+              :aria-pressed="viewMode === 'grid'" @click="updateShopQuery({ view: undefined })" />
+            <el-button :type="viewMode === 'list' ? 'primary' : ''" :icon="List" aria-label="列表视图"
+              :aria-pressed="viewMode === 'list'" @click="updateShopQuery({ view: 'list' })" />
+          </el-button-group>
         </div>
       </div>
     </div>
 
     <!-- 商品列表 -->
-    <div class="products-section" v-loading="loading">
+    <div class="products-section" v-loading="loading" :data-browse-location="route.fullPath" :aria-busy="loading">
       <el-alert v-if="loadError" :title="loadError" type="error" :closable="false" show-icon>
         <template #default>
-          <el-button link type="primary" @click="loadShopData">重试</el-button>
+          <el-button link type="primary" @click="retryShopData">重试</el-button>
         </template>
       </el-alert>
 
@@ -86,7 +87,7 @@
           @click="goToProduct(product.id)"
           @keydown.enter.prevent="goToProduct(product.id)" @keydown.space.prevent="goToProduct(product.id)">
           <div class="product-image">
-            <img :src="getImageUrl(product.mainImage)" :alt="product.name" @error="handleImageError" />
+            <img :src="getProductImageUrl(product.mainImage)" :alt="product.name" @error="handleImageError" />
             <div class="product-tags">
               <span v-if="product.activityId" class="tag hot">活动</span>
             </div>
@@ -113,7 +114,7 @@
           @click="goToProduct(product.id)"
           @keydown.enter.prevent="goToProduct(product.id)" @keydown.space.prevent="goToProduct(product.id)">
           <div class="item-image">
-            <img :src="getImageUrl(product.mainImage)" :alt="product.name" @error="handleImageError" />
+            <img :src="getProductImageUrl(product.mainImage)" :alt="product.name" @error="handleImageError" />
           </div>
           <div class="item-content">
             <h3 class="item-title">{{ product.name }}</h3>
@@ -128,13 +129,13 @@
       </div>
 
       <!-- 空状态 -->
-      <el-empty v-if="!loading && !loadError && filteredProducts.length === 0" description="暂无商品" />
+      <el-empty v-if="!loading && !loadError && filteredProducts.length === 0" :description="searchKeyword ? `没有匹配“${searchKeyword}”的店内商品` : '暂无商品'" />
     </div>
   </div>
 </template>
 
 <script setup>
-import { DEFAULT_PRODUCT_IMAGE, getProductImageUrl, handleImageError } from '@/utils/image'
+import { DEFAULT_SHOP_IMAGE, getProductImageUrl, handleImageError } from '@/utils/image'
 import { ref, computed, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
@@ -153,21 +154,14 @@ const shopInfo = ref({})
 const products = ref([])
 const loading = ref(false)
 const loadError = ref('')
-const activeTab = ref('all')
-const searchKeyword = ref('')
-const sortBy = ref('default')
-const priceOrder = ref('asc')
-const viewMode = ref('grid')
+const searchKeyword = computed(() => typeof route.query.q === 'string' ? route.query.q : '')
+const draftKeyword = ref('')
+const sortBy = computed(() => ['price-asc', 'price-desc', 'sales'].includes(route.query.sort) ? route.query.sort : '')
+const viewMode = computed(() => route.query.view === 'list' ? 'list' : 'grid')
+watch(searchKeyword, value => { draftKeyword.value = value }, { immediate: true })
 const isFollowed = ref(false)
 const followUpdating = ref(false)
 let shopRequestId = 0
-
-// 获取图片URL
-const getImageUrl = (path) => {
-  if (!path) return DEFAULT_PRODUCT_IMAGE
-  if (path.startsWith('http')) return path
-  return import.meta.env.VITE_APP_BASE_API + path
-}
 
 // 格式化价格
 const formatPrice = formatProductPrice
@@ -192,20 +186,19 @@ const filteredProducts = computed(() => {
     case 'sales':
       result.sort((a, b) => (b.salesCount || 0) - (a.salesCount || 0))
       break
-    case 'price':
-      result.sort((a, b) => priceOrder.value === 'asc' ? a.price - b.price : b.price - a.price)
+    case 'price-asc':
+      result.sort((a, b) => a.price - b.price)
       break
-    case 'new':
-      result.sort((a, b) => new Date(b.createTime) - new Date(a.createTime))
+    case 'price-desc':
+      result.sort((a, b) => b.price - a.price)
       break
   }
 
   return result
 })
 
-// 搜索商品
-const searchProducts = () => {
-  // 搜索通过computed自动过滤
+const updateShopQuery = (changes) => {
+  router.replace({ path: route.path, query: { ...route.query, ...changes } })
 }
 
 // 跳转商品详情
@@ -268,28 +261,6 @@ const contactService = () => {
   })
 }
 
-// Tab点击
-const handleTabClick = (tab) => {
-  switch (tab.props.name) {
-    case 'price':
-      if (sortBy.value === 'price') {
-        priceOrder.value = priceOrder.value === 'asc' ? 'desc' : 'asc'
-      } else {
-        sortBy.value = 'price'
-        priceOrder.value = 'asc'
-      }
-      break
-    case 'new':
-      sortBy.value = 'new'
-      break
-    case 'sales':
-      sortBy.value = 'sales'
-      break
-    default:
-      sortBy.value = 'default'
-  }
-}
-
 // 加载店铺数据
 const loadShopData = async (shopId, requestId) => {
   loadError.value = ''
@@ -334,14 +305,19 @@ const loadShopData = async (shopId, requestId) => {
   }
 }
 
-watch(() => route.query.id, (shopId) => {
+function retryShopData() {
   const requestId = ++shopRequestId
+  followUpdating.value = false
+  loadShopData(route.query.id, requestId)
+  checkFollowStatus(route.query.id, requestId)
+}
+
+watch(() => route.query.id, () => {
+  if (route.name !== 'ShopDetail') return
   products.value = []
   shopInfo.value = {}
   isFollowed.value = false
-  followUpdating.value = false
-  loadShopData(shopId, requestId)
-  checkFollowStatus(shopId, requestId)
+  retryShopData()
 }, { immediate: true })
 </script>
 
@@ -378,7 +354,7 @@ watch(() => route.query.id, (shopId) => {
     img {
       width: 100%;
       height: 100%;
-      object-fit: cover;
+      object-fit: contain;
     }
   }
 
@@ -495,33 +471,50 @@ watch(() => route.query.id, (shopId) => {
   }
 }
 
+.shop-breadcrumb {
+  width: min(calc(100% - 28px), 1160px);
+  margin: 10px auto;
+  color: #586577;
+  font-size: 13px;
+}
+
 .shop-nav {
   background: #fff;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
-  position: sticky;
-  top: 0;
-  z-index: 100;
+  border-bottom: 1px solid #e5e7eb;
 
   .nav-content {
     max-width: 1200px;
-    margin: 0 auto;
-    padding: 0 20px;
+    margin: auto;
+    padding: 10px 20px;
     display: flex;
+    flex-wrap: wrap;
     justify-content: space-between;
     align-items: center;
+    gap: 10px;
   }
 
   .search-box {
-    width: 250px;
+    flex: 1 1 200px;
+    max-width: 400px;
   }
+}
 
-  :deep(.el-tabs__header) {
-    margin: 0;
-  }
+.shop-list-options, .shop-sort {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-size: 13px;
+}
 
-  :deep(.el-tabs__nav-wrap::after) {
-    display: none;
-  }
+.shop-sort select {
+  min-height: 32px;
+  padding: 4px 8px;
+  border: 1px solid #d9dfe6;
+  border-radius: 6px;
+  color: #263445;
+  background: #fff;
+  font: inherit;
 }
 
 .products-section {
@@ -530,51 +523,21 @@ watch(() => route.query.id, (shopId) => {
   padding: 0 20px;
 }
 
-.products-toolbar {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  background: #fff;
-  padding: 15px 20px;
-  border-radius: 8px;
-  margin-bottom: 20px;
-
-  .sort-options {
-    display: flex;
-    gap: 30px;
-
-    span {
-      cursor: pointer;
-      color: #666;
-      font-size: 14px;
-      padding: 5px 0;
-      border-bottom: 2px solid transparent;
-      transition: all 0.3s;
-
-      &:hover,
-      &.active {
-        color: #ff6b35;
-        border-bottom-color: #ff6b35;
-      }
-    }
-  }
-}
-
 .products-grid {
   display: grid;
-  grid-template-columns: repeat(5, 1fr);
+  grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: 15px;
 
   @media (max-width: 1200px) {
-    grid-template-columns: repeat(4, 1fr);
+    grid-template-columns: repeat(4, minmax(0, 1fr));
   }
 
   @media (max-width: 992px) {
-    grid-template-columns: repeat(3, 1fr);
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 
   @media (max-width: 768px) {
-    grid-template-columns: repeat(2, 1fr);
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 
@@ -594,11 +557,12 @@ watch(() => route.query.id, (shopId) => {
     position: relative;
     aspect-ratio: 1;
     overflow: hidden;
+    background: #f5f6f8;
 
     img {
       width: 100%;
       height: 100%;
-      object-fit: cover;
+      object-fit: contain;
       transition: transform 0.3s;
     }
 
@@ -708,7 +672,7 @@ watch(() => route.query.id, (shopId) => {
     img {
       width: 100%;
       height: 100%;
-      object-fit: cover;
+      object-fit: contain;
     }
   }
 

@@ -132,7 +132,7 @@ public class ProductPublicControllerTest {
 
     @Test
     public void searchPageRejectsInvalidPaginationWithoutQueryingServices() {
-        AjaxResult result = controllerFor(null).publicSearchPage("小米", null, null, null, "all", 0, 12);
+        AjaxResult result = controllerFor(null).publicSearchPage("小米", null, null, null, null, "all", 0, 12);
 
         assertEquals(400, result.get("code"));
     }

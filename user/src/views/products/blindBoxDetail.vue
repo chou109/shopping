@@ -11,6 +11,7 @@ import {
 import { createBlindBoxOrder, payOrder, checkBlindBoxPurchase } from '@/api/system/orderInfo'
 import { getMyAddressList } from '@/api/system/address'
 import { getToken } from '@/utils/auth'
+import { handleImageError } from '@/utils/image'
 import PurchaseDialog from '@/components/PurchaseDialog/index.vue'
 import { getBlindBoxOrderFailureMessage } from '@/utils/blindBoxCheckout.mjs'
 import { formatProductPrice } from '@/utils/productDetail.mjs'
@@ -316,137 +317,129 @@ onMounted(() => {
     <div class="product-main">
       <div class="container">
         <div class="product-layout">
-          <!-- 左侧区域：商品图片和详情 -->
-          <div class="left-column">
-            <!-- 商品图片区域 -->
-            <div class="product-gallery">
-              <!-- 主图区域 -->
-              <div class="main-image-area">
-                <div class="main-image-container"
-                  @mouseenter="handleImageMouseEnter"
-                  @mousemove="handleImageMouseMove" 
-                  @mouseleave="handleImageMouseLeave">
-                  <img 
-                    :src="getCurrentImage()" 
-                    :alt="product.name" 
-                    class="main-image" 
-                    ref="mainImageRef"
-                  />
-                </div>
-
-                <!-- 放大镜预览区域 -->
-                <div v-show="zoomVisible" class="zoom-preview">
-                  <div class="zoom-image-container">
-                    <img 
-                      :src="zoomImageUrl" 
-                      :alt="product.name" 
-                      class="zoom-image"
-                      :style="{
-                        width: '100%',
-                        height: '100%',
-                        objectFit: 'contain'
-                      }"
-                    />
-                  </div>
-                </div>
+          <div class="product-gallery">
+            <!-- 主图区域 -->
+            <div class="main-image-area">
+              <div class="main-image-container"
+                @mouseenter="handleImageMouseEnter"
+                @mousemove="handleImageMouseMove"
+                @mouseleave="handleImageMouseLeave">
+                <img
+                  :src="getCurrentImage()"
+                  :alt="product.name"
+                  class="main-image"
+                  ref="mainImageRef"
+                  @error="handleImageError"
+                />
               </div>
 
-              <!-- 缩略图列表 -->
-              <div class="thumbnail-list">
-                <button v-for="(img, index) in imageUrls" :key="index" type="button"
-                  :class="['thumbnail-item', { active: currentImageIndex === index }]"
-                  :aria-label="`查看第 ${index + 1} 张盲盒图片`" :aria-pressed="currentImageIndex === index"
-                  @click="changeMainImage(index)">
-                  <img :src="img" :alt="`${product.name}-${index + 1}`" />
+              <!-- 放大镜预览区域 -->
+              <div v-show="zoomVisible" class="zoom-preview">
+                <div class="zoom-image-container">
+                  <img
+                    :src="zoomImageUrl"
+                    :alt="product.name"
+                    class="zoom-image"
+                    @error="handleImageError"
+                    :style="{
+                      width: '100%',
+                      height: '100%',
+                      objectFit: 'contain'
+                    }"
+                  />
+                </div>
+              </div>
+            </div>
+
+            <!-- 缩略图列表 -->
+            <div class="thumbnail-list">
+              <button v-for="(img, index) in imageUrls" :key="index" type="button"
+                :class="['thumbnail-item', { active: currentImageIndex === index }]"
+                :aria-label="`查看第 ${index + 1} 张盲盒图片`" :aria-pressed="currentImageIndex === index"
+                @click="changeMainImage(index)">
+                <img :src="img" :alt="`${product.name}-${index + 1}`" @error="handleImageError" />
+              </button>
+            </div>
+          </div>
+
+          <div class="info-card">
+            <!-- 商品标题 -->
+            <h1 class="product-title">{{ product.name }}</h1>
+
+            <!-- 价格区域 -->
+            <div class="price-section">
+              <div class="price-row">
+                <span class="price-label">价格</span>
+                <div class="price-main">
+                  <span class="price-currency">¥</span>
+                  <span class="price-value">{{ formatPrice(product.price) }}</span>
+                </div>
+              </div>
+              <div class="price-extra">
+                <span class="stock">每人限购 1 件</span>
+              </div>
+            </div>
+
+            <!-- 服务承诺 -->
+            <div class="service-promise">
+              <div class="service-item">
+                <el-icon>
+                  <Timer />
+                </el-icon>
+                <span>付款后由店铺安排发货</span>
+              </div>
+              <div class="service-item">
+                <el-icon>
+                  <CircleCheck />
+                </el-icon>
+                <span>特殊商品不可退货</span>
+              </div>
+            </div>
+
+            <!-- 数量选择（盲盒限购1件） -->
+            <div class="quantity-section">
+              <div id="blind-box-quantity-label" class="quantity-label">数量</div>
+              <div class="quantity-control">
+                <button type="button" class="quantity-btn minus" aria-label="减少购买数量" disabled>
+                  <el-icon>
+                    <Minus />
+                  </el-icon>
+                </button>
+                <input v-model.number="quantity" type="number" min="1" max="1" aria-labelledby="blind-box-quantity-label"
+                  class="quantity-input" readonly />
+                <button type="button" class="quantity-btn plus" aria-label="增加购买数量" disabled>
+                  <el-icon>
+                    <Plus />
+                  </el-icon>
                 </button>
               </div>
             </div>
 
-            <!-- 商品详情区域 -->
-            <div class="product-tabs">
-              <div class="tabs-header">
-                <h2 class="tab-item active">
-                  图文详情
-                </h2>
-              </div>
-
-              <div class="tabs-content">
-                <!-- 图文详情 -->
-                <div class="tab-pane detail-pane">
-                  <div class="detail-images">
-                    <div v-for="(img, index) in imageUrls" :key="index" class="detail-image-item">
-                      <img :src="img" :alt="`${product.name}-图${index + 1}`" />
-                    </div>
-                  </div>
-                </div>
-              </div>
+            <!-- 操作按钮 -->
+            <div class="action-buttons">
+              <!-- 盲盒不支持加入购物车，只能直接购买 -->
+              <button type="button" class="btn buy-now full-width" @click="handleBuyNow"
+                :disabled="checkoutInFlight || checkoutPreparing">
+                {{ checkoutPreparing ? '正在检查购买资格…' : '立即购买' }}
+              </button>
             </div>
           </div>
 
-          <!-- 右侧区域：商品信息（固定位置） -->
-          <div class="right-column">
-            <div class="product-info-fixed">
-              <div class="info-card">
-                <!-- 商品标题 -->
-                <h1 class="product-title">{{ product.name }}</h1>
+          <!-- 商品详情区域 -->
+          <div class="product-tabs">
+            <div class="tabs-header">
+              <h2 class="tab-item active">
+                图文详情
+              </h2>
+            </div>
 
-                <!-- 价格区域 -->
-                <div class="price-section">
-                  <div class="price-row">
-                    <span class="price-label">价格</span>
-                    <div class="price-main">
-                      <span class="price-currency">¥</span>
-                      <span class="price-value">{{ formatPrice(product.price) }}</span>
-                    </div>
+            <div class="tabs-content">
+              <!-- 图文详情 -->
+              <div class="tab-pane detail-pane">
+                <div class="detail-images">
+                  <div v-for="(img, index) in imageUrls" :key="index" class="detail-image-item">
+                    <img :src="img" :alt="`${product.name}-图${index + 1}`" loading="lazy" @error="handleImageError" />
                   </div>
-                  <div class="price-extra">
-                    <span class="stock">每人限购 1 件</span>
-                  </div>
-                </div>
-
-                <!-- 服务承诺 -->
-                <div class="service-promise">
-                  <div class="service-item">
-                    <el-icon>
-                      <Timer />
-                    </el-icon>
-                    <span>付款后由店铺安排发货</span>
-                  </div>
-                  <div class="service-item">
-                    <el-icon>
-                      <CircleCheck />
-                    </el-icon>
-                    <span>特殊商品不可退货</span>
-                  </div>
-                </div>
-
-                <!-- 数量选择（盲盒限购1件） -->
-                <div class="quantity-section">
-                  <div id="blind-box-quantity-label" class="quantity-label">数量</div>
-                  <div class="quantity-control">
-                    <button type="button" class="quantity-btn minus" aria-label="减少购买数量" disabled>
-                      <el-icon>
-                        <Minus />
-                      </el-icon>
-                    </button>
-                    <input v-model.number="quantity" type="number" min="1" max="1" aria-labelledby="blind-box-quantity-label"
-                      class="quantity-input" readonly />
-                    <button type="button" class="quantity-btn plus" aria-label="增加购买数量" disabled>
-                      <el-icon>
-                        <Plus />
-                      </el-icon>
-                    </button>
-                  </div>
-                  <div class="stock-info">限购 1 件</div>
-                </div>
-
-                <!-- 操作按钮 -->
-                <div class="action-buttons">
-                  <!-- 盲盒不支持加入购物车，只能直接购买 -->
-                  <button type="button" class="btn buy-now full-width" @click="handleBuyNow"
-                    :disabled="checkoutInFlight || checkoutPreparing">
-                    {{ checkoutPreparing ? '正在检查购买资格…' : '立即购买' }}
-                  </button>
                 </div>
               </div>
             </div>
@@ -592,33 +585,18 @@ onMounted(() => {
 }
 
 .product-layout {
-  display: flex;
-  gap: 20px;
-  align-items: flex-start;
-  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(300px, .85fr);
+  align-items: start;
+  gap: 16px;
 }
 
-/* 左侧列 */
-.left-column {
-  flex: 1;
+.product-layout > * {
   min-width: 0;
-  margin-right: 400px;
 }
 
-/* 右侧列 - 固定位置 */
-.right-column {
-  position: fixed;
-  top: 80px;
-  right: calc(50% - 600px + 20px);
-  width: 380px;
-  height: calc(100vh - 100px);
-  overflow-y: auto;
-  z-index: 100;
-}
-
-.product-info-fixed {
-  position: sticky;
-  top: 0;
+.product-tabs {
+  grid-column: 1 / -1;
 }
 
 /* 商品图片区域 */
@@ -627,7 +605,6 @@ onMounted(() => {
   padding: 20px;
   border: 1px solid #e5e5e5;
   border-radius: 4px;
-  margin-bottom: 20px;
 }
 
 /* 主图区域 */
@@ -638,7 +615,8 @@ onMounted(() => {
 
 .main-image-container {
   width: 100%;
-  height: 500px;
+  aspect-ratio: 1;
+  max-height: 520px;
   border: 1px solid #e5e5e5;
   border-radius: 4px;
   overflow: hidden;
@@ -948,12 +926,6 @@ onMounted(() => {
   border-color: #ff5000;
 }
 
-.stock-info {
-  font-size: 12px;
-  color: #999;
-  margin-left: auto;
-}
-
 /* 操作按钮 */
 .action-buttons {
   display: flex;
@@ -1009,40 +981,9 @@ onMounted(() => {
 }
 
 /* 响应式设计 */
-@media (max-width: 1199px) {
-  .container {
-    max-width: 100%;
-  }
-
-  .left-column {
-    margin-right: 350px;
-  }
-
-  .right-column {
-    width: 350px;
-    right: 20px;
-  }
-}
-
-@media (max-width: 991px) {
+@media (max-width: 850px) {
   .product-layout {
-    flex-direction: column;
-  }
-
-  .left-column {
-    width: 100%;
-    margin-right: 0;
-  }
-
-  .right-column {
-    position: static;
-    width: 100%;
-    height: auto;
-    overflow-y: visible;
-  }
-
-  .product-info-fixed {
-    position: static;
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .zoom-preview {
@@ -1050,17 +991,13 @@ onMounted(() => {
   }
 
   .main-image-container {
-    height: 400px;
+    max-height: min(76vw, 450px);
   }
 }
 
 @media (max-width: 767px) {
   .container {
     padding: 0 15px;
-  }
-
-  .main-image-container {
-    height: 320px;
   }
 
   .thumbnail-item {
@@ -1076,18 +1013,14 @@ onMounted(() => {
     font-size: 26px;
   }
 
-  .action-buttons {
-    flex-direction: column;
+  .product-gallery, .info-card {
+    padding: 12px;
   }
 }
 
 @media (max-width: 479px) {
   .container {
     padding: 0 10px;
-  }
-
-  .main-image-container {
-    height: 260px;
   }
 
   .thumbnail-item {

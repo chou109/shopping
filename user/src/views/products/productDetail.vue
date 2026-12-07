@@ -804,7 +804,8 @@ watch(() => route.query.id, (newId, oldId) => {
       <div class="container">
         <el-breadcrumb separator="/">
           <el-breadcrumb-item :to="{ path: '/' }">首页</el-breadcrumb-item>
-          <el-breadcrumb-item v-if="product.categoryName">
+          <el-breadcrumb-item v-if="product.categoryName"
+            :to="product.categoryId ? { path: '/products', query: { categoryId: product.categoryId } } : undefined">
             {{ product.categoryName }}
           </el-breadcrumb-item>
           <el-breadcrumb-item>{{ product.name }}</el-breadcrumb-item>
@@ -829,334 +830,324 @@ watch(() => route.query.id, (newId, oldId) => {
     <div v-else-if="product.id" v-loading="productLoading" class="product-main">
       <div class="container">
         <div class="product-layout">
-          <!-- 左侧区域：商品图片和详情/评价 -->
-          <div class="left-column">
-            <!-- 商品图片区域 -->
-            <div class="product-gallery">
-              <!-- 主图区域 -->
-              <div class="main-image-area">
-                <div class="main-image-container"
-                  @mouseenter="handleImageMouseEnter(getProductImageUrl(allImages[currentImageIndex]))"
-                  @mousemove="handleImageMouseMove" @mouseleave="handleImageMouseLeave">
-                  <img :src="getProductImageUrl(allImages[currentImageIndex])" :alt="product.name" class="main-image"
-                    @error="handleImageError" />
-                  <div v-if="product.stock === 0" class="out-of-stock">
-                    已售罄
-                  </div>
-                </div>
-
-                <!-- 放大镜预览区域 -->
-                <div v-if="zoomVisible" class="zoom-preview">
-                  <div class="zoom-image" :style="{
-                    backgroundImage: `url(${getProductImageUrl(zoomImageUrl)})`,
-                    backgroundPosition: `${zoomPosition.x}% ${zoomPosition.y}%`
-                  }"></div>
+          <div class="product-gallery">
+            <!-- 主图区域 -->
+            <div class="main-image-area">
+              <div class="main-image-container"
+                @mouseenter="handleImageMouseEnter(getProductImageUrl(allImages[currentImageIndex]))"
+                @mousemove="handleImageMouseMove" @mouseleave="handleImageMouseLeave">
+                <img :src="getProductImageUrl(allImages[currentImageIndex])" :alt="product.name" class="main-image"
+                  @error="handleImageError" />
+                <div v-if="product.stock === 0" class="out-of-stock">
+                  已售罄
                 </div>
               </div>
 
-              <!-- 缩略图列表 -->
-              <div class="thumbnail-list">
-                <button v-for="(img, index) in allImages" :key="index" type="button"
-                  :class="['thumbnail-item', { active: currentImageIndex === index }]"
-                  :aria-label="`查看${product.name}第 ${index + 1} 张图片`"
-                  :aria-pressed="currentImageIndex === index" @click="changeMainImage(index)">
-                  <img :src="getProductImageUrl(img)" :alt="`${product.name}-${index + 1}`" @error="handleImageError" />
-                </button>
-              </div>
-
-              <!-- 店铺信息卡片 -->
-              <div class="shop-card">
-                <div class="shop-header">
-                  <div class="shop-logo">
-                    <img :src="getProductImageUrl(shopInfo.shopLogo) || DEFAULT_SHOP_IMAGE"
-                      :alt="shopInfo.shopName" @error="handleImageError" />
-                  </div>
-                  <div class="shop-info">
-                    <div class="shop-name">{{ shopInfo.shopName }}</div>
-                    <el-button v-if="shopInfoLoadError" link type="primary" @click="loadShopInfo(product.shopId)">重试加载店铺</el-button>
-                    <div class="shop-rating">
-                      <span class="rating-score">{{ shopInfo.shopScore == null ? '暂无评分' : shopInfo.shopScore.toFixed(1) }}</span>
-                      <div v-if="shopInfo.shopScore != null" class="stars">
-                        <span v-for="n in 5" :key="n"
-                          :class="['star', { active: n <= Math.floor(shopInfo.shopScore) }]">★</span>
-                      </div>
-                      <span class="rating-text">店铺评分</span>
-                    </div>
-                  </div>
-                  <div class="shop-actions">
-                    <el-button size="small" class="enter-shop" @click="goToShopPage">
-                      进店逛逛
-                    </el-button>
-                    <el-button size="small" class="contact-service" :disabled="!shopInfo.userId" @click="contactCustomerService">
-                      联系客服
-                    </el-button>
-                  </div>
-                </div>
+              <!-- 放大镜预览区域 -->
+              <div v-if="zoomVisible" class="zoom-preview">
+                <div class="zoom-image" :style="{
+                  backgroundImage: `url(${getProductImageUrl(zoomImageUrl)})`,
+                  backgroundPosition: `${zoomPosition.x}% ${zoomPosition.y}%`
+                }"></div>
               </div>
             </div>
 
-            <!-- 商品详情和评价区域 -->
-            <div class="product-tabs">
-              <div class="tabs-header" role="tablist" aria-label="商品详情内容">
-                <button type="button" id="product-detail-tab" role="tab"
-                  :class="['tab-item', { active: activeTab === 'detail' }]"
-                  :aria-selected="activeTab === 'detail'" :aria-controls="'product-detail-panel'"
-                  :tabindex="activeTab === 'detail' ? 0 : -1" @click="activeTab = 'detail'">
-                  图文详情
-                </button>
-                <button type="button" id="product-comments-tab" role="tab"
-                  :class="['tab-item', { active: activeTab === 'comments' }]"
-                  :aria-selected="activeTab === 'comments'" :aria-controls="'product-comments-panel'"
-                  :tabindex="activeTab === 'comments' ? 0 : -1" @click="activeTab = 'comments'">
-                  商品评价
-                  <span class="comment-count" v-if="commentStats.total > 0">({{ commentStats.total }})</span>
-                </button>
-              </div>
+            <!-- 缩略图列表 -->
+            <div class="thumbnail-list">
+              <button v-for="(img, index) in allImages" :key="index" type="button"
+                :class="['thumbnail-item', { active: currentImageIndex === index }]"
+                :aria-label="`查看${product.name}第 ${index + 1} 张图片`"
+                :aria-pressed="currentImageIndex === index" @click="changeMainImage(index)">
+                <img :src="getProductImageUrl(img)" :alt="`${product.name}-${index + 1}`" @error="handleImageError" />
+              </button>
+            </div>
 
-              <div class="tabs-content">
-                <!-- 图文详情 -->
-                <div id="product-detail-panel" role="tabpanel" aria-labelledby="product-detail-tab" tabindex="0"
-                  v-show="activeTab === 'detail'" class="tab-pane detail-pane">
-                  <div class="detail-images">
-                    <div v-for="(img, index) in allImages" :key="index" class="detail-image-item">
-                      <img :src="getProductImageUrl(img)" :alt="`${product.name}-图${index + 1}`"
-                        @error="handleImageError" />
+            <!-- 店铺信息卡片 -->
+            <div class="shop-card">
+              <div class="shop-header">
+                <div class="shop-logo">
+                  <img :src="getProductImageUrl(shopInfo.shopLogo, DEFAULT_SHOP_IMAGE)"
+                    :alt="shopInfo.shopName" @error="handleImageError($event, DEFAULT_SHOP_IMAGE)" />
+                </div>
+                <div class="shop-info">
+                  <div class="shop-name">{{ shopInfo.shopName }}</div>
+                  <el-button v-if="shopInfoLoadError" link type="primary" @click="loadShopInfo(product.shopId)">重试加载店铺</el-button>
+                  <div class="shop-rating">
+                    <span class="rating-score">{{ shopInfo.shopScore == null ? '暂无评分' : shopInfo.shopScore.toFixed(1) }}</span>
+                    <div v-if="shopInfo.shopScore != null" class="stars">
+                      <span v-for="n in 5" :key="n"
+                        :class="['star', { active: n <= Math.floor(shopInfo.shopScore) }]">★</span>
                     </div>
+                    <span class="rating-text">店铺评分</span>
                   </div>
                 </div>
-
-                <!-- 商品评价 -->
-                <div id="product-comments-panel" role="tabpanel" aria-labelledby="product-comments-tab" tabindex="0"
-                  v-show="activeTab === 'comments'" class="tab-pane comments-pane">
-                  <!-- 评价概览 -->
-                  <div class="comments-overview">
-                    <div class="overview-score">
-                      <div class="score-main">{{ commentStats.averageScore.toFixed(1) }}</div>
-                      <div class="score-text">综合评分</div>
-                      <div class="score-total">{{ commentStats.total }}人评价</div>
-                    </div>
-
-                    <div class="overview-distribution">
-                      <div v-for="score in 5" :key="6 - score" class="distribution-item">
-                        <span class="score-star">{{ 6 - score }}星</span>
-                        <div class="progress-bar">
-                          <div class="progress-fill" :style="{ width: `${getScorePercentage(6 - score)}%` }"></div>
-                        </div>
-                        <span class="score-count">{{ getScoreCount(6 - score) }}</span>
-                      </div>
-                    </div>
-                  </div>
-
-                  <!-- 评价列表 -->
-                  <div class="comments-list">
-                    <div v-if="commentLoading" class="loading-comments">
-                      加载中...
-                    </div>
-                    <div v-else-if="commentLoadError" class="no-comments">
-                      <div class="empty-state">
-                        <p>评价加载失败</p>
-                        <el-button link type="primary" @click="loadProductComments(product.id)">重试</el-button>
-                      </div>
-                    </div>
-                    <div v-else-if="productComments.length > 0">
-                      <!-- 递归渲染评论树 -->
-                      <template v-for="comment in productComments" :key="comment.commentId">
-                        <div class="comment-item">
-                          <!-- 评论内容 -->
-                          <div class="comment-header">
-                            <img :src="getProductImageUrl(comment.avatar)" :alt="comment.nickName" class="user-avatar"
-                              @error="handleImageError" />
-                            <div class="user-info">
-                              <div class="user-name">{{ comment.isAnonymous === 1 ? '匿名用户' : (comment.nickName ||
-                                `用户${comment.userId}`) }}</div>
-                              <div class="comment-time">{{ formatTime(comment.createTime) }}</div>
-                            </div>
-                          </div>
-
-                          <div class="comment-rating">
-                            <div class="stars">
-                              <span v-for="n in 5" :key="n" :class="['star', { active: n <= comment.score }]">★</span>
-                            </div>
-                          </div>
-
-                          <div class="comment-content">
-                            {{ comment.content }}
-                          </div>
-
-                          <div v-if="comment.images && comment.images.length > 0" class="comment-images">
-                            <div v-for="(img, imgIndex) in comment.images" :key="imgIndex" class="comment-image">
-                              <img :src="getProductImageUrl(img)" :alt="`评价图片${imgIndex + 1}`"
-                                @error="handleImageError" />
-                            </div>
-                          </div>
-
-                          <!-- 渲染回复 -->
-                          <div v-if="comment.children && comment.children.length > 0" class="comment-replies">
-                            <div v-for="reply in comment.children" :key="reply.commentId" class="reply-item">
-                              <div class="reply-header">
-                                <img :src="getProductImageUrl(reply.userAvatar || reply.avatar)" :alt="reply.nickName"
-                                  class="reply-avatar" @error="handleImageError" />
-                                <div class="reply-user-info">
-                                  <div class="reply-user-name">
-                                    <span v-if="reply.userId === shopInfo.userId" class="shop-tag">商家</span>
-                                    {{ reply.isAnonymous === 1 ? '匿名用户' : (reply.nickName || `用户${reply.userId}`) }}
-                                  </div>
-                                  <div class="reply-time">{{ formatTime(reply.createTime) }}</div>
-                                </div>
-                              </div>
-                              <div class="reply-content">
-                                {{ reply.content }}
-                              </div>
-                              <div v-if="reply.images && reply.images.length > 0" class="reply-images">
-                                <div v-for="(img, imgIndex) in reply.images" :key="imgIndex" class="reply-image">
-                                  <img :src="img" :alt="`回复图片${imgIndex + 1}`" @error="handleImageError" />
-                                </div>
-                              </div>
-
-                              <!-- 如果有更深层的回复（二级回复） -->
-                              <div v-if="reply.children && reply.children.length > 0" class="reply-replies">
-                                <div v-for="subReply in reply.children" :key="subReply.commentId"
-                                  class="sub-reply-item">
-                                  <div class="sub-reply-header">
-                                    <img :src="getProductImageUrl(subReply.userAvatar || subReply.avatar)"
-                                      :alt="subReply.nickName" class="sub-reply-avatar" @error="handleImageError" />
-                                    <div class="sub-reply-user-info">
-                                      <div class="sub-reply-user-name">
-                                        <span v-if="subReply.userId === shopInfo.userId" class="shop-tag">商家</span>
-                                        {{ subReply.isAnonymous === 1 ? '匿名用户' : (subReply.nickName ||
-                                          `用户${subReply.userId}`) }}
-                                      </div>
-                                      <div class="sub-reply-time">{{ formatTime(subReply.createTime) }}</div>
-                                    </div>
-                                  </div>
-                                  <div class="sub-reply-content">
-                                    {{ subReply.content }}
-                                  </div>
-                                  <div v-if="subReply.images && subReply.images.length > 0" class="sub-reply-images">
-                                    <div v-for="(img, imgIndex) in subReply.images" :key="imgIndex"
-                                      class="sub-reply-image">
-                                      <img :src="img" :alt="`二级回复图片${imgIndex + 1}`" @error="handleImageError" />
-                                    </div>
-                                  </div>
-                                </div>
-                              </div>
-                            </div>
-                          </div>
-
-                          <div class="comment-footer">
-                            <button type="button" class="comment-like-button"
-                              :aria-pressed="Boolean(comment.likedByCurrentUser)"
-                              :aria-label="`${comment.likedByCurrentUser ? '取消有用评价' : '觉得这条评价有用'}，${comment.likeCount || 0} 人觉得有用`"
-                              :disabled="commentLikeBusyIds.has(comment.commentId)"
-                              @click="toggleCommentLike(comment)">
-                              👍 {{ comment.likedByCurrentUser ? '已觉得有用' : '觉得有用' }} · {{ comment.likeCount || 0 }}
-                            </button>
-                            <span class="reply-count" v-if="comment.replyCount > 0">💬 {{ comment.replyCount }}</span>
-                          </div>
-                        </div>
-                      </template>
-                    </div>
-
-                    <div v-else class="no-comments">
-                      <div class="empty-state">
-                        <el-icon>
-                          <ChatDotRound />
-                        </el-icon>
-                        <p>暂无评价</p>
-                      </div>
-                    </div>
-                  </div>
+                <div class="shop-actions">
+                  <el-button size="small" class="enter-shop" @click="goToShopPage">
+                    进店逛逛
+                  </el-button>
+                  <el-button size="small" class="contact-service" :disabled="!shopInfo.userId" @click="contactCustomerService">
+                    联系客服
+                  </el-button>
                 </div>
               </div>
             </div>
           </div>
 
-          <!-- 右侧区域：商品信息（固定位置） -->
-          <div class="right-column">
-            <div class="product-info-fixed">
-              <div class="info-card">
-                <!-- 商品标题 -->
-                <h1 class="product-title">{{ product.name }}</h1>
+          <div class="info-card">
+            <!-- 商品标题 -->
+            <h1 class="product-title">{{ product.name }}</h1>
 
-                <!-- 商品副标题 -->
-                <div class="product-subtitle">{{ product.subTitle }}</div>
+            <!-- 商品副标题 -->
+            <div class="product-subtitle">{{ product.subTitle }}</div>
 
-                <!-- 价格区域 -->
-                <div class="price-section">
-                  <div class="price-row">
-                    <span class="price-label">价格</span>
-                    <div class="price-main">
-                      <span class="price-currency">¥</span>
-                      <span class="price-value">{{ formatPrice(product.price) }}</span>
+            <!-- 价格区域 -->
+            <div class="price-section">
+              <div class="price-row">
+                <span class="price-label">价格</span>
+                <div class="price-main">
+                  <span class="price-currency">¥</span>
+                  <span class="price-value">{{ formatPrice(product.price) }}</span>
+                </div>
+              </div>
+              <div class="price-extra">
+                <span class="sales" v-if="shopInfo.salesCount != null">月销量 {{ shopInfo.salesCount }} 件</span>
+                <span class="stock">库存 {{ product.stock || 0 }} 件</span>
+              </div>
+            </div>
+
+            <!-- 服务承诺 -->
+            <div class="service-promise">
+              <div class="service-item">
+                <el-icon>
+                  <Timer />
+                </el-icon>
+                <span>付款后由店铺安排发货</span>
+              </div>
+            </div>
+
+            <!-- 数量选择 -->
+            <div class="quantity-section">
+              <div id="product-quantity-label" class="quantity-label">数量</div>
+              <div class="quantity-control">
+                <button type="button" class="quantity-btn minus" aria-label="减少购买数量" @click="decreaseQuantity" :disabled="quantity <= 1">
+                  <el-icon>
+                    <Minus />
+                  </el-icon>
+                </button>
+                <input v-model.number="quantity" type="number" min="1" :max="Math.max(availableStock, 1)"
+                  class="quantity-input" aria-labelledby="product-quantity-label" :disabled="availableStock === 0"
+                  @change="handleQuantityChange" />
+                <button type="button" class="quantity-btn plus" aria-label="增加购买数量" @click="increaseQuantity"
+                  :disabled="availableStock === 0 || quantity >= availableStock">
+                  <el-icon>
+                    <Plus />
+                  </el-icon>
+                </button>
+              </div>
+            </div>
+
+            <!-- 操作按钮 -->
+            <div class="action-buttons">
+              <button type="button" class="btn add-cart" :class="{ loading: addingToCart }" @click="handleAddToCart"
+                :disabled="availableStock === 0 || addingToCart">
+                <el-icon>
+                  <ShoppingCartFull />
+                </el-icon>
+                <span v-if="!addingToCart">加入购物车</span>
+                <span v-else>添加中...</span>
+              </button>
+              <button type="button" class="btn buy-now" @click="handleBuyNow"
+                :disabled="availableStock === 0 || checkoutInFlight || checkoutPreparing">
+                {{ checkoutPreparing ? '正在准备…' : '立即购买' }}
+              </button>
+              <button type="button" class="btn favorite" :aria-label="isFavorite ? '取消收藏商品' : '收藏商品'"
+                :aria-pressed="isFavorite" :aria-busy="favoriteUpdating" :disabled="favoriteUpdating"
+                @click="handleToggleFavorite">
+                <el-icon :class="{ 'favorited': isFavorite }">
+                  <StarFilled v-if="isFavorite" />
+                  <Star v-else />
+                </el-icon>
+              </button>
+            </div>
+            <button type="button" class="ask-gogo-btn" @click="askGogoAboutProduct" :disabled="!product.id">
+              <el-icon><ChatDotRound /></el-icon>
+              <span>问一问逛逛</span>
+              <small>已带入当前商品信息</small>
+              <span class="ask-gogo-arrow">→</span>
+            </button>
+          </div>
+
+          <!-- 商品详情和评价区域 -->
+          <div class="product-tabs">
+            <div class="tabs-header" role="tablist" aria-label="商品详情内容">
+              <button type="button" id="product-detail-tab" role="tab"
+                :class="['tab-item', { active: activeTab === 'detail' }]"
+                :aria-selected="activeTab === 'detail'" :aria-controls="'product-detail-panel'"
+                :tabindex="activeTab === 'detail' ? 0 : -1" @click="activeTab = 'detail'">
+                图文详情
+              </button>
+              <button type="button" id="product-comments-tab" role="tab"
+                :class="['tab-item', { active: activeTab === 'comments' }]"
+                :aria-selected="activeTab === 'comments'" :aria-controls="'product-comments-panel'"
+                :tabindex="activeTab === 'comments' ? 0 : -1" @click="activeTab = 'comments'">
+                商品评价
+                <span class="comment-count" v-if="commentStats.total > 0">({{ commentStats.total }})</span>
+              </button>
+            </div>
+
+            <div class="tabs-content">
+              <!-- 图文详情 -->
+              <div id="product-detail-panel" role="tabpanel" aria-labelledby="product-detail-tab" tabindex="0"
+                v-show="activeTab === 'detail'" class="tab-pane detail-pane">
+                <div class="detail-images">
+                  <div v-for="(img, index) in allImages" :key="index" class="detail-image-item">
+                    <img :src="getProductImageUrl(img)" :alt="`${product.name}-图${index + 1}`"
+                      @error="handleImageError" />
+                  </div>
+                </div>
+              </div>
+
+              <!-- 商品评价 -->
+              <div id="product-comments-panel" role="tabpanel" aria-labelledby="product-comments-tab" tabindex="0"
+                v-show="activeTab === 'comments'" class="tab-pane comments-pane">
+                <!-- 评价概览 -->
+                <div class="comments-overview">
+                  <div class="overview-score">
+                    <div class="score-main">{{ commentStats.averageScore.toFixed(1) }}</div>
+                    <div class="score-text">综合评分</div>
+                    <div class="score-total">{{ commentStats.total }}人评价</div>
+                  </div>
+
+                  <div class="overview-distribution">
+                    <div v-for="score in 5" :key="6 - score" class="distribution-item">
+                      <span class="score-star">{{ 6 - score }}星</span>
+                      <div class="progress-bar">
+                        <div class="progress-fill" :style="{ width: `${getScorePercentage(6 - score)}%` }"></div>
+                      </div>
+                      <span class="score-count">{{ getScoreCount(6 - score) }}</span>
                     </div>
                   </div>
-                  <div class="price-extra">
-                    <span class="sales" v-if="shopInfo.salesCount != null">月销量 {{ shopInfo.salesCount }} 件</span>
-                    <span class="stock">库存 {{ product.stock || 0 }} 件</span>
-                  </div>
                 </div>
 
-                <!-- 服务承诺 -->
-                <div class="service-promise">
-                  <div class="service-item">
-                    <el-icon>
-                      <Timer />
-                    </el-icon>
-                    <span>付款后由店铺安排发货</span>
+                <!-- 评价列表 -->
+                <div class="comments-list">
+                  <div v-if="commentLoading" class="loading-comments">
+                    加载中...
                   </div>
-                </div>
+                  <div v-else-if="commentLoadError" class="no-comments">
+                    <div class="empty-state">
+                      <p>评价加载失败</p>
+                      <el-button link type="primary" @click="loadProductComments(product.id)">重试</el-button>
+                    </div>
+                  </div>
+                  <div v-else-if="productComments.length > 0">
+                    <!-- 递归渲染评论树 -->
+                    <template v-for="comment in productComments" :key="comment.commentId">
+                      <div class="comment-item">
+                        <!-- 评论内容 -->
+                        <div class="comment-header">
+                          <img :src="getProductImageUrl(comment.avatar)" :alt="comment.nickName" class="user-avatar"
+                            @error="handleImageError" />
+                          <div class="user-info">
+                            <div class="user-name">{{ comment.isAnonymous === 1 ? '匿名用户' : (comment.nickName ||
+                              `用户${comment.userId}`) }}</div>
+                            <div class="comment-time">{{ formatTime(comment.createTime) }}</div>
+                          </div>
+                        </div>
 
-                <!-- 数量选择 -->
-                <div class="quantity-section">
-                  <div id="product-quantity-label" class="quantity-label">数量</div>
-                  <div class="quantity-control">
-                    <button type="button" class="quantity-btn minus" aria-label="减少购买数量" @click="decreaseQuantity" :disabled="quantity <= 1">
+                        <div class="comment-rating">
+                          <div class="stars">
+                            <span v-for="n in 5" :key="n" :class="['star', { active: n <= comment.score }]">★</span>
+                          </div>
+                        </div>
+
+                        <div class="comment-content">
+                          {{ comment.content }}
+                        </div>
+
+                        <div v-if="comment.images && comment.images.length > 0" class="comment-images">
+                          <div v-for="(img, imgIndex) in comment.images" :key="imgIndex" class="comment-image">
+                            <img :src="getProductImageUrl(img)" :alt="`评价图片${imgIndex + 1}`"
+                              @error="handleImageError" />
+                          </div>
+                        </div>
+
+                        <!-- 渲染回复 -->
+                        <div v-if="comment.children && comment.children.length > 0" class="comment-replies">
+                          <div v-for="reply in comment.children" :key="reply.commentId" class="reply-item">
+                            <div class="reply-header">
+                              <img :src="getProductImageUrl(reply.userAvatar || reply.avatar)" :alt="reply.nickName"
+                                class="reply-avatar" @error="handleImageError" />
+                              <div class="reply-user-info">
+                                <div class="reply-user-name">
+                                  <span v-if="reply.userId === shopInfo.userId" class="shop-tag">商家</span>
+                                  {{ reply.isAnonymous === 1 ? '匿名用户' : (reply.nickName || `用户${reply.userId}`) }}
+                                </div>
+                                <div class="reply-time">{{ formatTime(reply.createTime) }}</div>
+                              </div>
+                            </div>
+                            <div class="reply-content">
+                              {{ reply.content }}
+                            </div>
+                            <div v-if="reply.images && reply.images.length > 0" class="reply-images">
+                              <div v-for="(img, imgIndex) in reply.images" :key="imgIndex" class="reply-image">
+                                <img :src="img" :alt="`回复图片${imgIndex + 1}`" @error="handleImageError" />
+                              </div>
+                            </div>
+
+                            <!-- 如果有更深层的回复（二级回复） -->
+                            <div v-if="reply.children && reply.children.length > 0" class="reply-replies">
+                              <div v-for="subReply in reply.children" :key="subReply.commentId"
+                                class="sub-reply-item">
+                                <div class="sub-reply-header">
+                                  <img :src="getProductImageUrl(subReply.userAvatar || subReply.avatar)"
+                                    :alt="subReply.nickName" class="sub-reply-avatar" @error="handleImageError" />
+                                  <div class="sub-reply-user-info">
+                                    <div class="sub-reply-user-name">
+                                      <span v-if="subReply.userId === shopInfo.userId" class="shop-tag">商家</span>
+                                      {{ subReply.isAnonymous === 1 ? '匿名用户' : (subReply.nickName ||
+                                        `用户${subReply.userId}`) }}
+                                    </div>
+                                    <div class="sub-reply-time">{{ formatTime(subReply.createTime) }}</div>
+                                  </div>
+                                </div>
+                                <div class="sub-reply-content">
+                                  {{ subReply.content }}
+                                </div>
+                                <div v-if="subReply.images && subReply.images.length > 0" class="sub-reply-images">
+                                  <div v-for="(img, imgIndex) in subReply.images" :key="imgIndex"
+                                    class="sub-reply-image">
+                                    <img :src="img" :alt="`二级回复图片${imgIndex + 1}`" @error="handleImageError" />
+                                  </div>
+                                </div>
+                              </div>
+                            </div>
+                          </div>
+                        </div>
+
+                        <div class="comment-footer">
+                          <button type="button" class="comment-like-button"
+                            :aria-pressed="Boolean(comment.likedByCurrentUser)"
+                            :aria-label="`${comment.likedByCurrentUser ? '取消有用评价' : '觉得这条评价有用'}，${comment.likeCount || 0} 人觉得有用`"
+                            :disabled="commentLikeBusyIds.has(comment.commentId)"
+                            @click="toggleCommentLike(comment)">
+                            👍 {{ comment.likedByCurrentUser ? '已觉得有用' : '觉得有用' }} · {{ comment.likeCount || 0 }}
+                          </button>
+                          <span class="reply-count" v-if="comment.replyCount > 0">💬 {{ comment.replyCount }}</span>
+                        </div>
+                      </div>
+                    </template>
+                  </div>
+
+                  <div v-else class="no-comments">
+                    <div class="empty-state">
                       <el-icon>
-                        <Minus />
+                        <ChatDotRound />
                       </el-icon>
-                    </button>
-                    <input v-model.number="quantity" type="number" min="1" :max="Math.max(availableStock, 1)"
-                      class="quantity-input" aria-labelledby="product-quantity-label" :disabled="availableStock === 0"
-                      @change="handleQuantityChange" />
-                    <button type="button" class="quantity-btn plus" aria-label="增加购买数量" @click="increaseQuantity"
-                      :disabled="availableStock === 0 || quantity >= availableStock">
-                      <el-icon>
-                        <Plus />
-                      </el-icon>
-                    </button>
+                      <p>暂无评价</p>
+                    </div>
                   </div>
-                  <div class="stock-info">库存 {{ product.stock || 0 }} 件</div>
                 </div>
-
-                <!-- 操作按钮 -->
-                <div class="action-buttons">
-                  <button type="button" class="btn add-cart" :class="{ loading: addingToCart }" @click="handleAddToCart"
-                    :disabled="availableStock === 0 || addingToCart">
-                    <el-icon>
-                      <ShoppingCartFull />
-                    </el-icon>
-                    <span v-if="!addingToCart">加入购物车</span>
-                    <span v-else>添加中...</span>
-                  </button>
-                  <button type="button" class="btn buy-now" @click="handleBuyNow"
-                    :disabled="availableStock === 0 || checkoutInFlight || checkoutPreparing">
-                    {{ checkoutPreparing ? '正在准备…' : '立即购买' }}
-                  </button>
-                  <button type="button" class="btn favorite" :aria-label="isFavorite ? '取消收藏商品' : '收藏商品'"
-                    :aria-pressed="isFavorite" :aria-busy="favoriteUpdating" :disabled="favoriteUpdating"
-                    @click="handleToggleFavorite">
-                    <el-icon :class="{ 'favorited': isFavorite }">
-                      <StarFilled v-if="isFavorite" />
-                      <Star v-else />
-                    </el-icon>
-                  </button>
-                </div>
-                <button type="button" class="ask-gogo-btn" @click="askGogoAboutProduct" :disabled="!product.id">
-                  <el-icon><ChatDotRound /></el-icon>
-                  <span>问一问逛逛</span>
-                  <small>已带入当前商品信息</small>
-                  <span class="ask-gogo-arrow">→</span>
-                </button>
               </div>
             </div>
           </div>
@@ -1255,38 +1246,18 @@ watch(() => route.query.id, (newId, oldId) => {
 }
 
 .product-layout {
-  display: flex;
-  gap: 20px;
-  align-items: flex-start;
-  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(300px, .85fr);
+  align-items: start;
+  gap: 16px;
 }
 
-/* 左侧列 */
-.left-column {
-  flex: 1;
+.product-layout > * {
   min-width: 0;
-  margin-right: 400px;
-  /* 为右侧固定列预留空间 */
 }
 
-/* 右侧列 - 固定位置 */
-.right-column {
-  position: fixed;
-  top: 80px;
-  /* 面包屑导航高度 + 间距 */
-  right: calc(50% - 600px + 20px);
-  /* 居中容器的一半宽度减去自身宽度的一半，再加padding */
-  width: 380px;
-  height: calc(100vh - 100px);
-  /* 视口高度减去顶部空间 */
-  overflow-y: auto;
-  /* 如果内容超过高度，允许滚动 */
-  z-index: 100;
-}
-
-.product-info-fixed {
-  position: sticky;
-  top: 0;
+.product-tabs {
+  grid-column: 1 / -1;
 }
 
 /* 商品图片区域 */
@@ -1295,7 +1266,6 @@ watch(() => route.query.id, (newId, oldId) => {
   padding: 20px;
   border: 1px solid #e5e5e5;
   border-radius: 4px;
-  margin-bottom: 20px;
 }
 
 /* 主图区域 */
@@ -1306,7 +1276,8 @@ watch(() => route.query.id, (newId, oldId) => {
 
 .main-image-container {
   width: 100%;
-  height: 500px;
+  aspect-ratio: 1;
+  max-height: 520px;
   border: 1px solid #e5e5e5;
   border-radius: 4px;
   overflow: hidden;
@@ -2062,12 +2033,6 @@ watch(() => route.query.id, (newId, oldId) => {
   border-color: #ff5000;
 }
 
-.stock-info {
-  font-size: 12px;
-  color: #999;
-  margin-left: auto;
-}
-
 /* 操作按钮 */
 .action-buttons {
   display: flex;
@@ -2156,40 +2121,9 @@ watch(() => route.query.id, (newId, oldId) => {
 }
 
 /* 响应式设计 */
-@media (max-width: 1199px) {
-  .container {
-    max-width: 100%;
-  }
-
-  .left-column {
-    margin-right: 350px;
-  }
-
-  .right-column {
-    width: 350px;
-    right: 20px;
-  }
-}
-
-@media (max-width: 991px) {
+@media (max-width: 850px) {
   .product-layout {
-    flex-direction: column;
-  }
-
-  .left-column {
-    width: 100%;
-    margin-right: 0;
-  }
-
-  .right-column {
-    position: static;
-    width: 100%;
-    height: auto;
-    overflow-y: visible;
-  }
-
-  .product-info-fixed {
-    position: static;
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .zoom-preview {
@@ -2197,17 +2131,13 @@ watch(() => route.query.id, (newId, oldId) => {
   }
 
   .main-image-container {
-    height: 400px;
+    max-height: min(76vw, 450px);
   }
 }
 
 @media (max-width: 767px) {
   .container {
     padding: 0 15px;
-  }
-
-  .main-image-container {
-    height: 320px;
   }
 
   .thumbnail-item {
@@ -2224,11 +2154,21 @@ watch(() => route.query.id, (newId, oldId) => {
   }
 
   .action-buttons {
-    flex-direction: column;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 40px;
+    gap: 6px;
   }
 
-  .btn.favorite {
+  .action-buttons .btn {
     width: 100%;
+    padding: 0 4px;
+    gap: 4px;
+    font-size: 13px;
+  }
+
+  .ask-gogo-btn {
+    flex-wrap: wrap;
+    padding: 8px 10px;
   }
 
   .comments-overview {
@@ -2240,10 +2180,6 @@ watch(() => route.query.id, (newId, oldId) => {
     min-width: auto;
   }
 
-  .tabs-header {
-    flex-direction: column;
-  }
-
   .tab-item {
     padding: 12px 20px;
     text-align: center;
@@ -2253,10 +2189,6 @@ watch(() => route.query.id, (newId, oldId) => {
 @media (max-width: 479px) {
   .container {
     padding: 0 10px;
-  }
-
-  .main-image-container {
-    height: 260px;
   }
 
   .thumbnail-item {

@@ -37,6 +37,10 @@
                     </el-icon>
                     我的订单
                   </el-dropdown-item>
+                  <el-dropdown-item @click="$router.push('/user/cart')">购物车</el-dropdown-item>
+                  <el-dropdown-item @click="$router.push('/user/favoriteShop')">收藏店铺</el-dropdown-item>
+                  <el-dropdown-item @click="$router.push('/user/favoriteProduct')">收藏商品</el-dropdown-item>
+                  <el-dropdown-item @click="$router.push('/user/review')">我的评价</el-dropdown-item>
                   <el-dropdown-item @click="$router.push('/user/footprint')">
                     <el-icon>
                       <Star />

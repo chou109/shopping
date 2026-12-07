@@ -130,11 +130,12 @@ public class ProductController extends BaseController
             @RequestParam(required = false) Long categoryId,
             @RequestParam(required = false) String category,
             @RequestParam(required = false) BigDecimal maxPrice,
+            @RequestParam(required = false) String sort,
             @RequestParam(defaultValue = "all") String type,
             @RequestParam(defaultValue = "1") Integer pageNum,
             @RequestParam(defaultValue = "12") Integer pageSize)
     {
-        PublicProductQuery query = new PublicProductQuery(keyword, categoryId, category, maxPrice);
+        PublicProductQuery query = new PublicProductQuery(keyword, categoryId, category, maxPrice, sort);
         if (!query.isValid()) return AjaxResult.error(400, "商品筛选条件无效");
         if (pageNum == null || pageNum < 1 || pageNum > 100000
                 || pageSize == null || pageSize < 1 || pageSize > 48

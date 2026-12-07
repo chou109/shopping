@@ -182,15 +182,45 @@ export const constantRoutes = [
   }
 ]
 
+// The route transition can finish before an asynchronous list has rendered.
+// Wait for the destination's list height before restoring a history position.
+function restoreBrowseScroll(to, position) {
+  return new Promise(resolve => {
+    let timeout
+    const finish = value => {
+      observer.disconnect()
+      window.clearTimeout(timeout)
+      resolve(value)
+    }
+    const check = () => {
+      if (router.currentRoute.value !== to) return finish(false)
+      const ready = Array.from(document.querySelectorAll('[data-browse-location][aria-busy="false"]'))
+        .some(section => section.dataset.browseLocation === to.fullPath)
+      if (ready) finish(position)
+    }
+    const observer = new MutationObserver(check)
+    observer.observe(document.querySelector('#app'), {
+      childList: true,
+      subtree: true,
+      attributes: true,
+      attributeFilter: ['aria-busy', 'data-browse-location']
+    })
+    timeout = window.setTimeout(() => finish(router.currentRoute.value === to ? position : false), 5000)
+    check()
+  })
+}
+
 const router = createRouter({
   history: createWebHistory(),
   routes: constantRoutes,
   scrollBehavior(to, from, savedPosition) {
-    if (savedPosition) {
-      return savedPosition
-    } else {
-      return { top: 0 }
+    if (savedPosition?.top > 0 && ['Search', 'ProductsSearch', 'ShopDetail'].includes(to.name)) {
+      return restoreBrowseScroll(to, savedPosition)
     }
+    if (to.name === 'ShopDetail' && from.name === 'ShopDetail' && to.query.id === from.query.id && !savedPosition) {
+      return false
+    }
+    return savedPosition || { top: 0 }
   },
 })
 

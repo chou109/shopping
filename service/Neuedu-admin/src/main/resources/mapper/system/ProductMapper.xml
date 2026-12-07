@@ -205,9 +205,17 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
             <if test="inferredCategory != null">)</if>
             )
         </if>
-        order by case when p.stock > 0 then 0 else 1 end,
-        <if test="keywordPattern != null">case when lower(p.name) like #{keywordPattern} escape '!' then 0 else 1 end,</if>
-        p.hot_flag desc, p.create_time desc, p.id desc
+        order by
+        <choose>
+            <when test='sort == "price-asc"'>p.price asc,</when>
+            <when test='sort == "price-desc"'>p.price desc,</when>
+            <otherwise>
+                case when p.stock > 0 then 0 else 1 end,
+                <if test="keywordPattern != null">case when lower(p.name) like #{keywordPattern} escape '!' then 0 else 1 end,</if>
+                p.hot_flag desc,
+            </otherwise>
+        </choose>
+        p.create_time desc, p.id desc
     </select>
 
     <select id="selectPublicProductOffer" resultMap="ProductResult">

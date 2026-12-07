@@ -1,5 +1,5 @@
 <script setup>
-import { ref, onMounted, onUnmounted } from 'vue';
+import { computed, ref, onMounted, onUnmounted } from 'vue';
 import { useRouter } from 'vue-router';
 import banner1 from '@/assets/banner1.webp';
 import banner2 from '@/assets/banner2.jpg';
@@ -19,6 +19,7 @@ const categoryLoadFailed = ref(false)
 const carouselHeight = ref('400px')
 const windowWidth = ref(window.innerWidth)
 const hoveredCategory = ref(null)  // 当前悬停的分类ID
+const activeCategory = computed(() => categories.value.find(category => category.id === hoveredCategory.value))
 const isMouseOverMenu = ref(false)  // 鼠标是否在菜单区域内
 let hoverResetTimer = null
 
@@ -194,7 +195,7 @@ onUnmounted(() => {
   <div class="banner-container" v-loading="loading">
     <!-- 商品分类导航 - 独立于轮播图，固定在轮播图上方 -->
     <div class="home-category" v-if="categories.length > 0" @mouseenter="handleMouseEnterMenu"
-      @mouseleave="handleMouseLeaveMenu">
+      @mouseleave="handleMouseLeaveMenu" @keydown.esc="hoveredCategory = null">
       <div class="category-heading">
         <span class="category-heading-title">商品分类</span>
         <span class="category-heading-hint">按品类选购</span>
@@ -212,14 +213,14 @@ onUnmounted(() => {
       </ul>
 
       <!-- 统一的子目录层 - 所有子分类都显示在这个固定位置 -->
-      <div class="layer" v-if="categories.find(c => c.id === hoveredCategory)?.children?.length">
+      <div class="layer" v-if="activeCategory?.children?.length">
         <div class="layer-heading">
-          <span>{{ categories.find(c => c.id === hoveredCategory)?.name }}</span>
+          <span>{{ activeCategory.name }}</span>
           <span class="layer-heading-hint">子分类</span>
           <button type="button" class="layer-close" aria-label="收起子分类" @click.stop="hoveredCategory = null">收起</button>
         </div>
         <ul>
-          <li v-for="child in categories.find(c => c.id === hoveredCategory)?.children" :key="child.id"
+          <li v-for="child in activeCategory.children" :key="child.id"
             role="button" tabindex="0" :aria-label="`查看分类：${child.name}`"
             @click="handleSubCategoryClick(child.id)" @keydown.enter.prevent="handleSubCategoryClick(child.id)"
             @keydown.space.prevent="handleSubCategoryClick(child.id)">
