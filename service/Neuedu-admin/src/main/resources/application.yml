@@ -139,17 +139,18 @@ xss:
   # 匹配链接
   urlPatterns: /system/*,/monitor/*,/tool/*
 
-# Gogo (逛逛) uses DeepSeek from the backend. Set DEEPSEEK_API_KEY in the local runtime environment.
+# Gogo (逛逛) uses JLT's OpenAI-compatible API from the backend.
 # Never place model credentials in frontend environment files or source control.
 ai:
   gogo:
-    api-key: ${DEEPSEEK_API_KEY:}
-    base-url: ${DEEPSEEK_BASE_URL:https://api.deepseek.com}
-    model: ${DEEPSEEK_MODEL:deepseek-flash}
-    connect-timeout-ms: ${DEEPSEEK_CONNECT_TIMEOUT_MS:5000}
-    read-timeout-ms: ${DEEPSEEK_READ_TIMEOUT_MS:45000}
-    input-price-per-million: ${DEEPSEEK_INPUT_PRICE_PER_MILLION:0}
-    output-price-per-million: ${DEEPSEEK_OUTPUT_PRICE_PER_MILLION:0}
+    api-key: ${GOGO_API_KEY:}
+    base-url: ${GOGO_BASE_URL:https://jlt-llm.smabbit.com/v1}
+    model: ${GOGO_MODEL:deepseek-v4-pro-202606}
+    disable-thinking: ${GOGO_DISABLE_THINKING:false}
+    connect-timeout-ms: ${GOGO_CONNECT_TIMEOUT_MS:5000}
+    read-timeout-ms: ${GOGO_READ_TIMEOUT_MS:45000}
+    input-price-per-million: ${GOGO_INPUT_PRICE_PER_MILLION:0}
+    output-price-per-million: ${GOGO_OUTPUT_PRICE_PER_MILLION:0}
     chat-history-retention-days: ${AI_CHAT_HISTORY_RETENTION_DAYS:30}
     metrics-retention-days: ${AI_METRICS_RETENTION_DAYS:90}
     # Optional OpenAI-compatible embedding endpoint; independent from the DeepSeek chat API.

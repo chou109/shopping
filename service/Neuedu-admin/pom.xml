@@ -111,6 +111,7 @@
                 <configuration>
                     <!--                    <fork>true</fork> &lt;!&ndash; 如果没有该配置，devtools不会生效 &ndash;&gt;-->
                     <mainClass>com.neuedu.NeueduApplication</mainClass>
+                    <workingDirectory>${project.basedir}/..</workingDirectory>
                     <!--                    <layout>ZIP</layout>-->
                     <!--                    <includes>-->
                     <!--                        <include>-->

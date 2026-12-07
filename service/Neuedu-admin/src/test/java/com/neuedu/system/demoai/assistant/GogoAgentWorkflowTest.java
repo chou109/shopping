@@ -111,7 +111,8 @@ public class GogoAgentWorkflowTest {
             assertTrue(requests.get(0).path("tools").toString().contains("search_knowledge"));
             assertTrue(requests.get(0).path("tools").toString().contains("get_product_offer"));
             assertFalse(requests.get(0).path("tools").toString().contains("get_my_order_status"));
-            assertEquals("disabled", requests.get(0).path("thinking").path("type").asText());
+            assertEquals("deepseek-v4-pro-202606", requests.get(0).path("model").asText());
+            assertFalse(requests.get(0).has("thinking"));
             Map<String, Object> card = cards.get(cards.size() - 1);
             assertEquals("get_product_offer", card.get("tool"));
             assertTrue(card.get("items").toString().contains("99.90"));
@@ -169,7 +170,7 @@ public class GogoAgentWorkflowTest {
     private void configure(GogoAssistantService assistant, HttpServer server) throws Exception {
         set(assistant, "apiKey", "unit-test-key");
         set(assistant, "baseUrl", "http://127.0.0.1:" + server.getAddress().getPort());
-        set(assistant, "model", "deepseek-flash");
+        set(assistant, "model", "deepseek-v4-pro-202606");
         set(assistant, "readTimeout", 2000);
     }
 

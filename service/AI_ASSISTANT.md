@@ -1,21 +1,26 @@
 # 逛逛（Gogo）AI 客服
 
-逛逛由后端调用 DeepSeek 的 OpenAI 兼容 Chat Completions API，保留 Spring Boot 2.5.14，不引入 Spring AI 2.x。API Key 只从服务端运行环境读取，不要放进前端环境文件或提交到仓库。
+逛逛由后端调用 JLT 的 OpenAI 兼容 Chat Completions API。JLT 的 API 根地址默认为 `https://jlt-llm.smabbit.com/v1`，后端在该地址后拼接 `/chat/completions`。
 
-在运行后端的本机环境设置 `DEEPSEEK_API_KEY` 后即可启用真实模型；未设置时客服安全降级并提示转人工。可选配置如下：
+本地 `dev` 环境读取 `~/.config/shopping/gogo.properties`。在该文件中填写 `ai.gogo.api-key`，保存后重启后端。此文件位于仓库外，建议权限为 `600`。所选 API 模型 ID 需支持流式工具调用。
 
-- `DEEPSEEK_BASE_URL`：默认 `https://api.deepseek.com`。
-- `DEEPSEEK_MODEL`：默认 `deepseek-flash`，也可按 DeepSeek 账号支持的模型设置。
-- `DEEPSEEK_CONNECT_TIMEOUT_MS`、`DEEPSEEK_READ_TIMEOUT_MS`：连接和读取超时。
-- `DEEPSEEK_INPUT_PRICE_PER_MILLION`、`DEEPSEEK_OUTPUT_PRICE_PER_MILLION`：按账号实际价格配置，仅用于估算调用成本；默认 0。
+```properties
+ai.gogo.api-key=
+ai.gogo.base-url=https://jlt-llm.smabbit.com/v1
+ai.gogo.model=deepseek-v4-pro-202606
+```
 
-知识检索默认使用本地 BM25 与问法归一化。需要启用语义向量检索时，可另行配置 OpenAI 兼容的 Embeddings 服务（与 DeepSeek 聊天密钥分开）：
+也可以用后端环境变量 `GOGO_API_KEY`、`GOGO_BASE_URL`、`GOGO_MODEL` 配置。使用环境变量时请省略本地文件中对应的属性。连接和读取超时由 `GOGO_CONNECT_TIMEOUT_MS`、`GOGO_READ_TIMEOUT_MS` 控制。`GOGO_INPUT_PRICE_PER_MILLION`、`GOGO_OUTPUT_PRICE_PER_MILLION` 默认均为 0，可按账号实际价格设置用于估算成本。
+
+在 `service` 目录运行 `mvn -pl Neuedu-admin spring-boot:run` 可启动本地后端，前提是 Maven 本地仓库已有项目依赖。Maven 插件将后端工作目录设为 `service`，相对上传路径 `./uploadPath` 从该目录解析。
+
+知识检索默认使用本地 BM25 与问法归一化。需要启用语义向量检索时，可另行配置 OpenAI 兼容的 Embeddings 服务：
 
 - `AI_EMBEDDING_API_KEY`、`AI_EMBEDDING_BASE_URL`、`AI_EMBEDDING_MODEL`：三项均配置后启用；`BASE_URL` 填 API 根地址，客户端会请求 `/embeddings`。
 - `AI_EMBEDDING_MINIMUM_SIMILARITY`：语义召回阈值，默认 `0.52`，范围建议 `0.4` 到 `0.8`，按所用向量模型评估集调整。
 - `AI_EMBEDDING_CONNECT_TIMEOUT_MS`、`AI_EMBEDDING_READ_TIMEOUT_MS`：向量服务超时配置。
 
-语义向量按模型和知识内容摘要缓存在后端进程内（最多 512 条）；执行 `ai_knowledge.sql` 后，FAQ、商品和长文档切片向量也会持久复用，模型标识变化或内容更新会生成新缓存。长文档正文最多 30,000 字，检索时按段落切为不超过 1,200 字的片段。后端先对本次候选文档的所有片段计算 BM25 等词项分数，再取排名靠前的最多 100 个片段参与语义混排。用户问题向量只在进程内缓存，不会写数据库。向量服务未配置、超时或返回异常时，助手自动退回 BM25 检索；不会影响 DeepSeek 对话服务。当前对话问题和启用知识候选会发送到你配置的 Embeddings 服务；请只配置你允许处理这些内容的服务。DeepSeek 当前公开 API 文档未列出 Embeddings 端点，因此不要把 `DEEPSEEK_BASE_URL` 当作 Embeddings 服务地址。
+语义向量按模型和知识内容摘要缓存在后端进程内（最多 512 条）；执行 `ai_knowledge.sql` 后，FAQ、商品和长文档切片向量也会持久复用，模型标识变化或内容更新会生成新缓存。长文档正文最多 30,000 字，检索时按段落切为不超过 1,200 字的片段。后端先对本次候选文档的所有片段计算 BM25 等词项分数，再取排名靠前的最多 100 个片段参与语义混排。用户问题向量只在进程内缓存，不会写数据库。向量服务未配置、超时或返回异常时，助手自动退回 BM25 检索。当前对话问题和启用知识候选会发送到你配置的 Embeddings 服务；请只配置你允许处理这些内容的服务。
 
 登录用户的逛逛对话可持久化并在重新打开聊天页后恢复。首次启用前执行 `service/ai_chat_history.sql` 创建独立会话与质量指标表；升级旧指标表也可重跑该幂等脚本，补充转人工统计列。未执行时聊天仍可工作，但历史只保留在当前 WebSocket 连接中，指标页回退显示本进程数据。匿名会话不写入数据库。聊天页“清空”会删除当前登录用户当前会话的消息和会话记录；登录会话默认保留 30 天，可通过 `AI_CHAT_HISTORY_RETENTION_DAYS` 配置，过期数据在后续会话请求时清理。管理员指标页汇总近 30 天请求量、检索命中、工具成功率、转人工率、响应时间、Token 用量与估算费用；模型发起但被协议校验拦下的无效、重复或超限工具请求会计为失败。指标事件不保存问题文本或用户身份，默认保留 90 天，可通过 `AI_METRICS_RETENTION_DAYS` 配置。
 
@@ -29,8 +34,6 @@
 
 每次模型响应的工具调用都必须包含非空且不重复的调用 ID、`function` 类型和工具名，ID 最长 128 字符，参数最长 2,048 字符且必须是 JSON 对象。每次问答允许最多三轮工具执行，合计最多 8 次调用，单次模型响应最多 5 次。后端按规范化参数拒绝重复调用，并在收到流结束标记后才执行工具。流中断、协议校验失败或超过总上限时提供人工客服入口。
 
-系统提示 `gogo-system-v2` 由 `GogoPromptFactory` 生成，约定工具选择、依据不足时的处理和来源引用。系统提示转义知识资料中的结构标记并限制单条长度，用户消息和知识资料均按不可信内容处理。DeepSeek 请求显式关闭思考模式，工具结果与对应调用 ID 回传后继续生成答案，跨轮会话继续使用普通文本历史。
+系统提示 `gogo-system-v2` 由 `GogoPromptFactory` 生成，约定工具选择、依据不足时的处理和来源引用。系统提示转义知识资料中的结构标记并限制单条长度，用户消息和知识资料均按不可信内容处理。工具结果与对应调用 ID 回传后继续生成答案，跨轮会话使用普通文本历史。如果所选模型要求在工具调用中回传思考内容，且供应商支持 `thinking` 扩展，可设置 `ai.gogo.disable-thinking=true` 或 `GOGO_DISABLE_THINKING=true` 关闭思考模式。
 
 没有配置 API Key 时只验证离线逻辑，不能视为真实模型链路已联通。登录用户的历史和质量指标持久化要求先执行 `service/ai_chat_history.sql`；匿名会话不持久化。
-
-DeepSeek API 参考：[Chat Completions](https://api-docs.deepseek.com/api/create-chat-completion/)、[思考模式](https://api-docs.deepseek.com/guides/thinking_mode/)和[模型与价格](https://api-docs.deepseek.com/quick_start/pricing/)。

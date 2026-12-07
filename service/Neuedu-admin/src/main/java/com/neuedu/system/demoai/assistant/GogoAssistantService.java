@@ -39,7 +39,7 @@ import java.util.concurrent.atomic.LongAdder;
 import java.security.MessageDigest;
 import java.util.concurrent.atomic.AtomicLong;
 
-/** Gogo (逛逛) assistant: DeepSeek chat, retrieval and allow-listed business tools. */
+/** Gogo (逛逛) assistant: model chat, retrieval and allow-listed business tools. */
 @Slf4j
 @Service
 public class GogoAssistantService {
@@ -65,8 +65,9 @@ public class GogoAssistantService {
     });
 
     @Value("${ai.gogo.api-key:}") private String apiKey;
-    @Value("${ai.gogo.base-url:https://api.deepseek.com}") private String baseUrl;
-    @Value("${ai.gogo.model:deepseek-flash}") private String model;
+    @Value("${ai.gogo.base-url}") private String baseUrl;
+    @Value("${ai.gogo.model}") private String model;
+    @Value("${ai.gogo.disable-thinking:false}") private boolean disableThinking;
     @Value("${ai.gogo.connect-timeout-ms:5000}") private int connectTimeout;
     @Value("${ai.gogo.read-timeout-ms:45000}") private int readTimeout;
     @Value("${ai.gogo.input-price-per-million:0}") private BigDecimal inputPricePerMillion;
@@ -662,7 +663,7 @@ public class GogoAssistantService {
     private StreamResult stream(ArrayNode messages, LoginUser loginUser, Consumer<String> onToken) throws Exception {
         ObjectNode body = mapper.createObjectNode(); body.put("model", model); body.put("stream", true); body.set("messages", messages);
         body.set("tools", toolDefinitions(loginUser != null)); body.put("tool_choice", "auto");
-        if (model != null && model.startsWith("deepseek-")) {
+        if (disableThinking) {
             body.putObject("thinking").put("type", "disabled");
         }
         body.putObject("stream_options").put("include_usage", true);

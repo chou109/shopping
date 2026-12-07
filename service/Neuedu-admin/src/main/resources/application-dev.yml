@@ -10,6 +10,8 @@ logging:
 
 # 数据源配置
 spring:
+    config:
+        import: "optional:file:${user.home}/.config/shopping/gogo.properties"
     # 服务模块
     devtools:
         restart:
