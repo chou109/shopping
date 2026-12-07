@@ -62,13 +62,16 @@
             <span v-html="formatChatMessage(msg.content)"></span>
             <section v-if="msg.toolResults?.length" class="tool-result-list" aria-label="业务查询结果">
               <article v-for="(result, resultIndex) in msg.toolResults" :key="`${result.tool}-${resultIndex}`" class="tool-result-card">
-                <strong>{{ result.tool === 'search_products' ? '商品查询结果' : '本人订单状态' }}</strong>
-                <template v-if="result.tool === 'search_products'">
+                <strong>{{ TOOL_RESULT_LABELS[result.tool] }}</strong>
+                <template v-if="result.tool === 'search_products' || result.tool === 'get_product_offer'">
                   <div v-for="item in result.items" :key="item.id" class="tool-product-row">
                     <span class="tool-product-name">{{ item.name }}</span>
                     <span class="tool-product-meta">¥{{ formatPrice(item.price) }} · 库存 {{ item.stock ?? '—' }}</span>
                     <button type="button" class="source-product-link" @click="viewSourceProduct(item.id)">查看商品 →</button>
                   </div>
+                </template>
+                <template v-else-if="result.tool === 'search_knowledge'">
+                  <span class="tool-product-meta">{{ result.sourceCount ? `补充检索到 ${result.sourceCount} 条资料` : '未找到相关资料' }}</span>
                 </template>
                 <template v-else-if="result.tool === 'get_my_order_status'">
                   <div v-for="(item, itemIndex) in result.items" :key="`${item.orderNoMasked}-${itemIndex}`" class="tool-order-row">
@@ -84,7 +87,7 @@
                   <strong>{{ source.title || '商城资料' }}</strong>
                   <small>{{ sourceTypeLabel(source.sourceType) }}<span v-if="source.sourceId != null"> · #{{ source.sourceId }}</span></small>
                   <p>{{ source.content }}</p>
-                  <button v-if="source.sourceType === 'product' && source.sourceId != null" type="button" class="source-product-link" @click="viewSourceProduct(source.sourceId)">查看商品 →</button>
+                  <button v-if="source.productId != null" type="button" class="source-product-link" @click="viewSourceProduct(source.productId)">查看商品 →</button>
                 </li>
               </ul>
             </details>
@@ -161,6 +164,13 @@ import { createGogoHandoffContext, GOGO_HANDOFF_STORAGE_KEY } from '@/utils/gogo
 import { getToken } from '@/utils/auth';
 import { useRoute, useRouter } from 'vue-router';
 import { getProduct } from '@/api/system/product'
+
+const TOOL_RESULT_LABELS = {
+  search_knowledge: '知识库检索',
+  search_products: '商品查询结果',
+  get_product_offer: '实时价格与库存',
+  get_my_order_status: '本人订单状态'
+}
 
 // Vuex store
 const store = useStore();
@@ -447,7 +457,7 @@ const initWebSocket = () => {
         } else if (type === 'sources') {
           currentSources.value = Array.isArray(content) ? content : [];
         } else if (type === 'tool_result') {
-          if (content && ['search_products', 'get_my_order_status'].includes(content.tool) && Array.isArray(content.items)) {
+          if (content && Object.hasOwn(TOOL_RESULT_LABELS, content.tool) && Array.isArray(content.items)) {
             currentToolResults.value.push(content)
           }
         } else if (type === 'handoff') {

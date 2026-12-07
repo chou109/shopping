@@ -160,6 +160,26 @@ public class GogoAssistantStreamingTest {
     }
 
     @Test
+    public void interruptedStreamDoesNotExecutePendingToolCall() throws Exception {
+        String partial = toolCallEvent("pending").replace("data: [DONE]\n\n", "");
+        HttpServer server = server(200, partial);
+        AtomicInteger productQueries = new AtomicInteger();
+        ProductRepository products = proxy(ProductRepository.class, (proxy, method, args) -> {
+            if ("searchActiveByKeyword".equals(method.getName())) productQueries.incrementAndGet();
+            return Collections.emptyList();
+        });
+        try {
+            GogoAssistantService assistant = assistant(server, products);
+            AtomicBoolean handoff = new AtomicBoolean(false);
+
+            assistant.answer("推荐耳机", null, null, new ArrayList<>(), token -> { }, sources -> { }, handoff::set);
+
+            assertEquals(1, productQueries.get());
+            assertTrue(handoff.get());
+        } finally { server.stop(0); }
+    }
+
+    @Test
     public void repeatedReadOnlyToolCallIsExecutedOnlyOnce() throws Exception {
         AtomicInteger requests = new AtomicInteger();
         HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);

@@ -247,6 +247,46 @@ public class GogoRetrievalFilterTest {
                 && String.valueOf(source.get("title")).contains("退换货政策 · 片段 1")));
     }
 
+    @Test
+    public void relevantLateDocumentSurvivesChunkBudgetBeforeEmbedding() {
+        List<AIKnowledgeDocument> documents = new ArrayList<>();
+        for (int index = 0; index < 5; index++) {
+            AIKnowledgeDocument document = new AIKnowledgeDocument();
+            document.setId(100L + index);
+            document.setTitle("日用品说明 " + index);
+            document.setContent(String.join("", Collections.nCopies(28000, "甲")));
+            documents.add(document);
+        }
+        AIKnowledgeDocument relevant = new AIKnowledgeDocument();
+        relevant.setId(200L);
+        relevant.setTitle("退款到账时间");
+        relevant.setContent("退款申请审核后，退款到账时间以支付渠道处理结果为准。");
+        documents.add(relevant);
+        AIKnowledgeDocumentRepository repository = proxy(AIKnowledgeDocumentRepository.class, (instance, method, args) ->
+                "findEnabledForProduct".equals(method.getName()) ? documents : defaultValue(method.getReturnType()));
+        List<String> embeddedTexts = new ArrayList<>();
+        EmbeddingProvider embeddings = new EmbeddingProvider() {
+            @Override public boolean isConfigured() { return true; }
+            @Override public List<float[]> embed(List<String> texts) {
+                embeddedTexts.addAll(texts);
+                List<float[]> vectors = new ArrayList<>();
+                for (String text : texts) vectors.add(text.contains("退款") ? new float[]{1F, 0F} : new float[]{0F, 1F});
+                return vectors;
+            }
+        };
+        GogoAssistantService assistant = new GogoAssistantService(new ObjectMapper(), faqRepository(), emptyProducts(),
+                proxy(IOrderInfoService.class, (instance, method, args) -> defaultValue(method.getReturnType())),
+                new GogoPromptFactory(), embeddings, null, null, repository);
+        AtomicReference<List<Map<String, Object>>> sources = new AtomicReference<>();
+
+        assistant.answer("退款到账时间", null, null, new ArrayList<>(), token -> { }, sources::set, handoff -> { });
+
+        assertTrue(sources.get().stream().anyMatch(source -> Long.valueOf(200L).equals(source.get("sourceId"))));
+        assertTrue(embeddedTexts.size() <= 101);
+        assertTrue(embeddedTexts.stream().anyMatch(text -> text.contains("退款申请审核后")));
+        assertTrue(sources.get().stream().noneMatch(source -> source.containsKey("prefilterScore") || source.containsKey("embeddingText")));
+    }
+
     private GogoAssistantService assistant(ProductRepository products) {
         return assistant(faqRepository(), products);
     }
