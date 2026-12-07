@@ -145,7 +145,7 @@ ai:
   gogo:
     api-key: ${GOGO_API_KEY:}
     base-url: ${GOGO_BASE_URL:https://jlt-llm.smabbit.com/v1}
-    model: ${GOGO_MODEL:deepseek-v4-pro-202606}
+    model: ${GOGO_MODEL:deepseek/deepseek-flash}
     disable-thinking: ${GOGO_DISABLE_THINKING:false}
     connect-timeout-ms: ${GOGO_CONNECT_TIMEOUT_MS:5000}
     read-timeout-ms: ${GOGO_READ_TIMEOUT_MS:45000}

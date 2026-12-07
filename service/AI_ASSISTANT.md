@@ -7,7 +7,7 @@
 ```properties
 ai.gogo.api-key=
 ai.gogo.base-url=https://jlt-llm.smabbit.com/v1
-ai.gogo.model=deepseek-v4-pro-202606
+ai.gogo.model=deepseek/deepseek-flash
 ```
 
 也可以用后端环境变量 `GOGO_API_KEY`、`GOGO_BASE_URL`、`GOGO_MODEL` 配置。使用环境变量时请省略本地文件中对应的属性。连接和读取超时由 `GOGO_CONNECT_TIMEOUT_MS`、`GOGO_READ_TIMEOUT_MS` 控制。`GOGO_INPUT_PRICE_PER_MILLION`、`GOGO_OUTPUT_PRICE_PER_MILLION` 默认均为 0，可按账号实际价格设置用于估算成本。
