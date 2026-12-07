@@ -4,7 +4,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.neuedu.system.demoai.assistant.prompt.GogoPromptFactory;
 import com.neuedu.system.demoai.repository.FAQRepository;
-import com.neuedu.system.demoai.repository.ProductRepository;
+import com.neuedu.system.mapper.ProductMapper;
 import com.neuedu.system.service.IOrderInfoService;
 import com.sun.net.httpserver.HttpServer;
 import org.junit.Test;
@@ -121,8 +121,8 @@ public class GogoAssistantStreamingTest {
         String event = "data: {\"choices\":[{\"delta\":{\"tool_calls\":[{\"index\":0,\"type\":\"function\",\"function\":{\"name\":\"search_products\",\"arguments\":\"{\\\"query\\\":\\\"耳机\\\"}\"}}]}}]}\n\ndata: [DONE]\n\n";
         HttpServer server = server(200, event);
         AtomicInteger productQueries = new AtomicInteger();
-        ProductRepository products = proxy(ProductRepository.class, (proxy, method, args) -> {
-            if ("searchActiveByKeyword".equals(method.getName())) productQueries.incrementAndGet();
+        ProductMapper products = proxy(ProductMapper.class, (proxy, method, args) -> {
+            if ("selectPublicSearchPage".equals(method.getName())) productQueries.incrementAndGet();
             return Collections.emptyList();
         });
         try {
@@ -132,7 +132,7 @@ public class GogoAssistantStreamingTest {
 
             assistant.answer("推荐耳机", null, null, new ArrayList<>(), tokens::add, sources -> { }, handoff::set);
 
-            assertEquals("only the normal retrieval query may run", 1, productQueries.get());
+            assertEquals("product discovery only runs through a validated tool call", 0, productQueries.get());
             assertTrue(handoff.get());
             assertTrue(tokens.stream().anyMatch(token -> token.contains("联系人工客服")));
             assertEquals(1L, ((Number) assistant.metricsSnapshot().get("toolCalls")).longValue());
@@ -144,8 +144,8 @@ public class GogoAssistantStreamingTest {
     public void invalidToolArgumentsAreRejectedBeforeBusinessQuery() throws Exception {
         HttpServer server = server(200, toolCallEvent("call_invalid", "not-json"));
         AtomicInteger productQueries = new AtomicInteger();
-        ProductRepository products = proxy(ProductRepository.class, (proxy, method, args) -> {
-            if ("searchActiveByKeyword".equals(method.getName())) productQueries.incrementAndGet();
+        ProductMapper products = proxy(ProductMapper.class, (proxy, method, args) -> {
+            if ("selectPublicSearchPage".equals(method.getName())) productQueries.incrementAndGet();
             return Collections.emptyList();
         });
         try {
@@ -154,7 +154,7 @@ public class GogoAssistantStreamingTest {
 
             assistant.answer("推荐耳机", null, null, new ArrayList<>(), token -> { }, sources -> { }, handoff::set);
 
-            assertEquals("only the normal retrieval query may run", 1, productQueries.get());
+            assertEquals("product discovery only runs through a validated tool call", 0, productQueries.get());
             assertTrue(handoff.get());
         } finally { server.stop(0); }
     }
@@ -164,8 +164,8 @@ public class GogoAssistantStreamingTest {
         String partial = toolCallEvent("pending").replace("data: [DONE]\n\n", "");
         HttpServer server = server(200, partial);
         AtomicInteger productQueries = new AtomicInteger();
-        ProductRepository products = proxy(ProductRepository.class, (proxy, method, args) -> {
-            if ("searchActiveByKeyword".equals(method.getName())) productQueries.incrementAndGet();
+        ProductMapper products = proxy(ProductMapper.class, (proxy, method, args) -> {
+            if ("selectPublicSearchPage".equals(method.getName())) productQueries.incrementAndGet();
             return Collections.emptyList();
         });
         try {
@@ -174,7 +174,7 @@ public class GogoAssistantStreamingTest {
 
             assistant.answer("推荐耳机", null, null, new ArrayList<>(), token -> { }, sources -> { }, handoff::set);
 
-            assertEquals(1, productQueries.get());
+            assertEquals(0, productQueries.get());
             assertTrue(handoff.get());
         } finally { server.stop(0); }
     }
@@ -196,8 +196,8 @@ public class GogoAssistantStreamingTest {
         });
         server.start();
         AtomicInteger productQueries = new AtomicInteger();
-        ProductRepository products = proxy(ProductRepository.class, (proxy, method, args) -> {
-            if ("searchActiveByKeyword".equals(method.getName())) productQueries.incrementAndGet();
+        ProductMapper products = proxy(ProductMapper.class, (proxy, method, args) -> {
+            if ("selectPublicSearchPage".equals(method.getName())) productQueries.incrementAndGet();
             return Collections.emptyList();
         });
         try {
@@ -207,16 +207,16 @@ public class GogoAssistantStreamingTest {
             assistant.answer("推荐耳机", null, null, new ArrayList<>(), token -> { }, sources -> { }, handoff::set);
 
             assertEquals(2, requests.get());
-            assertEquals("retrieval plus one allowed tool execution", 2, productQueries.get());
+            assertEquals("one allowed tool execution", 1, productQueries.get());
             assertTrue(handoff.get());
         } finally { server.stop(0); }
     }
 
     private GogoAssistantService assistant(HttpServer server) throws Exception {
-        return assistant(server, proxy(ProductRepository.class));
+        return assistant(server, proxy(ProductMapper.class));
     }
 
-    private GogoAssistantService assistant(HttpServer server, ProductRepository products) throws Exception {
+    private GogoAssistantService assistant(HttpServer server, ProductMapper products) throws Exception {
         GogoAssistantService assistant = new GogoAssistantService(new ObjectMapper(),
                 proxy(FAQRepository.class), products, proxy(IOrderInfoService.class), new GogoPromptFactory());
         set(assistant, "apiKey", "unit-test-key");
@@ -265,7 +265,7 @@ public class GogoAssistantStreamingTest {
     private <T> T proxy(Class<T> type) {
         return (T) java.lang.reflect.Proxy.newProxyInstance(type.getClassLoader(), new Class<?>[]{type},
                 (proxy, method, args) -> {
-                    if ("findForAssistant".equals(method.getName()) || "searchActiveByKeyword".equals(method.getName())) return Collections.emptyList();
+                    if ("findForAssistant".equals(method.getName()) || "selectPublicSearchPage".equals(method.getName())) return Collections.emptyList();
                     if (method.getReturnType().isPrimitive()) {
                         if (method.getReturnType() == boolean.class) return false;
                         if (method.getReturnType() == int.class) return 0;

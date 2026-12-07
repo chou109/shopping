@@ -19,6 +19,16 @@ test('creates human handoff context from the latest completed user turn', () => 
   assert.match(draft, /参考资料：售后政策、退款流程/)
 })
 
+test('handoff from an older response uses the question from that same turn', () => {
+  const selected = { type: 'ai', content: '旧答复' }
+  const context = createGogoHandoffContext([
+    { type: 'user', content: '旧问题' }, selected,
+    { type: 'user', content: '新问题' }, { type: 'ai', content: '新答复' }
+  ], selected)
+  assert.equal(context.question, '旧问题')
+  assert.equal(context.answer, '旧答复')
+})
+
 test('bounds user-submitted handoff drafts and ignores incomplete turns', () => {
   assert.equal(createGogoHandoffContext([{ type: 'user', content: '没有回答' }]), null)
   const draft = formatGogoHandoffDraft({ question: '问题'.repeat(400), answer: '答复'.repeat(1200), sources: ['政策'] })

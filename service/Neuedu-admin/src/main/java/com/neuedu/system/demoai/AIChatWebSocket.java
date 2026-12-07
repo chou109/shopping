@@ -3,6 +3,7 @@ package com.neuedu.system.demoai;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
+import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.neuedu.common.core.domain.model.LoginUser;
 import com.neuedu.web.service.TokenService;
 import com.neuedu.system.demoai.assistant.GogoAssistantService;
@@ -41,7 +42,11 @@ public class AIChatWebSocket {
                 ChatState state = stateFor(session, userId);
                 if (conversationService != null && request.getConversationId() != null && userId != null) {
                     try { conversationService.clear(request.getConversationId(), userId); }
-                    catch (Exception e) { log.debug("清理 AI 会话记录失败，错误类型={}", e.getClass().getSimpleName()); }
+                    catch (Exception e) {
+                        log.debug("清理 AI 会话记录失败，错误类型={}", e.getClass().getSimpleName());
+                        send(session, "error", "暂时无法清空会话，请稍后再试。");
+                        return;
+                    }
                 }
                 state.conversationKey = null;
                 state.history.clear();
@@ -70,12 +75,25 @@ public class AIChatWebSocket {
             }
             List<ObjectNode> history = opened == null ? new ArrayList<>(state.history) : opened.getHistory();
             StringBuilder answer = new StringBuilder();
+            ObjectNode details = mapper.createObjectNode();
+            ArrayNode savedResults = details.putArray("toolResults");
             assistantService.answer(question, request.getProductId(), loginUser, history,
-                    text -> { answer.append(text); send(session, "stream", text); }, sources -> sendPayload(session, "sources", sources),
-                    result -> sendPayload(session, "tool_result", result),
-                    required -> { if (required) send(session, "handoff", ""); });
+                    text -> { answer.append(text); send(session, "stream", text); }, sources -> {
+                        details.set("sources", mapper.valueToTree(sources));
+                        sendPayload(session, "sources", sources);
+                    }, result -> {
+                        if ("search_products".equals(result.get("tool")) || "get_product_offer".equals(result.get("tool"))) {
+                            savedResults.add(mapper.valueToTree(result));
+                        }
+                        sendPayload(session, "tool_result", result);
+                    }, required -> {
+                        if (required) {
+                            details.put("handoff", true);
+                            send(session, "handoff", "");
+                        }
+                    }, () -> send(session, "model_error", ""));
             if (opened != null && opened.getKey() != null && conversationService != null) {
-                try { conversationService.saveExchange(opened.getKey(), userId, question, answer.toString()); }
+                try { conversationService.saveExchange(opened.getKey(), userId, question, answer.toString(), details); }
                 catch (Exception e) { log.debug("保存 AI 会话记录失败，错误类型={}", e.getClass().getSimpleName()); }
             } else {
                 appendFallbackHistory(state, question, answer.toString());
@@ -102,7 +120,7 @@ public class AIChatWebSocket {
             state.conversationKey = opened.getKey();
             state.history = opened.getHistory();
             sendPayload(session, "conversation", opened.getKey());
-            sendPayload(session, "history", toHistoryPayload(opened.getHistory()));
+            sendPayload(session, "history", opened.getHistory());
         } else {
             state.conversationKey = null;
             state.history.clear();
@@ -136,16 +154,6 @@ public class AIChatWebSocket {
             ObjectNode assistant = mapper.createObjectNode(); assistant.put("role", "assistant"); assistant.put("content", answer); state.history.add(assistant);
         }
         while (state.history.size() > 12) state.history.remove(0);
-    }
-
-    private List<Map<String, String>> toHistoryPayload(List<ObjectNode> history) {
-        List<Map<String, String>> output = new ArrayList<>();
-        for (ObjectNode item : history) {
-            Map<String, String> message = new LinkedHashMap<>();
-            message.put("role", item.path("role").asText()); message.put("content", item.path("content").asText());
-            output.add(message);
-        }
-        return output;
     }
 
     private static class ChatState {

@@ -18,8 +18,9 @@ export function getGogoHandoffReplyStatus(messages) {
 
 export function createGogoHandoffContext(chatMessages, selectedAnswer = null) {
   if (!Array.isArray(chatMessages)) return null
+  const selectedIndex = chatMessages.indexOf(selectedAnswer)
   let userIndex = -1
-  for (let index = chatMessages.length - 1; index >= 0; index--) {
+  for (let index = selectedIndex >= 0 ? selectedIndex - 1 : chatMessages.length - 1; index >= 0; index--) {
     if (chatMessages[index]?.type === 'user' && typeof chatMessages[index].content === 'string') {
       userIndex = index
       break

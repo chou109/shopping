@@ -2,14 +2,14 @@ package com.neuedu.system.demoai.assistant;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.neuedu.system.demoai.assistant.prompt.GogoPromptFactory;
-import com.neuedu.system.demoai.entity.Product;
+import com.neuedu.system.domain.Product;
 import com.neuedu.system.demoai.entity.FrequentlyAskedQuestion;
 import com.neuedu.system.demoai.entity.AIEmbeddingCacheEntry;
 import com.neuedu.system.demoai.entity.AIKnowledgeDocument;
 import com.neuedu.system.demoai.repository.FAQRepository;
 import com.neuedu.system.demoai.repository.AIEmbeddingCacheRepository;
 import com.neuedu.system.demoai.repository.AIKnowledgeDocumentRepository;
-import com.neuedu.system.demoai.repository.ProductRepository;
+import com.neuedu.system.mapper.ProductMapper;
 import com.neuedu.system.service.IOrderInfoService;
 import org.junit.Test;
 
@@ -24,13 +24,14 @@ import java.util.concurrent.atomic.AtomicReference;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
+import static org.junit.Assert.assertNull;
 
 public class GogoRetrievalFilterTest {
     @Test
     public void unrelatedProductsAreNotPresentedAsKnowledgeSources() {
         Product unrelated = product(7L, "手机保护壳");
-        ProductRepository products = proxy(ProductRepository.class, (proxy, method, args) -> {
-            if ("searchActiveByKeyword".equals(method.getName())) return Collections.singletonList(unrelated);
+        ProductMapper products = proxy(ProductMapper.class, (proxy, method, args) -> {
+            if ("selectPublicSearchPage".equals(method.getName())) return Collections.singletonList(unrelated);
             return defaultValue(method.getReturnType());
         });
         GogoAssistantService assistant = assistant(products);
@@ -45,9 +46,9 @@ public class GogoRetrievalFilterTest {
     public void explicitlySelectedProductRemainsAvailableAsContext() {
         Product unrelated = product(7L, "手机保护壳");
         Product selected = product(9L, "当前查看的耳机");
-        ProductRepository products = proxy(ProductRepository.class, (proxy, method, args) -> {
-            if ("searchActiveByKeyword".equals(method.getName())) return Collections.singletonList(unrelated);
-            if ("findByIdAndDeleteFlagAndStatus".equals(method.getName())) return selected;
+        ProductMapper products = proxy(ProductMapper.class, (proxy, method, args) -> {
+            if ("selectPublicSearchPage".equals(method.getName())) return Collections.singletonList(unrelated);
+            if ("selectPublicProductOffer".equals(method.getName())) return selected;
             return defaultValue(method.getReturnType());
         });
         GogoAssistantService assistant = assistant(products);
@@ -59,6 +60,33 @@ public class GogoRetrievalFilterTest {
         assertTrue(String.valueOf(sources.get().get(0).get("title")).contains("当前查看的耳机"));
         assertEquals("product", sources.get().get(0).get("sourceType"));
         assertEquals(9L, sources.get().get(0).get("sourceId"));
+    }
+
+    @Test
+    public void ignoresProductScopedKnowledgeForAnInvisibleProduct() {
+        AtomicReference<Long> scopedProduct = new AtomicReference<>(111L);
+        FAQRepository faqs = proxy(FAQRepository.class, (instance, method, args) -> {
+            if ("findForAssistant".equals(method.getName())) {
+                scopedProduct.set((Long) args[0]);
+                return Collections.emptyList();
+            }
+            return defaultValue(method.getReturnType());
+        });
+        assistant(faqs, emptyProducts()).answer("商品参数", 111L, null,
+                new ArrayList<>(), token -> { }, sources -> { }, handoff -> { });
+        assertNull(scopedProduct.get());
+    }
+
+    @Test
+    public void genericWordingDoesNotReturnPaymentPolicyForAnUnsupportedPhoneFeature() {
+        FrequentlyAskedQuestion payment = faq(20L, "目前支持哪些支付方式？", "支付选项以结算页为准。");
+        GogoAssistantService assistant = assistant(faqRepository(payment), emptyProducts());
+        AtomicReference<List<Map<String, Object>>> sources = new AtomicReference<>();
+
+        assistant.answer("手机支持哪些卫星直连方式？", null, null, new ArrayList<>(), token -> { }, sources::set, handoff -> { });
+        assertTrue(sources.get().isEmpty());
+        assistant.answer("商城支持哪些支付方式？", null, null, new ArrayList<>(), token -> { }, sources::set, handoff -> { });
+        assertEquals(20L, sources.get().get(0).get("sourceId"));
     }
 
     @Test
@@ -195,10 +223,10 @@ public class GogoRetrievalFilterTest {
         Product selected = product(64L, "轻便耳机");
         selected.setSubTitle("适合通勤");
         selected.setPrice(new java.math.BigDecimal("129.90"));
-        selected.setStock(8);
-        ProductRepository products = proxy(ProductRepository.class, (proxy, method, args) -> {
-            if ("findByIdAndDeleteFlagAndStatus".equals(method.getName())) return selected;
-            if ("searchActiveByKeyword".equals(method.getName())) return Collections.emptyList();
+        selected.setStock(8L);
+        ProductMapper products = proxy(ProductMapper.class, (proxy, method, args) -> {
+            if ("selectPublicProductOffer".equals(method.getName())) return selected;
+            if ("selectPublicSearchPage".equals(method.getName())) return Collections.emptyList();
             return defaultValue(method.getReturnType());
         });
         List<String> embeddedTexts = new ArrayList<>();
@@ -235,7 +263,8 @@ public class GogoRetrievalFilterTest {
             return defaultValue(method.getReturnType());
         });
         AtomicReference<List<Map<String, Object>>> sources = new AtomicReference<>();
-        GogoAssistantService assistant = new GogoAssistantService(new ObjectMapper(), faqRepository(), emptyProducts(),
+        ProductMapper products = proxy(ProductMapper.class, (instance, method, args) -> product(88L, "测试商品"));
+        GogoAssistantService assistant = new GogoAssistantService(new ObjectMapper(), faqRepository(), products,
                 proxy(IOrderInfoService.class, (proxy, method, args) -> defaultValue(method.getReturnType())),
                 new GogoPromptFactory(), null, null, null, documents);
 
@@ -287,21 +316,21 @@ public class GogoRetrievalFilterTest {
         assertTrue(sources.get().stream().noneMatch(source -> source.containsKey("prefilterScore") || source.containsKey("embeddingText")));
     }
 
-    private GogoAssistantService assistant(ProductRepository products) {
+    private GogoAssistantService assistant(ProductMapper products) {
         return assistant(faqRepository(), products);
     }
 
-    private GogoAssistantService assistant(FAQRepository faqs, ProductRepository products) {
+    private GogoAssistantService assistant(FAQRepository faqs, ProductMapper products) {
         return assistant(faqs, products, null);
     }
 
-    private GogoAssistantService assistant(FAQRepository faqs, ProductRepository products, EmbeddingProvider embeddings) {
+    private GogoAssistantService assistant(FAQRepository faqs, ProductMapper products, EmbeddingProvider embeddings) {
         return new GogoAssistantService(new ObjectMapper(), faqs, products,
                 proxy(IOrderInfoService.class, (proxy, method, args) -> defaultValue(method.getReturnType())),
                 new GogoPromptFactory(), embeddings);
     }
 
-    private GogoAssistantService assistant(FAQRepository faqs, ProductRepository products, EmbeddingProvider embeddings,
+    private GogoAssistantService assistant(FAQRepository faqs, ProductMapper products, EmbeddingProvider embeddings,
                                            AIEmbeddingCacheRepository cache) {
         return new GogoAssistantService(new ObjectMapper(), faqs, products,
                 proxy(IOrderInfoService.class, (proxy, method, args) -> defaultValue(method.getReturnType())),
@@ -328,8 +357,8 @@ public class GogoRetrievalFilterTest {
         });
     }
 
-    private ProductRepository emptyProducts() {
-        return proxy(ProductRepository.class, (proxy, method, args) -> defaultValue(method.getReturnType()));
+    private ProductMapper emptyProducts() {
+        return proxy(ProductMapper.class, (proxy, method, args) -> defaultValue(method.getReturnType()));
     }
 
     private FrequentlyAskedQuestion faq(Long id, String question, String answer) {

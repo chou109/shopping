@@ -1,6 +1,7 @@
 package com.neuedu.system.demoai.service;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.neuedu.system.demoai.entity.AIChatConversation;
 import com.neuedu.system.demoai.entity.AIChatMessage;
 import com.neuedu.system.demoai.repository.AIChatConversationRepository;
@@ -90,6 +91,35 @@ public class AIChatConversationServiceTest {
         AIChatConversationService service = new AIChatConversationService(conversations, messages, new ObjectMapper());
 
         assertTrue(service.clear("7f4e8888-8d6e-40d9-a6e6-cb9ebf295615", 55L));
+    }
+
+    @Test
+    public void savesAndRestoresStructuredRepliesAlongsidePlainTextHistory() {
+        AIChatConversation conversation = new AIChatConversation(); conversation.setId(31L);
+        AIChatConversationRepository conversations = proxy(AIChatConversationRepository.class,
+                (instance, method, args) -> "findByConversationKeyAndUserId".equals(method.getName())
+                    ? Optional.of(conversation) : defaultValue(method.getReturnType()));
+        List<AIChatMessage> saved = new ArrayList<>();
+        AIChatMessageRepository messages = proxy(AIChatMessageRepository.class, (instance, method, args) -> {
+            if ("save".equals(method.getName())) saved.add(0, (AIChatMessage) args[0]);
+            if ("findByConversationIdOrderByIdDesc".equals(method.getName())) return new ArrayList<>(saved);
+            return defaultValue(method.getReturnType());
+        });
+        ObjectMapper mapper = new ObjectMapper();
+        AIChatConversationService service = new AIChatConversationService(conversations, messages, mapper);
+        String key = "7f4e8888-8d6e-40d9-a6e6-cb9ebf295615";
+        assertTrue(service.saveExchange(key, 55L, "以前的问题", "旧回复"));
+        ObjectNode details = mapper.createObjectNode().put("handoff", true);
+        details.putArray("sources").addObject().put("title", "配送说明");
+        details.putArray("toolResults").addObject().put("tool", "search_products");
+        assertTrue(service.saveExchange(key, 55L, "新问题", "带资料的回复", details));
+
+        List<ObjectNode> history = service.load(31L);
+        assertEquals("旧回复", history.get(1).path("content").asText());
+        assertEquals("带资料的回复", history.get(3).path("content").asText());
+        assertEquals("配送说明", history.get(3).at("/sources/0/title").asText());
+        assertEquals("search_products", history.get(3).at("/toolResults/0/tool").asText());
+        assertTrue(history.get(3).path("handoff").asBoolean());
     }
 
     @SuppressWarnings("unchecked")

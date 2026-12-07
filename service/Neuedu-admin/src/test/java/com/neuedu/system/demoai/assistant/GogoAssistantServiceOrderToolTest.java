@@ -3,8 +3,9 @@ package com.neuedu.system.demoai.assistant;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.neuedu.common.core.domain.model.LoginUser;
 import com.neuedu.system.domain.OrderInfo;
+import com.neuedu.system.domain.PublicProductQuery;
 import com.neuedu.system.demoai.repository.FAQRepository;
-import com.neuedu.system.demoai.repository.ProductRepository;
+import com.neuedu.system.mapper.ProductMapper;
 import com.neuedu.system.service.IOrderInfoService;
 import com.neuedu.system.demoai.assistant.prompt.GogoPromptFactory;
 import org.junit.Test;
@@ -32,7 +33,7 @@ public class GogoAssistantServiceOrderToolTest {
             return defaultValue(method.getReturnType());
         });
         GogoAssistantService assistant = new GogoAssistantService(new ObjectMapper(), proxy(FAQRepository.class, emptyProxy()),
-                proxy(ProductRepository.class, emptyProxy()), orders, new GogoPromptFactory());
+                proxy(ProductMapper.class, emptyProxy()), orders, new GogoPromptFactory());
         LoginUser current = new LoginUser(); current.setUserId(42L);
         String response = assistant.executeTool("get_my_order_status", new ObjectMapper().readTree("{\"status\":20}"), current);
         assertEquals(Long.valueOf(42L), queriedUser.get());
@@ -54,7 +55,7 @@ public class GogoAssistantServiceOrderToolTest {
             return defaultValue(method.getReturnType());
         });
         GogoAssistantService assistant = new GogoAssistantService(new ObjectMapper(), proxy(FAQRepository.class, emptyProxy()),
-                proxy(ProductRepository.class, emptyProxy()), orders, new GogoPromptFactory());
+                proxy(ProductMapper.class, emptyProxy()), orders, new GogoPromptFactory());
         String response = assistant.executeTool("get_my_order_status", new ObjectMapper().readTree("{}"), null);
         assertTrue(response.contains("请登录"));
         assertFalse(called.get());
@@ -68,7 +69,7 @@ public class GogoAssistantServiceOrderToolTest {
             return defaultValue(method.getReturnType());
         });
         GogoAssistantService assistant = new GogoAssistantService(new ObjectMapper(), proxy(FAQRepository.class, emptyProxy()),
-                proxy(ProductRepository.class, emptyProxy()), orders, new GogoPromptFactory());
+                proxy(ProductMapper.class, emptyProxy()), orders, new GogoPromptFactory());
         LoginUser current = new LoginUser(); current.setUserId(42L);
 
         assertTrue(assistant.executeTool("get_my_order_status", new ObjectMapper().readTree("{\"userId\":999}"), current).contains("参数无效"));
@@ -79,8 +80,8 @@ public class GogoAssistantServiceOrderToolTest {
     @Test
     public void productToolRequiresAStringAndRejectsAdditionalArguments() throws Exception {
         AtomicReference<Boolean> called = new AtomicReference<>(false);
-        ProductRepository products = proxy(ProductRepository.class, (proxy, method, args) -> {
-            if ("searchActiveByKeyword".equals(method.getName())) called.set(true);
+        ProductMapper products = proxy(ProductMapper.class, (proxy, method, args) -> {
+            if ("selectPublicSearchPage".equals(method.getName())) called.set(true);
             return Collections.emptyList();
         });
         GogoAssistantService assistant = new GogoAssistantService(new ObjectMapper(), proxy(FAQRepository.class, emptyProxy()),
@@ -96,14 +97,15 @@ public class GogoAssistantServiceOrderToolTest {
 
     @Test
     public void productToolReturnsOnlySafeFieldsForTheResultCard() throws Exception {
-        ProductRepository products = proxy(ProductRepository.class, (proxy, method, args) -> {
-            if ("searchActiveByKeyword".equals(method.getName())) {
-                com.neuedu.system.demoai.entity.Product product = new com.neuedu.system.demoai.entity.Product();
+        ProductMapper products = proxy(ProductMapper.class, (proxy, method, args) -> {
+            if ("selectPublicSearchPage".equals(method.getName())) {
+                com.neuedu.system.domain.Product product = new com.neuedu.system.domain.Product();
                 product.setId(17L);
                 product.setName("轻便耳机");
                 product.setPrice(new BigDecimal("129.90"));
-                product.setStock(8);
-                product.setMainImage("private-storage-path.jpg");
+                product.setStock(8L);
+                product.setMainImage("/profile/file/example.jpg");
+                product.setSubImages("private-storage-path.jpg");
                 return Collections.singletonList(product);
             }
             return defaultValue(method.getReturnType());
@@ -119,7 +121,30 @@ public class GogoAssistantServiceOrderToolTest {
         assertTrue(result.content.contains("商品ID 17"));
         assertTrue(result.display.toString().contains("129.90"));
         assertTrue(result.display.toString().contains("库存=8") || result.display.toString().contains("stock=8"));
+        assertTrue(result.display.toString().contains("/profile/file/example.jpg"));
         assertFalse(result.display.toString().contains("private-storage-path"));
+    }
+
+    @Test
+    public void productToolPreservesBrandCategoryAndBudgetAndReportsEmptyResult() throws Exception {
+        AtomicReference<PublicProductQuery> search = new AtomicReference<>();
+        ProductMapper products = proxy(ProductMapper.class, (proxy, method, args) -> {
+            search.set((PublicProductQuery) args[0]);
+            return Collections.emptyList();
+        });
+        ObjectMapper mapper = new ObjectMapper();
+        GogoAssistantService assistant = new GogoAssistantService(mapper, proxy(FAQRepository.class, emptyProxy()),
+                products, proxy(IOrderInfoService.class, emptyProxy()), new GogoPromptFactory());
+
+        assertFalse(assistant.executeToolResult("search_products", mapper.readTree("{\"category\":\"手机\",\"maxPrice\":-1}"), null).success);
+        assertNull(search.get());
+        GogoAssistantService.ToolResult result = assistant.executeToolResult("search_products",
+                mapper.readTree("{\"category\":\"手机\",\"query\":\"iPhone\",\"maxPrice\":1000}"), null);
+        assertEquals("手机通讯", search.get().getCategoryName());
+        assertEquals("%iphone%", search.get().getKeywordPattern());
+        assertEquals(new BigDecimal("1000"), search.get().getMaxPrice());
+        assertEquals("no_match", result.display.get("status"));
+        assertTrue(result.content.contains("当前筛选条件"));
     }
 
     private static InvocationHandler emptyProxy() { return (proxy, method, args) -> defaultValue(method.getReturnType()); }

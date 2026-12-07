@@ -1,5 +1,6 @@
 package com.neuedu.system.controller;
 
+import java.math.BigDecimal;
 import java.util.List;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -16,6 +17,7 @@ import com.neuedu.common.core.controller.BaseController;
 import com.neuedu.common.core.domain.AjaxResult;
 import com.neuedu.common.enums.BusinessType;
 import com.neuedu.system.domain.Product;
+import com.neuedu.system.domain.PublicProductQuery;
 import com.neuedu.system.domain.Shop;
 import com.neuedu.system.service.IProductService;
 import com.neuedu.system.service.IShopService;
@@ -126,28 +128,31 @@ public class ProductController extends BaseController
     public AjaxResult publicSearchPage(
             @RequestParam(required = false) String keyword,
             @RequestParam(required = false) Long categoryId,
+            @RequestParam(required = false) String category,
+            @RequestParam(required = false) BigDecimal maxPrice,
             @RequestParam(defaultValue = "all") String type,
             @RequestParam(defaultValue = "1") Integer pageNum,
             @RequestParam(defaultValue = "12") Integer pageSize)
     {
+        PublicProductQuery query = new PublicProductQuery(keyword, categoryId, category, maxPrice);
+        if (!query.isValid()) return AjaxResult.error(400, "商品筛选条件无效");
         if (pageNum == null || pageNum < 1 || pageNum > 100000
                 || pageSize == null || pageSize < 1 || pageSize > 48
                 || !"all".equals(type) && !"product".equals(type) && !"shop".equals(type)) {
             return AjaxResult.error(400, "分页参数无效");
         }
 
-        String normalizedKeyword = keyword == null ? null : keyword.trim();
-        if (normalizedKeyword != null && normalizedKeyword.isEmpty()) normalizedKeyword = null;
+        String normalizedKeyword = query.getKeyword();
         List<Product> products = new ArrayList<>();
         List<Shop> shops = new ArrayList<>();
         long productTotal = 0;
         long shopTotal = 0;
         long offset = (long) (pageNum - 1) * pageSize;
-        boolean canSearchShops = categoryId == null && normalizedKeyword != null;
+        boolean canSearchShops = categoryId == null && query.getCategoryName() == null && maxPrice == null && normalizedKeyword != null;
 
         if ("product".equals(type) || "all".equals(type)) {
             PageHelper.startPage(1, 1);
-            List<Product> countResult = productService.selectPublicSearchPage(normalizedKeyword, categoryId);
+            List<Product> countResult = productService.selectPublicSearchPage(query);
             productTotal = new PageInfo<>(countResult).getTotal();
 
             long productOffset = offset;
@@ -157,7 +162,7 @@ public class ProductController extends BaseController
             }
             if (productLimit > 0) {
                 PageHelper.offsetPage((int) productOffset, productLimit);
-                products = productService.selectPublicSearchPage(normalizedKeyword, categoryId);
+                products = productService.selectPublicSearchPage(query);
             }
         }
 

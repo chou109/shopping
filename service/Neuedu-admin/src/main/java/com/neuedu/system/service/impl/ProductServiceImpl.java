@@ -10,6 +10,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import com.neuedu.system.mapper.ProductMapper;
 import com.neuedu.system.domain.Product;
+import com.neuedu.system.domain.PublicProductQuery;
 import com.neuedu.system.service.IProductService;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -104,9 +105,9 @@ public class ProductServiceImpl extends ServiceImpl<ProductMapper, Product> impl
     }
 
     @Override
-    public List<Product> selectPublicSearchPage(String keyword, Long categoryId)
+    public List<Product> selectPublicSearchPage(PublicProductQuery query)
     {
-        return productMapper.selectPublicSearchPage(keyword, categoryId);
+        return productMapper.selectPublicSearchPage(query);
     }
 
 

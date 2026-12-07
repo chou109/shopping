@@ -5,9 +5,9 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.neuedu.system.demoai.assistant.prompt.GogoPromptFactory;
 import com.neuedu.system.demoai.entity.FrequentlyAskedQuestion;
-import com.neuedu.system.demoai.entity.Product;
+import com.neuedu.system.domain.Product;
 import com.neuedu.system.demoai.repository.FAQRepository;
-import com.neuedu.system.demoai.repository.ProductRepository;
+import com.neuedu.system.mapper.ProductMapper;
 import com.neuedu.system.service.IOrderInfoService;
 import com.sun.net.httpserver.HttpServer;
 import org.junit.Test;
@@ -68,12 +68,10 @@ public class GogoAgentWorkflowTest {
             return null;
         });
         AtomicInteger offerReads = new AtomicInteger();
-        ProductRepository products = proxy(ProductRepository.class, (instance, method, arguments) -> {
-            if ("searchActiveByKeyword".equals(method.getName())) return Collections.emptyList();
-            if ("findByIdAndDeleteFlagAndStatus".equals(method.getName())) {
+        ProductMapper products = proxy(ProductMapper.class, (instance, method, arguments) -> {
+            if ("selectPublicSearchPage".equals(method.getName())) return Collections.emptyList();
+            if ("selectPublicProductOffer".equals(method.getName())) {
                 assertEquals(17L, arguments[0]);
-                assertEquals(0, arguments[1]);
-                assertEquals(1, arguments[2]);
                 offerReads.incrementAndGet();
                 return product();
             }
@@ -129,7 +127,7 @@ public class GogoAgentWorkflowTest {
             reads.incrementAndGet();
             return null;
         };
-        GogoAssistantService assistant = assistant(proxy(FAQRepository.class, rejectQueries), proxy(ProductRepository.class, rejectQueries));
+        GogoAssistantService assistant = assistant(proxy(FAQRepository.class, rejectQueries), proxy(ProductMapper.class, rejectQueries));
         String[] invalidKnowledge = {
                 "{\"query\":\"退款\",\"productId\":999}", "{\"query\":7}", "{\"query\":\" \"}",
                 "{\"query\":\"" + String.join("", Collections.nCopies(201, "问")) + "\"}"
@@ -152,15 +150,15 @@ public class GogoAgentWorkflowTest {
     public void missingKnowledgeHasAnExplicitNoMatchResult() throws Exception {
         GogoAssistantService assistant = assistant(
                 proxy(FAQRepository.class, (instance, method, arguments) -> Collections.emptyList()),
-                proxy(ProductRepository.class, (instance, method, arguments) ->
-                        "searchActiveByKeyword".equals(method.getName()) ? Collections.emptyList() : null));
+                proxy(ProductMapper.class, (instance, method, arguments) ->
+                        "selectPublicSearchPage".equals(method.getName()) ? Collections.emptyList() : null));
 
         GogoAssistantService.ToolResult knowledge = assistant.executeToolResult("search_knowledge", mapper.readTree("{\"query\":\"未知资料\"}"), null);
         assertEquals("no_match", mapper.readTree(knowledge.content).path("status").asText());
         assertTrue(knowledge.sources.isEmpty());
     }
 
-    private GogoAssistantService assistant(FAQRepository faqs, ProductRepository products) {
+    private GogoAssistantService assistant(FAQRepository faqs, ProductMapper products) {
         IOrderInfoService orders = proxy(IOrderInfoService.class, (instance, method, arguments) -> {
             throw new AssertionError("This workflow must not read orders");
         });
@@ -179,7 +177,7 @@ public class GogoAgentWorkflowTest {
         product.setId(17L);
         product.setName("轻便耳机");
         product.setPrice(new BigDecimal("99.90"));
-        product.setStock(3);
+        product.setStock(3L);
         return product;
     }
 

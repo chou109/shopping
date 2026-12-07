@@ -1,0 +1,87 @@
+<template>
+  <section v-if="products.size || searches.length" class="facts-group" aria-label="商品结果">
+    <div class="facts-heading">
+      <h3>{{ products.size ? `商品候选（${products.size}）` : '商品查询' }}</h3>
+      <span v-if="message.restored">查询时记录</span>
+    </div>
+    <p v-if="!products.size" class="facts-note">
+      {{ searches.some(result => result.status === 'error') ? '商品查询失败，请稍后重试。' : '当前条件下没有匹配的商品。' }}
+    </p>
+    <RouterLink v-for="item in products.values()" :key="item.id" class="catalog-card"
+      :to="{ path: '/product/detail', query: { id: item.id } }">
+      <img :src="getProductImageUrl(item.mainImage || '')" alt="" loading="lazy" @error="useFallback">
+      <div class="catalog-copy">
+        <strong>{{ item.name }}</strong>
+        <span><b v-if="item.price != null">¥{{ Number(item.price).toFixed(2) }}</b><span v-else>暂无报价</span>
+          · {{ item.stock == null ? '库存待确认' : Number(item.stock) <= 0 ? '暂时缺货' : `库存 ${item.stock}` }}</span>
+      </div>
+      <span class="catalog-arrow" aria-hidden="true">›</span>
+    </RouterLink>
+    <RouterLink v-for="(result, index) in linkedSearches" :key="index" class="catalog-all"
+      :to="{ path: '/search', query: { ...result.filters, type: 'product' } }">
+      {{ linkedSearches.length > 1 ? `查看${result.filters.keyword || result.filters.category || '本次'}的全部匹配商品` : '查看全部匹配商品' }} →
+    </RouterLink>
+  </section>
+  <section v-if="message.sources?.length" class="facts-group" aria-label="参考资料">
+    <div class="facts-heading"><h3>参考资料（{{ message.sources.length }}）</h3></div>
+    <details v-for="(source, index) in message.sources" :key="index" class="fact-source">
+      <summary>{{ source.title || '商城资料' }}</summary>
+      <p>{{ source.content }}</p>
+      <RouterLink v-if="source.productId" :to="{ path: '/product/detail', query: { id: source.productId } }">查看商品 →</RouterLink>
+    </details>
+  </section>
+  <section v-for="(result, index) in orderResults" :key="index" class="facts-group" aria-label="本人订单状态">
+    <div class="facts-heading"><h3>本人订单状态</h3></div>
+    <div v-for="(item, itemIndex) in result.items" :key="itemIndex" class="fact-order">
+      <span>订单尾号 {{ item.orderNoMasked }}</span><strong>{{ item.status }}</strong>
+    </div>
+    <p v-if="!result.items.length" class="facts-note">暂无符合条件的订单。</p>
+  </section>
+</template>
+
+<script setup>
+import { computed } from 'vue'
+import { DEFAULT_PRODUCT_IMAGE, getProductImageUrl } from '@/utils/image'
+
+const props = defineProps({ message: { type: Object, required: true } })
+const results = computed(() => props.message.toolResults || [])
+const searches = computed(() => results.value.filter(result => result.tool === 'search_products'))
+const linkedSearches = computed(() => [...new Map(searches.value.filter(result => result.items.length && result.filters)
+  .map(result => [JSON.stringify(result.filters), result])).values()])
+const orderResults = computed(() => results.value.filter(result => result.tool === 'get_my_order_status'))
+const products = computed(() => {
+  const items = new Map()
+  for (const result of results.value) {
+    if (!['search_products', 'get_product_offer'].includes(result.tool)) continue
+    for (const item of result.items) items.set(item.id, { ...items.get(item.id), ...item })
+  }
+  return items
+})
+const useFallback = event => {
+  if (event.target.getAttribute('src') !== DEFAULT_PRODUCT_IMAGE) event.target.src = DEFAULT_PRODUCT_IMAGE
+}
+</script>
+
+<style scoped>
+.facts-group { display: grid; gap: 8px; min-width: 0; }
+.facts-group + .facts-group { margin-top: 20px; }
+.facts-heading { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.facts-heading h3 { margin: 0; font-size: 14px; color: #282522; }
+.facts-heading span, .facts-note { margin: 0; color: #706963; font-size: 12px; }
+.catalog-card {
+  display: grid; grid-template-columns: 48px minmax(0, 1fr) auto; align-items: center; gap: 10px;
+  padding: 7px; border: 1px solid #e8e1db; border-radius: 10px; background: #fff; color: #282522; text-decoration: none;
+}
+.catalog-card:hover { border-color: #ce6b49; }
+.catalog-card img { width: 48px; height: 48px; object-fit: contain; background: #f7f5f2; border-radius: 6px; }
+.catalog-copy { display: grid; gap: 2px; min-width: 0; }
+.catalog-copy strong { font-size: 13px; line-height: 1.3; overflow-wrap: anywhere; }
+.catalog-copy span { color: #615952; font-size: 12px; }
+.catalog-copy b, .catalog-all, .fact-source a { color: #a33c25; }
+.catalog-arrow { padding: 2px 4px; color: #7d6d63; }
+.catalog-all { font-size: 13px; font-weight: 600; width: fit-content; padding: 4px 0; }
+.fact-source, .fact-order { padding: 9px 10px; border: 1px solid #e8e1db; border-radius: 8px; background: #fff; font-size: 13px; }
+.fact-source summary { cursor: pointer; overflow-wrap: anywhere; }
+.fact-source p { white-space: pre-wrap; overflow-wrap: anywhere; margin: 6px 0 0; color: #5f564e; }
+.fact-order { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 5px; }
+</style>

@@ -2,6 +2,7 @@ package com.neuedu.system.mapper;
 
 import java.util.List;
 import com.neuedu.system.domain.Product;
+import com.neuedu.system.domain.PublicProductQuery;
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
@@ -68,8 +69,9 @@ public interface ProductMapper extends BaseMapper<Product>
     public List<Product> searchProductByName(@Param("keyword") String keyword);
 
     /** 消费者搜索页分页查询（排除盲盒商品） */
-    public List<Product> selectPublicSearchPage(@Param("keyword") String keyword,
-            @Param("categoryId") Long categoryId);
+    public List<Product> selectPublicSearchPage(PublicProductQuery query);
+
+    Product selectPublicProductOffer(@Param("id") Long id);
 
 
 

@@ -3,7 +3,7 @@
     <div id="app">
       <router-view />
       <!-- 右侧固定侧边栏 -->
-      <FixedSidebar />
+      <FixedSidebar v-if="$route.name !== 'Chat'" />
     </div>
   </el-config-provider>
 </template>

@@ -4,7 +4,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.neuedu.system.demoai.assistant.prompt.GogoPromptFactory;
 import com.neuedu.system.demoai.repository.AIChatMetricEventRepository;
 import com.neuedu.system.demoai.repository.FAQRepository;
-import com.neuedu.system.demoai.repository.ProductRepository;
+import com.neuedu.system.mapper.ProductMapper;
 import com.neuedu.system.service.IOrderInfoService;
 import org.junit.Test;
 
@@ -20,7 +20,7 @@ public class GogoMetricsSnapshotTest {
     @Test
     public void countsSafeModelFallbackAsHumanHandoff() {
         GogoAssistantService assistant = new GogoAssistantService(new ObjectMapper(), proxy(FAQRepository.class, empty()),
-                proxy(ProductRepository.class, empty()), proxy(IOrderInfoService.class, empty()), new GogoPromptFactory());
+                proxy(ProductMapper.class, empty()), proxy(IOrderInfoService.class, empty()), new GogoPromptFactory());
 
         assistant.answer("咨询商品", null, null, new ArrayList<>(), token -> { }, sources -> { }, handoff -> { });
 
@@ -34,7 +34,7 @@ public class GogoMetricsSnapshotTest {
                         ? new Object[]{2L, 1L, 4L, 1L, 300L, 100L, 50L, new BigDecimal("0.12500000"), 1L}
                         : defaultValue(method.getReturnType()));
         GogoAssistantService assistant = new GogoAssistantService(new ObjectMapper(), proxy(FAQRepository.class, empty()),
-                proxy(ProductRepository.class, empty()), proxy(IOrderInfoService.class, empty()), new GogoPromptFactory(), null, metrics);
+                proxy(ProductMapper.class, empty()), proxy(IOrderInfoService.class, empty()), new GogoPromptFactory(), null, metrics);
 
         Map<String, Object> snapshot = assistant.metricsSnapshot();
 

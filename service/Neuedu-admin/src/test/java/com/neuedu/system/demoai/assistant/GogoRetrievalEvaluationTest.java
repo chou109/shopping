@@ -5,7 +5,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.neuedu.system.demoai.assistant.prompt.GogoPromptFactory;
 import com.neuedu.system.demoai.entity.FrequentlyAskedQuestion;
 import com.neuedu.system.demoai.repository.FAQRepository;
-import com.neuedu.system.demoai.repository.ProductRepository;
+import com.neuedu.system.mapper.ProductMapper;
 import com.neuedu.system.service.IOrderInfoService;
 import org.junit.Test;
 
@@ -40,8 +40,8 @@ public class GogoRetrievalEvaluationTest {
         }
         FAQRepository faqs = proxy(FAQRepository.class, (proxy, method, args) ->
                 "findForAssistant".equals(method.getName()) ? corpus : defaultValue(method.getReturnType()));
-        ProductRepository products = proxy(ProductRepository.class, (proxy, method, args) ->
-                "searchActiveByKeyword".equals(method.getName()) ? Collections.emptyList() : defaultValue(method.getReturnType()));
+        ProductMapper products = proxy(ProductMapper.class, (proxy, method, args) ->
+                "selectPublicSearchPage".equals(method.getName()) ? Collections.emptyList() : defaultValue(method.getReturnType()));
         GogoAssistantService assistant = new GogoAssistantService(mapper, faqs, products,
                 proxy(IOrderInfoService.class, (proxy, method, args) -> defaultValue(method.getReturnType())), new GogoPromptFactory());
 

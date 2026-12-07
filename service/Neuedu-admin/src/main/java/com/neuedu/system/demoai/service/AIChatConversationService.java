@@ -1,6 +1,7 @@
 package com.neuedu.system.demoai.service;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.neuedu.system.demoai.entity.AIChatConversation;
 import com.neuedu.system.demoai.entity.AIChatMessage;
@@ -12,6 +13,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
+import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -21,6 +23,8 @@ import java.util.concurrent.atomic.AtomicLong;
 @Service
 public class AIChatConversationService {
     private static final int HISTORY_LIMIT = 12;
+    // The message table already has a TEXT column; the prefix distinguishes structured replies from old plain text.
+    private static final String DETAILS_PREFIX = "gogo-message-v1\n";
     private final AIChatConversationRepository conversations;
     private final AIChatMessageRepository messages;
     private final ObjectMapper mapper;
@@ -74,6 +78,22 @@ public class AIChatConversationService {
             ObjectNode item = mapper.createObjectNode();
             item.put("role", message.getRole());
             item.put("content", message.getContent());
+            if (message.getCreateTime() != null) {
+                item.put("time", message.getCreateTime().atZone(ZoneId.systemDefault()).toInstant().toEpochMilli());
+            }
+            if ("assistant".equals(message.getRole()) && message.getContent().startsWith(DETAILS_PREFIX)) {
+                try {
+                    JsonNode stored = mapper.readTree(message.getContent().substring(DETAILS_PREFIX.length()));
+                    if (stored.path("content").isTextual()) {
+                        item.put("content", stored.path("content").asText());
+                        if (stored.path("sources").isArray()) item.set("sources", stored.get("sources"));
+                        if (stored.path("toolResults").isArray()) item.set("toolResults", stored.get("toolResults"));
+                        item.put("handoff", stored.path("handoff").asBoolean());
+                    }
+                } catch (com.fasterxml.jackson.core.JsonProcessingException ignored) {
+                    // Preserve the original message if an older reply happens to start with the prefix.
+                }
+            }
             history.add(item);
         }
         return history;
@@ -81,12 +101,24 @@ public class AIChatConversationService {
 
     @Transactional
     public boolean saveExchange(String conversationKey, Long userId, String question, String answer) {
+        return saveExchange(conversationKey, userId, question, answer, null);
+    }
+
+    @Transactional
+    public boolean saveExchange(String conversationKey, Long userId, String question, String answer, ObjectNode details) {
         if (userId == null || !isUuid(conversationKey) || question == null || answer == null || answer.trim().isEmpty()) return false;
         AIChatConversation conversation = conversations.findByConversationKeyAndUserId(conversationKey, userId).orElse(null);
         if (conversation == null) return false;
         LocalDateTime now = LocalDateTime.now();
         AIChatMessage userMessage = message(conversation.getId(), "user", question, now);
-        AIChatMessage assistantMessage = message(conversation.getId(), "assistant", answer, now);
+        String storedAnswer = answer;
+        if (details != null) {
+            ObjectNode stored = details.deepCopy();
+            stored.put("content", answer);
+            String encoded = DETAILS_PREFIX + stored;
+            if (encoded.getBytes(java.nio.charset.StandardCharsets.UTF_8).length <= 60_000) storedAnswer = encoded;
+        }
+        AIChatMessage assistantMessage = message(conversation.getId(), "assistant", storedAnswer, now);
         messages.save(userMessage);
         messages.save(assistantMessage);
         conversation.setUpdateTime(now);

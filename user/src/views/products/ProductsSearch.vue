@@ -14,6 +14,10 @@
     <div class="search-header">
       <h2>搜索结果</h2>
       <p>{{ pageTitle }}</p>
+      <div v-if="route.query.category || route.query.maxPrice" class="search-constraints" aria-label="当前筛选条件">
+        <span v-if="route.query.category && keyword">{{ route.query.category }}</span>
+        <span v-if="route.query.maxPrice">最高 ¥{{ route.query.maxPrice }}</span>
+      </div>
       
       <!-- 页面内搜索框 -->
       <div class="inline-search-box">
@@ -357,7 +361,7 @@ const loadSearchResults = () => {
   if (categoryId.value) {
     loadCategoryName()
   } else {
-    categoryName.value = ''
+    categoryName.value = typeof route.query.category === 'string' ? route.query.category : ''
   }
   products.value = []
   shops.value = []
@@ -365,7 +369,7 @@ const loadSearchResults = () => {
   serverShopTotal.value = 0
   serverTotalCount.value = 0
 
-  if (categoryId.value || keyword.value) {
+  if (categoryId.value || keyword.value || route.query.category || route.query.maxPrice) {
     serverPagedResults.value = true
     api({
       url: '/system/product/public/search-page',
@@ -373,6 +377,8 @@ const loadSearchResults = () => {
       params: {
         keyword: keyword.value || undefined,
         categoryId: categoryId.value || undefined,
+        category: route.query.category || undefined,
+        maxPrice: route.query.maxPrice || undefined,
         type: activeFilter.value,
         pageNum: currentPage.value,
         pageSize: pageSize.value
@@ -494,6 +500,7 @@ const formatShopScore = (score) => {
 onMounted(() => {
   keyword.value = route.query.keyword || ''
   categoryId.value = route.query.categoryId || ''
+  activeFilter.value = route.query.type === 'product' ? 'product' : 'all'
 
   loadSearchResults()
 })
@@ -503,7 +510,7 @@ watch(() => route.query, (newQuery) => {
   categoryId.value = newQuery.categoryId || ''
   currentPage.value = 1
   categoryName.value = ''
-  activeFilter.value = 'all'
+  activeFilter.value = newQuery.type === 'product' ? 'product' : 'all'
 
   loadSearchResults()
 })
@@ -515,6 +522,9 @@ watch(() => route.query, (newQuery) => {
   display: flex;
   flex-direction: column;
 }
+
+.search-constraints { display: flex; justify-content: center; gap: 8px; flex-wrap: wrap; margin: 0 0 10px; }
+.search-constraints span { border-radius: 5px; padding: 2px 8px; color: #873723; background: #fff0e9; font-size: 13px; }
 
 .breadcrumb-nav {
   margin-bottom: 20px;

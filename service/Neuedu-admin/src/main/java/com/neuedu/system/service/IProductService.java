@@ -2,6 +2,7 @@ package com.neuedu.system.service;
 
 import java.util.List;
 import com.neuedu.system.domain.Product;
+import com.neuedu.system.domain.PublicProductQuery;
 import com.baomidou.mybatisplus.extension.service.IService;
 
 /**
@@ -76,7 +77,7 @@ public interface IProductService extends IService<Product>
     public List<Product> searchProductByName(String keyword);
 
     /** 消费者搜索页分页查询 */
-    public List<Product> selectPublicSearchPage(String keyword, Long categoryId);
+    public List<Product> selectPublicSearchPage(PublicProductQuery query);
 
 
 
