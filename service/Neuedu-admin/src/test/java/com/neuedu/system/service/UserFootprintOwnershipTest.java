@@ -48,8 +48,7 @@ public class UserFootprintOwnershipTest {
         UserFootprint[] inserted = new UserFootprint[1];
 
         UserFootprintMapper mapper = proxy(UserFootprintMapper.class, (method, args) -> {
-            if ("selectFootprintByUserAndTarget".equals(method)) return null;
-            if ("insertUserFootprint".equals(method)) {
+            if ("recordBrowse".equals(method)) {
                 inserted[0] = (UserFootprint) args[0];
                 return 1;
             }
@@ -63,6 +62,8 @@ public class UserFootprintOwnershipTest {
 
         assertEquals(1, service.recordFootprint(28L, 1, 71L));
         assertNotNull(inserted[0]);
+        assertEquals(Long.valueOf(28L), inserted[0].getUserId());
+        assertEquals(Long.valueOf(71L), inserted[0].getTargetId());
         assertEquals(Long.valueOf(9L), inserted[0].getCategoryId());
         assertEquals("测试分类", inserted[0].getCategoryName());
     }

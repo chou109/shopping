@@ -52,13 +52,6 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
         where user_footprint.id = #{id}
     </select>
 
-    <!-- 新增的查询方法 -->
-    <select id="selectFootprintByUserAndTarget" resultMap="UserFootprintResult">
-        <include refid="selectUserFootprintVo"/>
-        where user_id = #{userId} and target_type = #{targetType} and target_id = #{targetId} and delete_flag = 0
-        limit 1
-    </select>
-
     <select id="selectFootprintByUserId" parameterType="Long" resultMap="UserFootprintResult">
         <include refid="selectUserFootprintVo"/>
         where user_id = #{userId} and delete_flag = 0
@@ -155,14 +148,26 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
     </delete>
 
 
-    <!-- 更新浏览信息 -->
-    <update id="updateBrowseInfo">
-        update user_footprint
-        set browse_count = #{browseCount},
-            last_browse_time = #{lastBrowseTime},
-            update_time = now()
-        where id = #{id}
-    </update>
+    <insert id="recordBrowse" parameterType="UserFootprint">
+        insert into user_footprint (
+            user_id, target_type, target_id, target_name, target_image, price, category_id, category_name,
+            create_user, update_user
+        ) values (
+            #{userId}, #{targetType}, #{targetId}, coalesce(#{targetName}, ''), coalesce(#{targetImage}, ''),
+            #{price}, #{categoryId}, coalesce(#{categoryName}, ''), #{userId}, #{userId}
+        )
+        on duplicate key update
+            browse_count = case when delete_flag = 0 then browse_count + 1 else 1 end,
+            delete_flag = 0,
+            last_browse_time = now(),
+            update_time = now(),
+            update_user = #{userId},
+            target_name = coalesce(#{targetName}, target_name),
+            target_image = coalesce(#{targetImage}, target_image),
+            price = coalesce(#{price}, price),
+            category_id = coalesce(#{categoryId}, category_id),
+            category_name = coalesce(#{categoryName}, category_name)
+    </insert>
 
     <!-- 清空用户足迹（逻辑删除） -->
     <update id="clearUserFootprint" parameterType="Long">

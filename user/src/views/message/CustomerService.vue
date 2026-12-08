@@ -1,5 +1,5 @@
 <template>
-  <main class="support-page customer-service-page" :style="{ '--viewport-height': viewportHeight }">
+  <main class="support-page customer-service-page" :class="{ 'is-compact': compactViewport }" :style="viewportStyle">
     <SupportHeader title="人工客服">
       <template #icon><el-icon><Service /></el-icon></template>
       <template #status>{{ shopName }}</template>
@@ -267,7 +267,7 @@ const scrollToBottom = (force = false) => {
   const list = messageListRef.value
   if (list && followLatest.value) list.scrollTop = list.scrollHeight
 }
-const viewportHeight = useSupportViewport(() => nextTick(() => scrollToBottom()))
+const { viewportStyle, compactViewport } = useSupportViewport(() => nextTick(() => scrollToBottom()))
 
 // 判断是否显示时间
 const shouldShowTime = (index) => {
@@ -409,4 +409,8 @@ onUnmounted(() => {
   .composer-meta { justify-content: end; }
   .shortcut { display: none; }
 }
+.is-compact :is(.handoff-status, .handoff-context-note, .composer-meta) { display: none; }
+.is-compact .human-composer { padding: 2px 5px; }
+.is-compact .human-form { padding: 2px; }
+.is-compact .human-form textarea { box-sizing: border-box; height: 36px; font-size: 16px; }
 </style>

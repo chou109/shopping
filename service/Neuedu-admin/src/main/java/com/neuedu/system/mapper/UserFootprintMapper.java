@@ -66,17 +66,7 @@ public interface UserFootprintMapper extends BaseMapper<UserFootprint>
 
     // ============ 新增的方法 ============
 
-    /**
-     * 根据用户ID和目标查询足迹
-     *
-     * @param userId 用户ID
-     * @param targetType 目标类型
-     * @param targetId 目标ID
-     * @return 用户足迹
-     */
-    public UserFootprint selectFootprintByUserAndTarget(@Param("userId") Long userId,
-                                                        @Param("targetType") Integer targetType,
-                                                        @Param("targetId") Long targetId);
+    int recordBrowse(UserFootprint footprint);
 
     /**
      * 查询用户的足迹列表
@@ -96,18 +86,6 @@ public interface UserFootprintMapper extends BaseMapper<UserFootprint>
      */
     public List<UserFootprint> selectRecentFootprint(@Param("userId") Long userId,
                                                      @Param("limit") Integer limit);
-
-    /**
-     * 更新浏览次数
-     *
-     * @param id 足迹ID
-     * @param browseCount 浏览次数
-     * @param lastBrowseTime 最后浏览时间
-     * @return 结果
-     */
-    public int updateBrowseInfo(@Param("id") Long id,
-                                @Param("browseCount") Long browseCount,
-                                @Param("lastBrowseTime") java.util.Date lastBrowseTime);
 
     /**
      * 清空用户足迹

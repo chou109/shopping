@@ -266,6 +266,7 @@ const { sys_normal_disable, sys_user_sex } = proxy.useDict("sys_normal_disable",
 
 const userList = ref([]);
 const userTableRef = ref(null);
+const deptTreeRef = ref(null);
 const open = ref(false);
 const loading = ref(true);
 const listError = ref("");
@@ -346,7 +347,7 @@ const filterNode = (value, data) => {
 };
 /** 根据名称筛选部门树 */
 watch(deptName, val => {
-   proxy.$refs["deptTreeRef"].filter(val);
+   deptTreeRef.value?.filter(val);
 });
 /** 查询部门下拉树结构 */
 function getDeptTree() {
@@ -389,7 +390,7 @@ function resetQuery() {
    dateRange.value = [];
    proxy.resetForm("queryRef");
    queryParams.value.deptId = undefined;
-   proxy.$refs.tree.setCurrentKey(null);
+   deptTreeRef.value?.setCurrentKey(null);
    handleQuery();
 };
 /** 删除按钮操作 */

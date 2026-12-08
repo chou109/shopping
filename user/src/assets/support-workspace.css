@@ -1,4 +1,8 @@
 .support-page {
+  position: fixed;
+  inset-inline: 0;
+  top: var(--viewport-top, 0px);
+  box-sizing: border-box;
   display: flex;
   flex-direction: column;
   gap: 12px;
@@ -61,4 +65,12 @@
 @media (max-width: 580px) {
   .support-page { gap: 8px; padding: 8px 8px max(8px, env(safe-area-inset-bottom)); }
   .support-page textarea { font-size: 16px; }
+}
+
+.support-page.is-compact {
+  padding-block: 2px;
+}
+
+.support-page.is-compact .support-header {
+  display: none;
 }

@@ -70,48 +70,19 @@ public class UserFootprintServiceImpl extends ServiceImpl<UserFootprintMapper, U
      * @return 结果
      */
     @Override
-    @Transactional
     public int recordFootprint(Long userId, Integer targetType, Long targetId)
     {
-        // 1. 先查询是否已有记录
-        UserFootprint existing = userFootprintMapper.selectFootprintByUserAndTarget(userId, targetType, targetId);
-
-        // 2. 获取目标信息
         FootprintTargetInfo targetInfo = getTargetInfo(targetType, targetId);
-
-        if (existing != null) {
-            // 3. 更新已有记录：增加浏览次数，更新最后浏览时间
-            return userFootprintMapper.updateBrowseInfo(
-                    existing.getId(),
-                    existing.getBrowseCount() + 1,
-                    DateUtils.getNowDate()
-            );
-        } else {
-            // 4. 新增记录
-            UserFootprint footprint = new UserFootprint();
-            footprint.setUserId(userId);
-            footprint.setTargetType(targetType);
-            footprint.setTargetId(targetId);
-
-            // 设置目标信息
-            if (targetInfo != null) {
-                footprint.setTargetName(targetInfo.getName());
-                footprint.setTargetImage(targetInfo.getImage());
-                footprint.setPrice(targetInfo.getPrice());
-                footprint.setCategoryId(targetInfo.getCategoryId());
-                footprint.setCategoryName(targetInfo.getCategoryName());
-            }
-
-            footprint.setBrowseCount(1L);
-            footprint.setLastBrowseTime(DateUtils.getNowDate());
-            footprint.setCreateTime(DateUtils.getNowDate());
-            footprint.setUpdateTime(DateUtils.getNowDate());
-            footprint.setDeleteFlag(0);
-            footprint.setCreateUser(userId);
-            footprint.setUpdateUser(userId);
-
-            return userFootprintMapper.insertUserFootprint(footprint);
-        }
+        UserFootprint footprint = new UserFootprint();
+        footprint.setUserId(userId);
+        footprint.setTargetType(targetType);
+        footprint.setTargetId(targetId);
+        footprint.setTargetName(targetInfo.getName());
+        footprint.setTargetImage(targetInfo.getImage());
+        footprint.setPrice(targetInfo.getPrice());
+        footprint.setCategoryId(targetInfo.getCategoryId());
+        footprint.setCategoryName(targetInfo.getCategoryName());
+        return userFootprintMapper.recordBrowse(footprint);
     }
 
     /**

@@ -1,5 +1,5 @@
 <template>
-  <main class="support-page gogo-page" :style="{ '--viewport-height': viewportHeight }">
+  <main class="support-page gogo-page" :class="{ 'is-compact': compactViewport }" :style="viewportStyle">
     <SupportHeader title="逛逛">
       <template #icon><el-icon><ChatDotRound /></el-icon></template>
       <template #status><span class="connection" :class="{ online: isConnected }">{{ connectionLabel }}</span></template>
@@ -185,7 +185,7 @@ const openMobileFacts = event => {
   summary?.focus({ preventScroll: true })
   summary?.scrollIntoView({ block: 'start' })
 }
-const viewportHeight = useSupportViewport(followResponse)
+const { viewportStyle, compactViewport } = useSupportViewport(followResponse)
 
 const ensureAnswer = () => {
   if (active.answerIndex == null) {
@@ -412,4 +412,9 @@ onUnmounted(() => {
   .composer-form textarea { font-size: 16px; }
   .composer-meta > span:not([role]) { display: none; }
 }
+.is-compact :is(.product-context, .composer > .quick-questions, .composer-notice, .composer-meta, .facts-panel) { display: none; }
+.is-compact .workspace { grid-template-columns: minmax(0, 1fr); }
+.is-compact .composer { padding: 2px 5px; }
+.is-compact .composer-form { padding: 2px; }
+.is-compact .composer-form textarea { height: 36px; min-height: 0; font-size: 16px; }
 </style>

@@ -26,7 +26,7 @@
         <mybatis-plus.boot.version>3.4.3.4</mybatis-plus.boot.version>
         <fastjson.version>2.0.23</fastjson.version>
         <oshi.version>6.4.0</oshi.version>
-        <jna.version>5.9.0</jna.version>
+        <jna.version>5.12.1</jna.version>
         <commons.io.version>2.11.0</commons.io.version>
         <commons.fileupload.version>1.4</commons.fileupload.version>
         <commons.collections.version>3.2.2</commons.collections.version>
