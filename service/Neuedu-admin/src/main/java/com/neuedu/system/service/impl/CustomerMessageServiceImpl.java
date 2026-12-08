@@ -1,11 +1,18 @@
 package com.neuedu.system.service.impl;
 
 import java.util.Date;
+import java.util.Collections;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Collectors;
+import com.neuedu.common.exception.ServiceException;
 import com.neuedu.common.utils.DateUtils;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.jdbc.BadSqlGrammarException;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import com.neuedu.system.mapper.CustomerMessageMapper;
 import com.neuedu.system.domain.CustomerMessage;
 import com.neuedu.system.service.ICustomerMessageService;
@@ -22,7 +29,64 @@ import lombok.RequiredArgsConstructor;
 @RequiredArgsConstructor(onConstructor = @__(@Autowired))
 public class CustomerMessageServiceImpl extends ServiceImpl<CustomerMessageMapper, CustomerMessage> implements ICustomerMessageService
 {
+    private static final Long PLATFORM_SUPPORT_ID = 1L;
     private final CustomerMessageMapper customerMessageMapper;
+
+    @Override
+    @Transactional
+    public CustomerMessage sendHandoff(Long userId, String userName, String content) {
+        CustomerMessage message = sendMessageToAdmin(userId, userName, null, content,
+                CustomerMessage.MESSAGE_TYPE_TEXT, PLATFORM_SUPPORT_ID);
+        try {
+            customerMessageMapper.openHandoff(message.getSessionId(), message.getId());
+        } catch (BadSqlGrammarException ex) {
+            if (!missingHandoffTable(ex)) throw ex;
+            throw new ServiceException("人工受理暂未启用，请重试或发送普通客服消息");
+        }
+        return message;
+    }
+
+    @Override
+    public Map<String, Object> getUserHandoff(Long userId, Long receiverId) {
+        if (!PLATFORM_SUPPORT_ID.equals(receiverId)) return null;
+        String sessionId = generateSessionId(userId) + "_TO_" + PLATFORM_SUPPORT_ID;
+        return selectHandoffs(Collections.singletonList(sessionId)).get(sessionId);
+    }
+
+    @Override
+    public boolean transitionHandoff(String sessionId, Long requestId, String state, Long actorId, Long receiverScope) {
+        if (!isAdminSessionOwned(sessionId, receiverScope)) {
+            throw new AccessDeniedException("无权操作此客服会话");
+        }
+        if (!"in_progress".equals(state) && !"resolved".equals(state)) {
+            throw new ServiceException("无效的受理状态");
+        }
+        try {
+            return customerMessageMapper.transitionHandoff(sessionId, requestId, state, actorId) == 1;
+        } catch (BadSqlGrammarException ex) {
+            if (!missingHandoffTable(ex)) throw ex;
+            return false;
+        }
+    }
+
+    private Map<String, Map<String, Object>> selectHandoffs(List<String> sessionIds) {
+        Map<String, Map<String, Object>> results = new HashMap<>();
+        try {
+            for (int start = 0; start < sessionIds.size(); start += 500) {
+                for (Map<String, Object> row : customerMessageMapper.selectHandoffs(
+                        sessionIds.subList(start, Math.min(start + 500, sessionIds.size())))) {
+                    results.put((String) row.remove("sessionId"), row);
+                }
+            }
+        } catch (BadSqlGrammarException ex) {
+            if (!missingHandoffTable(ex)) throw ex;
+        }
+        return results;
+    }
+
+    private boolean missingHandoffTable(BadSqlGrammarException ex) {
+        return ex.getSQLException().getErrorCode() == 1146;
+    }
 
     /**
      * 查询客服消息
@@ -227,7 +291,17 @@ public class CustomerMessageServiceImpl extends ServiceImpl<CustomerMessageMappe
      */
     @Override
     public List<Map<String, Object>> getAdminSessionList(Long adminId) {
-        return customerMessageMapper.selectAdminSessionList(adminId);
+        List<Map<String, Object>> sessions = customerMessageMapper.selectAdminSessionList(adminId);
+        if (adminId != null && !PLATFORM_SUPPORT_ID.equals(adminId)) return sessions;
+        Map<String, Map<String, Object>> handoffs = selectHandoffs(sessions.stream()
+                .map(session -> (String) session.get("sessionId"))
+                .filter(id -> id != null && id.endsWith("_TO_" + PLATFORM_SUPPORT_ID))
+                .collect(Collectors.toList()));
+        sessions.forEach(session -> {
+            Map<String, Object> handoff = handoffs.get(session.get("sessionId"));
+            if (handoff != null) session.put("handoff", handoff);
+        });
+        return sessions;
     }
 
     /**

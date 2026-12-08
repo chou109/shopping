@@ -31,7 +31,8 @@ public class GogoMetricsSnapshotTest {
     public void buildsTheAdminSnapshotFromPersistedThirtyDayTotals() {
         AIChatMetricEventRepository metrics = proxy(AIChatMetricEventRepository.class, (instance, method, args) ->
                 "summarizeSince".equals(method.getName())
-                        ? new Object[]{2L, 1L, 4L, 1L, 300L, 100L, 50L, new BigDecimal("0.12500000"), 1L}
+                        ? new Object[]{2L, 1L, 4L, 1L, 300L, 100L, 50L, new BigDecimal("0.12500000"), 1L, 1L, 1L}
+                        : "latencyPercentilesSince".equals(method.getName()) ? new Object[]{100L, 200L}
                         : defaultValue(method.getReturnType()));
         GogoAssistantService assistant = new GogoAssistantService(new ObjectMapper(), proxy(FAQRepository.class, empty()),
                 proxy(ProductMapper.class, empty()), proxy(IOrderInfoService.class, empty()), new GogoPromptFactory(), null, metrics);
@@ -40,6 +41,10 @@ public class GogoMetricsSnapshotTest {
 
         assertEquals(2L, snapshot.get("requests"));
         assertEquals(0.5D, (Double) snapshot.get("retrievalHitRate"), 0.0001D);
+        assertEquals(0.5D, (Double) snapshot.get("retrievalNoCandidateRate"), 0.0001D);
+        assertEquals(1D, (Double) snapshot.get("knowledgeCitationRate"), 0.0001D);
+        assertEquals(100L, snapshot.get("responseP50Ms"));
+        assertEquals(200L, snapshot.get("responseP95Ms"));
         assertEquals(0.75D, (Double) snapshot.get("toolSuccessRate"), 0.0001D);
         assertEquals(0.5D, (Double) snapshot.get("handoffRate"), 0.0001D);
         assertEquals(150D, (Double) snapshot.get("averageResponseMs"), 0.0001D);

@@ -13,6 +13,12 @@ import com.baomidou.mybatisplus.extension.service.IService;
  */
 public interface ICustomerMessageService extends IService<CustomerMessage>
 {
+    CustomerMessage sendHandoff(Long userId, String userName, String content);
+
+    Map<String, Object> getUserHandoff(Long userId, Long receiverId);
+
+    boolean transitionHandoff(String sessionId, Long requestId, String state, Long actorId, Long receiverScope);
+
     /**
      * 查询客服消息
      * 

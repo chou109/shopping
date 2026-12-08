@@ -38,6 +38,9 @@
               <span class="last-time">{{ formatTime(session.lastMessageTime) }}</span>
             </div>
             <div class="last-message">{{ session.lastMessage || '暂无消息' }}</div>
+            <el-tag v-if="session.handoff" size="small" :type="handoffTypes[session.handoff.state]">
+              {{ handoffLabels[session.handoff.state] }}
+            </el-tag>
           </div>
         </button>
 
@@ -81,6 +84,14 @@
               <span class="session-id">会话ID: {{ currentSession.sessionId }}</span>
             </div>
           </div>
+        </div>
+
+        <div v-if="currentSession.handoff" class="handoff-actions">
+          <span role="status">逛逛转人工 · {{ handoffLabels[currentSession.handoff.state] }}</span>
+          <el-button v-if="currentSession.handoff.state === 'pending'" type="primary" size="small"
+            :loading="updatingHandoff" @click="changeHandoff('in_progress')">受理咨询</el-button>
+          <el-button v-if="currentSession.handoff.state === 'in_progress'" type="primary" size="small"
+            :loading="updatingHandoff" @click="changeHandoff('resolved')">标记已处理</el-button>
         </div>
 
         <!-- 消息列表 -->
@@ -159,6 +170,7 @@ import { ChatLineRound, Refresh, User, ChatDotRound, Service } from '@element-pl
 import {
   getSessionList,
   getSessionMessages,
+  updateHandoff,
   replyMessage,
   markAsRead
 } from '@/api/message/customerMessage'
@@ -172,6 +184,9 @@ const inputMessage = ref('')
 const loadingSession = ref(false)
 const loadingMessages = ref(false)
 const sending = ref(false)
+const updatingHandoff = ref(false)
+const handoffLabels = { pending: '待受理', in_progress: '处理中', resolved: '已处理' }
+const handoffTypes = { pending: 'warning', in_progress: 'primary', resolved: 'success' }
 const totalUnreadCount = ref(0)
 const sessionError = ref('')
 const messageError = ref('')
@@ -224,6 +239,20 @@ const loadSessions = async (quiet = false) => {
 // 刷新会话列表
 const refreshSessions = () => {
   loadSessions()
+}
+
+const changeHandoff = async state => {
+  const session = currentSession.value
+  if (!session?.handoff || updatingHandoff.value) return
+  updatingHandoff.value = true
+  try {
+    await updateHandoff(session.sessionId, session.handoff.requestId, state)
+  } catch {
+    // The request interceptor shows the error, then the list reloads the current state.
+  } finally {
+    await loadSessions(true)
+    updatingHandoff.value = false
+  }
 }
 
 // 选择会话
@@ -593,6 +622,19 @@ onUnmounted(() => {
 }
 
 .chat-header .back-to-sessions { display: none; }
+
+.handoff-actions {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 16px;
+  border-bottom: 1px solid var(--shop-line);
+  color: var(--shop-accent-strong);
+  font-size: 13px;
+}
 
 .chat-user-info {
   display: flex;

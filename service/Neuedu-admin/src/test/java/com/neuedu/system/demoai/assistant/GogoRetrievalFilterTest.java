@@ -178,6 +178,21 @@ public class GogoRetrievalFilterTest {
     }
 
     @Test
+    public void embeddingOutageKeepsTheBm25Source() {
+        FrequentlyAskedQuestion faq = faq(64L, "配送进度如何查询", "请在订单页面查看配送进度。");
+        EmbeddingProvider embeddings = embeddingProvider(text -> {
+            throw new IllegalStateException("embedding_unavailable");
+        });
+        AtomicReference<List<Map<String, Object>>> sources = new AtomicReference<>();
+
+        assistant(faqRepository(faq), emptyProducts(), embeddings).answer("配送进度如何查询", null, null,
+                new ArrayList<>(), token -> { }, sources::set, handoff -> { });
+
+        assertEquals(1, sources.get().size());
+        assertEquals(Long.valueOf(64L), sources.get().get(0).get("sourceId"));
+    }
+
+    @Test
     public void persistsKnowledgeVectorsButKeepsUserQuestionVectorsProcessLocal() {
         FrequentlyAskedQuestion faq = faq(63L, "配送进度如何查询", "登录订单页查看物流信息。");
         List<AIEmbeddingCacheEntry> persisted = new ArrayList<>();

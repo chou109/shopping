@@ -26,6 +26,9 @@ public class AIChatMetricEvent {
     @Column(name = "handoff", nullable = false)
     private Integer handoff;
 
+    @Column(name = "knowledge_cited")
+    private Integer knowledgeCited;
+
     @Column(name = "duration_ms", nullable = false)
     private Long durationMs;
 

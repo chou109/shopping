@@ -11,7 +11,7 @@
 
     <section class="human-conversation support-surface" aria-label="人工客服对话">
       <p v-if="gogoHandoffStatus" class="handoff-status" :class="`is-${gogoHandoffStatus}`" role="status">
-        {{ gogoHandoffStatus === 'waiting' ? '咨询摘要已发送，等待客服回复。' : '客服已在此会话回复。' }}
+        {{ handoffLabels[gogoHandoffStatus] }}
       </p>
       <div ref="messageListRef" class="support-thread" @scroll.passive="trackScroll">
         <div class="support-body">
@@ -50,6 +50,7 @@
       <footer class="human-composer">
         <button v-if="!followLatest" type="button" class="jump-button" @click="scrollToBottom(true)">↓ 回到最新</button>
         <p v-if="gogoHandoffPrefilled" class="handoff-context-note">逛逛的咨询摘要已填入，可修改后再发送。</p>
+        <p v-else-if="handoffDraft" class="handoff-context-note">发送后将向平台客服提交人工咨询。</p>
         <form class="human-form" @submit.prevent="sendMessage">
           <textarea ref="composerInput" v-model="inputMessage" rows="2" maxlength="500" aria-label="发给人工客服的消息"
             placeholder="描述问题或补充订单信息" @keydown="handleComposerKey" />
@@ -88,6 +89,14 @@ const unreadCount = ref(0)
 const messageError = ref('')
 const gogoHandoffPrefilled = ref(false)
 const gogoHandoffStatus = ref('')
+const handoffDraft = ref(false)
+const handoffLabels = {
+  pending: '待受理 · 人工咨询已提交。',
+  in_progress: '处理中 · 客服已受理。',
+  resolved: '已处理 · 客服已办结。',
+  waiting: '咨询摘要已发送，等待客服回复。',
+  replied: '客服已在此会话回复。'
+}
 const messageListRef = ref(null)
 const composerInput = ref(null)
 const followLatest = ref(true)
@@ -112,7 +121,8 @@ const quickQuestions = [
 ]
 
 const restoreGogoHandoffDraft = () => {
-  if (route.query.source !== 'gogo') return
+  handoffDraft.value = route.query.source === 'gogo' && receiverId.value === 1
+  if (!handoffDraft.value) return
   try {
     const raw = sessionStorage.getItem(GOGO_HANDOFF_STORAGE_KEY)
     sessionStorage.removeItem(GOGO_HANDOFF_STORAGE_KEY)
@@ -125,6 +135,11 @@ const restoreGogoHandoffDraft = () => {
   } catch (error) {
     sessionStorage.removeItem(GOGO_HANDOFF_STORAGE_KEY)
   }
+}
+
+const updateHandoffStatus = (response, messageList) => {
+  gogoHandoffStatus.value = response.handoff?.state ||
+    (route.query.source === 'gogo' ? getGogoHandoffReplyStatus(messageList) : '')
 }
 
 // 用户头像
@@ -148,7 +163,7 @@ const loadMessages = async () => {
     const messageList = readCustomerMessageList(response)
     if (componentActive && requestVersion === messageLoadVersion && requestReceiverId === receiverId.value) {
       messages.value = messageList
-      if (route.query.source === 'gogo') gogoHandoffStatus.value = getGogoHandoffReplyStatus(messageList)
+      updateHandoffStatus(response, messageList)
       await nextTick()
       if (!componentActive || requestVersion !== messageLoadVersion) return
       scrollToBottom()
@@ -192,7 +207,7 @@ const sendMessage = async () => {
   const content = inputMessage.value.trim()
   const requestReceiverId = receiverId.value
   const version = conversationVersion
-  const handoff = gogoHandoffPrefilled.value
+  const handoff = handoffDraft.value
   messageLoadVersion += 1
   sending.value = true
 
@@ -210,12 +225,10 @@ const sendMessage = async () => {
   scrollToBottom(true)
 
   try {
-    const response = await sendMessageApi(content, 1, requestReceiverId)
+    const response = await sendMessageApi(content, 1, requestReceiverId, handoff)
     if (!componentActive || version !== conversationVersion) return
     if (response.code === 200) {
-      if (handoff) {
-        gogoHandoffStatus.value = 'waiting'
-      }
+      handoffDraft.value = false
       gogoHandoffPrefilled.value = false
       // 替换临时消息
       const index = messages.value.findIndex(m => m.id === tempMessage.id)
@@ -224,6 +237,7 @@ const sendMessage = async () => {
       } else if (!response.data) {
         await loadMessages()
       }
+      if (handoff && response.data) await loadMessages()
     } else {
       // 发送失败，移除临时消息
       messages.value = messages.value.filter(m => m.id !== tempMessage.id)
@@ -313,7 +327,7 @@ const startRefresh = () => {
       if (!componentActive || requestReceiverId !== receiverId.value || version !== messageLoadVersion || sending.value) return
       if (response.code === 200) {
         const newMessages = readCustomerMessageList(response)
-        if (route.query.source === 'gogo') gogoHandoffStatus.value = getGogoHandoffReplyStatus(newMessages)
+        updateHandoffStatus(response, newMessages)
         const oldIds = messages.value.map(message => message.id)
         const newIds = newMessages.map(message => message.id)
         if (oldIds.length !== newIds.length || oldIds.some((id, index) => id !== newIds[index])) {
@@ -378,7 +392,7 @@ onUnmounted(() => {
 .support-link { color: var(--shop-accent-strong); font-weight: 600; }
 .human-conversation { display: flex; flex: 1; flex-direction: column; overflow: hidden; }
 .handoff-status { flex: none; margin: 0; padding: 8px 14px; border-bottom: 1px solid var(--shop-accent-line); background: var(--shop-accent-soft); color: var(--shop-accent-strong); font-size: 13px; }
-.handoff-status.is-replied { color: var(--el-color-success-dark-2); background: var(--el-color-success-light-9); border-color: var(--el-color-success-light-7); }
+.handoff-status:is(.is-resolved, .is-replied) { color: var(--el-color-success-dark-2); background: var(--el-color-success-light-9); border-color: var(--el-color-success-light-7); }
 .human-welcome { max-width: 520px; padding-top: clamp(12px, 6vh, 56px); }
 .human-icon { display: grid; place-items: center; width: 34px; height: 34px; flex: none; border-radius: 9px; background: var(--shop-accent-soft); color: var(--shop-accent-strong); font-size: 18px; }
 .human-welcome h2 { margin: 10px 0 4px; font-size: clamp(20px, 2.5vw, 28px); }

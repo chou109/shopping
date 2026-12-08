@@ -5,7 +5,6 @@ import java.util.Map;
 
 import com.neuedu.common.utils.SecurityUtils;
 import lombok.RequiredArgsConstructor;
-import javax.servlet.http.HttpServletResponse;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.*;
@@ -83,18 +82,20 @@ public class CustomerMessageController extends BaseController
     {
         Long userId = getUserId();
         String userName = getUsername();
-        String content = (String) params.get("content");
+        String content = params.get("content") instanceof String ? ((String) params.get("content")).trim() : "";
+        if (content.isEmpty()) return error("消息内容不能为空");
+        if (Boolean.TRUE.equals(params.get("handoff"))) {
+            if (content.length() > 500) return error("咨询摘要最多 500 字");
+            CustomerMessage message = customerMessageService.sendHandoff(userId, userName, content);
+            return success(message);
+        }
         Integer messageType = params.get("messageType") != null ? 
             Integer.parseInt(params.get("messageType").toString()) : CustomerMessage.MESSAGE_TYPE_TEXT;
         Long receiverId = params.get("receiverId") != null ? 
             Long.parseLong(params.get("receiverId").toString()) : null;
         
-        if (content == null || content.trim().isEmpty()) {
-            return error("消息内容不能为空");
-        }
-        
         CustomerMessage message = customerMessageService.sendMessageToAdmin(
-            userId, userName, null, content.trim(), messageType, receiverId);
+            userId, userName, null, content, messageType, receiverId);
         return success(message);
     }
 
@@ -107,7 +108,8 @@ public class CustomerMessageController extends BaseController
     {
         Long userId = getUserId();
         List<CustomerMessage> messages = customerMessageService.getUserMessages(userId, receiverId);
-        return success(messages);
+        Map<String, Object> handoff = customerMessageService.getUserHandoff(userId, receiverId);
+        return success(messages).put("handoff", handoff);
     }
 
     /**
@@ -195,6 +197,17 @@ public class CustomerMessageController extends BaseController
         Long adminId = requireAdminOrShopOwner();
         List<Map<String, Object>> sessions = customerMessageService.getAdminSessionList(adminId);
         return success(sessions);
+    }
+
+    @PutMapping("/admin/session/{sessionId}/handoff/{requestId}")
+    @Log(title = "人工客服受理", businessType = BusinessType.UPDATE, isSaveResponseData = false)
+    public AjaxResult updateHandoff(@PathVariable String sessionId, @PathVariable Long requestId,
+                                    @RequestBody Map<String, String> body)
+    {
+        Long receiverScope = requireAdminOrShopOwner();
+        boolean changed = customerMessageService.transitionHandoff(sessionId, requestId, body.get("state"),
+                getUserId(), receiverScope);
+        return changed ? success() : AjaxResult.error(409, "受理状态已更新或请求已失效，请刷新后重试");
     }
 
     /**

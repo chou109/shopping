@@ -3,6 +3,43 @@
 PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
 "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.neuedu.system.mapper.CustomerMessageMapper">
+
+    <insert id="openHandoff">
+        insert into customer_handoff (session_id, request_message_id, state)
+        values (#{sessionId}, #{messageId}, 'pending')
+        on duplicate key update
+            request_message_id = if(state = 'resolved', #{messageId}, request_message_id),
+            requested_at = if(state = 'resolved', current_timestamp, requested_at),
+            accepted_at = if(state = 'resolved', null, accepted_at),
+            accepted_by = if(state = 'resolved', null, accepted_by),
+            resolved_at = if(state = 'resolved', null, resolved_at),
+            resolved_by = if(state = 'resolved', null, resolved_by),
+            state = if(state = 'resolved', 'pending', state)
+    </insert>
+
+    <select id="selectHandoffs" resultType="java.util.HashMap">
+        select session_id as sessionId, cast(request_message_id as char) as requestId,
+               state, requested_at as requestedAt, accepted_at as acceptedAt, resolved_at as resolvedAt
+        from customer_handoff where session_id in
+        <foreach collection="sessionIds" item="sessionId" open="(" separator="," close=")">
+            #{sessionId}
+        </foreach>
+    </select>
+
+    <update id="transitionHandoff">
+        update customer_handoff
+        <choose>
+            <when test="target == 'in_progress'">
+                set state = 'in_progress', accepted_at = current_timestamp, accepted_by = #{actorId}
+                where state = 'pending'
+            </when>
+            <otherwise>
+                set state = 'resolved', resolved_at = current_timestamp, resolved_by = #{actorId}
+                where state = 'in_progress'
+            </otherwise>
+        </choose>
+        and session_id = #{sessionId} and request_message_id = #{requestId}
+    </update>
     
     <resultMap type="CustomerMessage" id="CustomerMessageResult">
         <result property="id"           column="id"             />

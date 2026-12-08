@@ -150,9 +150,11 @@ ai:
     metrics-retention-days: ${AI_METRICS_RETENTION_DAYS:90}
     # Optional OpenAI-compatible embedding endpoint; independent from the DeepSeek chat API.
     embedding:
+      enabled: ${AI_EMBEDDING_ENABLED:true}
       api-key: ${AI_EMBEDDING_API_KEY:}
       base-url: ${AI_EMBEDDING_BASE_URL:}
       model: ${AI_EMBEDDING_MODEL:}
       connect-timeout-ms: ${AI_EMBEDDING_CONNECT_TIMEOUT_MS:3000}
       read-timeout-ms: ${AI_EMBEDDING_READ_TIMEOUT_MS:10000}
       minimum-similarity: ${AI_EMBEDDING_MINIMUM_SIMILARITY:0.52}
+      query-prefix: ${AI_EMBEDDING_QUERY_PREFIX:}

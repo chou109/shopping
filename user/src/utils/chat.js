@@ -17,14 +17,18 @@ export function formatChatMessage(content) {
 }
 
 // Render the small Markdown subset used by assistant replies without accepting raw HTML or model-generated URLs.
-export function formatAssistantMessage(content) {
+export function formatAssistantMessage(content, sources = []) {
   const blocks = []
   let listType = ''
   const closeList = () => {
     if (listType) blocks.push(`</${listType}>`)
     listType = ''
   }
-  const inline = text => text.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
+  const allowedCitations = new Set(sources.filter(source => source.cited).map(source => String(source.citationNumber)))
+  const inline = text => text
+    .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
+    .replace(/【资料(\d+)】/g, (marker, number) =>
+      allowedCitations.has(number) ? `<strong class="assistant-citation">${marker}</strong>` : '')
   const lines = String(content || '').replace(/[&<>"']/g, character => HTML_ESCAPES[character]).split(/\r?\n/)
   const isTableRow = line => /^\s*\|.+\|\s*$/.test(line || '')
   const isTableDivider = line => isTableRow(line) && line.trim().slice(1, -1).split('|')

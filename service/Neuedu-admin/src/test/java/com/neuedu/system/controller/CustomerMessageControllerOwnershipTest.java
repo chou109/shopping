@@ -5,8 +5,10 @@ import com.neuedu.common.core.domain.entity.SysUser;
 import com.neuedu.common.core.domain.model.LoginUser;
 import com.neuedu.system.domain.CustomerMessage;
 import com.neuedu.system.domain.Shop;
+import com.neuedu.system.mapper.CustomerMessageMapper;
 import com.neuedu.system.service.ICustomerMessageService;
 import com.neuedu.system.service.IShopService;
+import com.neuedu.system.service.impl.CustomerMessageServiceImpl;
 import org.junit.After;
 import org.junit.Test;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
@@ -112,6 +114,42 @@ public class CustomerMessageControllerOwnershipTest {
             (method, args) -> null);
 
         controller.getAdminSessions();
+    }
+
+    @Test(expected = org.springframework.security.access.AccessDeniedException.class)
+    public void shopOwnerCannotAcceptAnotherSessionsHandoff() {
+        setCurrentUser(42L);
+        CustomerMessageMapper mapper = proxy(CustomerMessageMapper.class, (method, args) -> {
+            if ("existsAdminSessionForReceiver".equals(method)) {
+                assertEquals("CS_9_TO_1", args[0]);
+                assertEquals(Long.valueOf(42L), args[1]);
+                return false;
+            }
+            throw new AssertionError("Out-of-scope handoff must not be updated");
+        });
+        IShopService shops = proxy(IShopService.class, (method, args) -> new Shop());
+        CustomerMessageController controller = new CustomerMessageController(new CustomerMessageServiceImpl(mapper), shops);
+
+        controller.updateHandoff("CS_9_TO_1", 101L, Collections.singletonMap("state", "in_progress"));
+    }
+
+    @Test
+    public void handoffReportsStaleRequestWithoutTrustingActorFromTheBody() {
+        setCurrentUser(1L);
+        CustomerMessageMapper mapper = proxy(CustomerMessageMapper.class, (method, args) -> {
+            assertEquals("transitionHandoff", method);
+            assertEquals(Long.valueOf(101L), args[1]);
+            assertEquals("resolved", args[2]);
+            assertEquals(Long.valueOf(1L), args[3]);
+            return 0;
+        });
+        IShopService shops = proxy(IShopService.class, (method, args) -> null);
+        CustomerMessageController controller = new CustomerMessageController(new CustomerMessageServiceImpl(mapper), shops);
+        Map<String, String> body = new HashMap<>();
+        body.put("state", "resolved");
+        body.put("actorId", "77");
+
+        assertEquals(409, controller.updateHandoff("CS_9_TO_1", 101L, body).get("code"));
     }
 
     private CustomerMessageController controllerFor(ServiceCall shopsCall, ServiceCall messagesCall) {

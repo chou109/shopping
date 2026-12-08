@@ -14,13 +14,16 @@ import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.TimeUnit;
 
 /** OpenAI-compatible embeddings client, configured independently from the chat model. */
 @Slf4j
 @Component
 public class OpenAiCompatibleEmbeddingProvider implements EmbeddingProvider {
+    private static final int BATCH_SIZE = 32;
     private final ObjectMapper mapper;
 
+    @Value("${ai.gogo.embedding.enabled:true}") private boolean enabled = true;
     @Value("${ai.gogo.embedding.api-key:}") private String apiKey;
     @Value("${ai.gogo.embedding.base-url:}") private String baseUrl;
     @Value("${ai.gogo.embedding.model:}") private String model;
@@ -33,28 +36,59 @@ public class OpenAiCompatibleEmbeddingProvider implements EmbeddingProvider {
 
     @Override
     public boolean isConfigured() {
-        return hasText(apiKey) && hasText(baseUrl) && hasText(model);
+        if (!enabled || !hasText(baseUrl) || !hasText(model)) return false;
+        try {
+            URI endpoint = URI.create(baseUrl.trim());
+            String host = endpoint.getHost();
+            if (host == null || endpoint.getUserInfo() != null || endpoint.getQuery() != null
+                    || endpoint.getFragment() != null) return false;
+            boolean loopback = "127.0.0.1".equals(host) || "localhost".equalsIgnoreCase(host) || "[::1]".equals(host);
+            return ("https".equalsIgnoreCase(endpoint.getScheme()) && hasText(apiKey))
+                    || (loopback && "http".equalsIgnoreCase(endpoint.getScheme()));
+        } catch (IllegalArgumentException ex) {
+            return false;
+        }
     }
 
     @Override
     public String cacheNamespace() {
-        try { return URI.create(baseUrl).getHost() + ":" + model; }
-        catch (Exception ex) { return model == null ? "embedding-model" : model; }
+        return (hasText(baseUrl) ? baseUrl.trim().replaceAll("/+$", "") : "") + "|" + model;
     }
 
     @Override
     public List<float[]> embed(List<String> texts) throws Exception {
-        if (!isConfigured() || texts == null || texts.isEmpty()) return new ArrayList<>();
-        HttpURLConnection connection = (HttpURLConnection) new URL(baseUrl.replaceAll("/$", "") + "/embeddings").openConnection();
+        List<float[]> vectors = new ArrayList<>();
+        if (!isConfigured() || texts == null || texts.isEmpty()) return vectors;
+        long deadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(Math.max(1000, Math.min(readTimeout, 60000)));
+        for (int start = 0; start < texts.size(); start += BATCH_SIZE) {
+            List<float[]> batch = embedBatch(texts.subList(start, Math.min(start + BATCH_SIZE, texts.size())), deadline);
+            if (!vectors.isEmpty() && vectors.get(0).length != batch.get(0).length) {
+                throw new IllegalStateException("embedding_dimension_mismatch");
+            }
+            vectors.addAll(batch);
+        }
+        return vectors;
+    }
+
+    private int remainingMillis(long deadline) throws java.net.SocketTimeoutException {
+        long remaining = TimeUnit.NANOSECONDS.toMillis(deadline - System.nanoTime());
+        if (remaining <= 0) throw new java.net.SocketTimeoutException("embedding_deadline_exceeded");
+        return (int) remaining;
+    }
+
+    private List<float[]> embedBatch(List<String> texts, long deadline) throws Exception {
+        HttpURLConnection connection = (HttpURLConnection) new URL(baseUrl.trim().replaceAll("/+$", "") + "/embeddings").openConnection();
         connection.setRequestMethod("POST");
-        connection.setConnectTimeout(Math.max(500, Math.min(connectTimeout, 15000)));
-        connection.setReadTimeout(Math.max(1000, Math.min(readTimeout, 30000)));
+        connection.setInstanceFollowRedirects(false);
+        int remaining = remainingMillis(deadline);
+        connection.setConnectTimeout(Math.min(remaining, Math.max(500, Math.min(connectTimeout, 15000))));
+        connection.setReadTimeout(remaining);
         connection.setDoOutput(true);
-        connection.setRequestProperty("Authorization", "Bearer " + apiKey);
+        if (hasText(apiKey)) connection.setRequestProperty("Authorization", "Bearer " + apiKey.trim());
         connection.setRequestProperty("Content-Type", "application/json");
         try {
             com.fasterxml.jackson.databind.node.ObjectNode body = mapper.createObjectNode();
-            body.put("model", model);
+            body.put("model", model.trim());
             body.set("input", mapper.valueToTree(texts));
             try (OutputStream output = connection.getOutputStream()) { output.write(mapper.writeValueAsBytes(body)); }
             int status = connection.getResponseCode();
@@ -63,7 +97,10 @@ public class OpenAiCompatibleEmbeddingProvider implements EmbeddingProvider {
                 if (error != null) error.close();
                 throw new IllegalStateException("embedding_http_" + status);
             }
-            JsonNode root = mapper.readTree(connection.getInputStream());
+            JsonNode root;
+            try (InputStream input = connection.getInputStream()) {
+                root = mapper.readTree(input);
+            }
             JsonNode data = root.path("data");
             if (!data.isArray() || data.size() != texts.size()) throw new IllegalStateException("embedding_response_count_mismatch");
             float[][] ordered = new float[texts.size()][];

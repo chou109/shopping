@@ -11,13 +11,16 @@
       <div class="metrics-row">
         <div class="metric"><span>会话请求</span><strong>{{ metrics.requests ?? 0 }}</strong></div>
         <div class="metric"><span>候选资料返回率</span><strong>{{ percent(metrics.retrievalHitRate) }}</strong></div>
+        <div class="metric"><span>无知识候选率</span><strong>{{ percent(metrics.retrievalNoCandidateRate) }}</strong></div>
+        <div class="metric"><span>知识引用覆盖率</span><strong>{{ metrics.knowledgeCitationRate == null ? '暂无样本' : percent(metrics.knowledgeCitationRate) }}</strong></div>
         <div class="metric"><span>工具成功率</span><strong>{{ percent(metrics.toolSuccessRate) }}</strong></div>
         <div class="metric"><span>转人工率</span><strong>{{ percent(metrics.handoffRate) }}</strong></div>
         <div class="metric"><span>平均响应</span><strong>{{ Math.round(metrics.averageResponseMs || 0) }} ms</strong></div>
+        <div v-if="metrics.responseP95Ms != null" class="metric"><span>响应 P50 / P95</span><strong>{{ metrics.responseP50Ms }} / {{ metrics.responseP95Ms }} ms</strong></div>
         <div class="metric"><span>输入 / 输出 Token</span><strong>{{ metrics.promptTokens ?? 0 }} / {{ metrics.completionTokens ?? 0 }}</strong></div>
         <div class="metric"><span>估算模型费用</span><strong>{{ Number(metrics.estimatedCost || 0).toFixed(6) }}</strong></div>
       </div>
-      <div class="metrics-note">{{ metrics.periodDays ? `统计近 ${metrics.periodDays} 天，后端重启后保留` : '数据库统计表未启用，当前显示本进程数据，重启后清零' }}；候选资料返回率不代表答案已通过人工质量评估。</div>
+      <div class="metrics-note">{{ metrics.periodDays ? `统计近 ${metrics.periodDays} 天，后端重启后保留` : '数据库统计表未启用，当前显示本进程数据，重启后清零' }}。引用覆盖率统计有知识候选且成功回答的请求，引用正确率由标注评测计算。</div>
     </el-card>
 
     <el-card shadow="never" class="knowledge-card">

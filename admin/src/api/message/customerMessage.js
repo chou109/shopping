@@ -20,6 +20,14 @@ export function getSessionMessages(sessionId) {
   })
 }
 
+export function updateHandoff(sessionId, requestId, state) {
+  return request({
+    url: `/system/customerMessage/admin/session/${encodeURIComponent(sessionId)}/handoff/${encodeURIComponent(requestId)}`,
+    method: 'put',
+    data: { state }
+  })
+}
+
 // 回复消息给用户
 export function replyMessage(sessionId, content, messageType = 1) {
   return request({

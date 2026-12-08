@@ -17,6 +17,13 @@ import org.apache.ibatis.annotations.Param;
 @Mapper
 public interface CustomerMessageMapper extends BaseMapper<CustomerMessage>
 {
+    int openHandoff(@Param("sessionId") String sessionId, @Param("messageId") Long messageId);
+
+    List<Map<String, Object>> selectHandoffs(@Param("sessionIds") List<String> sessionIds);
+
+    int transitionHandoff(@Param("sessionId") String sessionId, @Param("requestId") Long requestId,
+                          @Param("target") String target, @Param("actorId") Long actorId);
+
     /**
      * 查询客服消息
      * 

@@ -6,11 +6,11 @@ import request from '@/utils/request'
 
 // 发送消息给商家
 // receiverId: 店铺主人ID，可选，传递后消息只发送给指定的店铺主人
-export function sendMessage(content, messageType = 1, receiverId = null) {
+export function sendMessage(content, messageType = 1, receiverId = null, handoff = false) {
   return request({
     url: '/system/customerMessage/user/send',
     method: 'post',
-    data: { content, messageType, receiverId }
+    data: { content, messageType, receiverId, handoff }
   })
 }
 

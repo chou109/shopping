@@ -24,8 +24,15 @@
   </section>
   <section v-if="message.sources?.length" class="facts-group" aria-label="参考资料">
     <div class="facts-heading"><h3>参考资料（{{ message.sources.length }}）</h3></div>
-    <details v-for="(source, index) in message.sources" :key="index" class="fact-source">
-      <summary>{{ source.title || '商城资料' }}</summary>
+    <details v-for="(source, index) in sources" :key="index" class="fact-source">
+      <summary>
+        <strong v-if="source.cited">资料{{ source.citationNumber }} · </strong>
+        {{ source.title || '商城资料' }}
+        <span v-if="source.cited === false">（检索结果）</span>
+      </summary>
+      <p v-if="source.sourceType">
+        {{ sourceLabels[source.sourceType.toLowerCase()] || '商城资料' }}<template v-if="source.sourceVersion"> · 版本 {{ source.sourceVersion }}</template>
+      </p>
       <p>{{ source.content }}</p>
       <RouterLink v-if="source.productId" :to="{ path: '/product/detail', query: { id: source.productId } }">查看商品 →</RouterLink>
     </details>
@@ -44,6 +51,11 @@ import { computed } from 'vue'
 import { DEFAULT_PRODUCT_IMAGE, getProductImageUrl } from '@/utils/image'
 
 const props = defineProps({ message: { type: Object, required: true } })
+const sourceLabels = { faq: '常见问题', policy: '商城政策', document: '知识文档', product: '商品资料' }
+const sources = computed(() => {
+  const all = props.message.sources || []
+  return [...all.filter(source => source.cited), ...all.filter(source => !source.cited)]
+})
 const results = computed(() => props.message.toolResults || [])
 const searches = computed(() => results.value.filter(result => result.tool === 'search_products'))
 const linkedSearches = computed(() => [...new Map(searches.value.filter(result => result.items.length && result.filters)

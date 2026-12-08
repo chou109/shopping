@@ -46,7 +46,7 @@ public class GogoAgentWorkflowTest {
                 event = toolEvent(0, "get_product_offer", "offer", "{\"productId\":17}", "")
                         + toolEvent(1, "get_product_offer", "unlisted", "{\"productId\":81}", "");
             } else {
-                event = "data: {\"choices\":[{\"delta\":{\"content\":\"依据退款到账说明，到账时间以支付渠道为准。当前商品价格为99.90元，库存3件。\"}}]}\n\n";
+                event = "data: {\"choices\":[{\"delta\":{\"content\":\"到账时间以支付渠道为准【资料2】。当前商品价格为99.90元，库存3件。\"}}]}\n\n";
             }
             byte[] body = (event + "data: [DONE]\n\n").getBytes(StandardCharsets.UTF_8);
             exchange.getResponseHeaders().add("Content-Type", "text/event-stream");
@@ -97,12 +97,16 @@ public class GogoAgentWorkflowTest {
             assertEquals(2, history.size());
             assertTrue(sourceEvents.get(0).stream().noneMatch(source -> Long.valueOf(81L).equals(source.get("sourceId"))));
             assertTrue(sourceEvents.get(sourceEvents.size() - 1).stream()
-                    .anyMatch(source -> Long.valueOf(81L).equals(source.get("sourceId")) && !source.containsKey("productId")));
+                    .anyMatch(source -> Long.valueOf(81L).equals(source.get("sourceId"))
+                            && !source.containsKey("productId") && Boolean.TRUE.equals(source.get("cited"))));
+            assertEquals(1, sourceEvents.get(sourceEvents.size() - 1).stream()
+                    .filter(source -> Boolean.TRUE.equals(source.get("cited"))).count());
             JsonNode secondMessages = requests.get(1).path("messages");
             assertEquals("我先核对售后资料。", secondMessages.get(secondMessages.size() - 2).path("content").asText());
             JsonNode knowledgeResult = mapper.readTree(secondMessages.get(secondMessages.size() - 1).path("content").asText());
             assertEquals("found", knowledgeResult.path("status").asText());
             assertTrue(knowledgeResult.path("sources").toString().contains("退款到账时间"));
+            assertEquals(2, knowledgeResult.path("sources").get(0).path("citationNumber").asInt());
             JsonNode finalMessages = requests.get(2).path("messages");
             assertEquals("unlisted", finalMessages.get(finalMessages.size() - 1).path("tool_call_id").asText());
             assertTrue(finalMessages.get(finalMessages.size() - 1).path("content").asText().contains("请先搜索"));
@@ -155,7 +159,7 @@ public class GogoAgentWorkflowTest {
 
         GogoAssistantService.ToolResult knowledge = assistant.executeToolResult("search_knowledge", mapper.readTree("{\"query\":\"未知资料\"}"), null);
         assertEquals("no_match", mapper.readTree(knowledge.content).path("status").asText());
-        assertTrue(knowledge.sources.isEmpty());
+        assertTrue(mapper.readTree(knowledge.content).path("sources").isEmpty());
     }
 
     private GogoAssistantService assistant(FAQRepository faqs, ProductMapper products) {

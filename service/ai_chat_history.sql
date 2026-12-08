@@ -30,6 +30,7 @@ CREATE TABLE IF NOT EXISTS `ai_chat_metric_event` (
   `tool_calls` INT NOT NULL DEFAULT 0,
   `tool_failures` INT NOT NULL DEFAULT 0,
   `handoff` TINYINT NOT NULL DEFAULT 0,
+  `knowledge_cited` TINYINT DEFAULT NULL COMMENT '仅统计有知识候选且成功回答的请求',
   `duration_ms` BIGINT NOT NULL DEFAULT 0,
   `prompt_tokens` INT NOT NULL DEFAULT 0,
   `completion_tokens` INT NOT NULL DEFAULT 0,
@@ -42,6 +43,13 @@ CREATE TABLE IF NOT EXISTS `ai_chat_metric_event` (
 -- Idempotently add the handoff metric to databases initialized with an older version of this script.
 SET @gogo_sql = IF((SELECT COUNT(*) FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = 'ai_chat_metric_event' AND column_name = 'handoff') = 0,
   'ALTER TABLE `ai_chat_metric_event` ADD COLUMN `handoff` TINYINT NOT NULL DEFAULT 0 AFTER `tool_failures`',
+  'SELECT 1');
+PREPARE gogo_stmt FROM @gogo_sql;
+EXECUTE gogo_stmt;
+DEALLOCATE PREPARE gogo_stmt;
+
+SET @gogo_sql = IF((SELECT COUNT(*) FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = 'ai_chat_metric_event' AND column_name = 'knowledge_cited') = 0,
+  'ALTER TABLE `ai_chat_metric_event` ADD COLUMN `knowledge_cited` TINYINT DEFAULT NULL AFTER `handoff`',
   'SELECT 1');
 PREPARE gogo_stmt FROM @gogo_sql;
 EXECUTE gogo_stmt;

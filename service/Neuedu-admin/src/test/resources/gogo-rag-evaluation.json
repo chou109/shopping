@@ -3,7 +3,11 @@
     { "id": 101, "question": "如何申请退款", "answer": "请在订单页面提交售后退款申请。" },
     { "id": 102, "question": "如何查看订单配送进度", "answer": "登录后在我的订单查看物流和配送进度。" },
     { "id": 103, "question": "目前支持哪些支付方式", "answer": "请以结算页面当前展示的支付方式为准。" },
-    { "id": 104, "question": "电子产品保修期限", "answer": "保修期限以商品详情和商家承诺为准。" }
+    { "id": 104, "question": "电子产品保修期限", "answer": "保修期限以商品详情和商家承诺为准。" },
+    { "id": 105, "question": "包裹在配送途中丢失", "answer": "快递长时间停滞或确认遗失时，联系人工客服核实配送异常。" },
+    { "id": 106, "question": "发票开具和获取", "answer": "完成购买后，可在订单详情申请电子发票并下载。" },
+    { "id": 107, "question": "收货地址修改", "answer": "发货前可联系商家尝试修改收货地址，发货后需人工核实。" },
+    { "id": 108, "question": "账户登录密码重置", "answer": "忘记密码时从登录页进入找回流程，按提示重设密码。" }
   ],
   "cases": [
     { "query": "退货退款怎么申请", "expectedSourceId": 101 },
@@ -11,5 +15,19 @@
     { "query": "支付支持什么方式", "expectedSourceId": 103 },
     { "query": "电子产品保修多久", "expectedSourceId": 104 },
     { "query": "显卡可以超频吗", "expectedSourceId": null }
+  ],
+  "comparisonCases": [
+    { "query": "退货退款怎么申请", "expectedSourceId": 101 },
+    { "query": "如何查看订单配送进度", "expectedSourceId": 102 },
+    { "query": "支付支持什么方式", "expectedSourceId": 103 },
+    { "query": "电子产品保修多久", "expectedSourceId": 104 },
+    { "query": "货一直没到，怀疑半路弄没了，该找谁", "expectedSourceId": 105 },
+    { "query": "买完之后怎么拿到报销凭证", "expectedSourceId": 106 },
+    { "query": "还没寄出，能不能换个送货地点", "expectedSourceId": 107 },
+    { "query": "口令记不起来，进不了自己的账号", "expectedSourceId": 108 },
+    { "query": "显卡可以超频吗", "expectedSourceId": null },
+    { "query": "商城能把商品送到月球吗", "expectedSourceId": null },
+    { "query": "今天北京下雨吗", "expectedSourceId": null },
+    { "query": "这台手机用哪一代处理器", "expectedSourceId": null }
   ]
 }

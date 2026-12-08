@@ -46,7 +46,7 @@ public class OpenAiCompatibleEmbeddingProviderTest {
             assertTrue(requestBody.get().contains("question"));
             assertEquals(1F, result.get(0)[0], 0F);
             assertEquals(1F, result.get(1)[1], 0F);
-            assertEquals("127.0.0.1:test-embedding-model", provider.cacheNamespace());
+            assertEquals("http://127.0.0.1:" + server.getAddress().getPort() + "/v1|test-embedding-model", provider.cacheNamespace());
         } finally {
             server.stop(0);
         }

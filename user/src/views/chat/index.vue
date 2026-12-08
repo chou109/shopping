@@ -33,7 +33,7 @@
               <div v-if="message.type === 'user'" class="user-text">{{ message.content }}</div>
               <template v-else>
                 <button v-if="hasFacts(message)" type="button" class="message-action mobile-jump" @click="openMobileFacts($event)">跳到商品与资料 ↓</button>
-                <div v-if="message.content" class="assistant-text" v-html="formatAssistantMessage(message.content)"></div>
+                <div v-if="message.content" class="assistant-text" v-html="formatAssistantMessage(message.content, message.sources)"></div>
               </template>
               <button v-if="hasFacts(message)" type="button" class="message-action desktop-result"
                 :aria-pressed="(selectedFactIndex ?? latestFactIndex) === index" @click="selectedFactIndex = index">查看本轮结果与资料 →</button>
