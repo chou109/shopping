@@ -89,9 +89,9 @@
 
                   <el-form-item label="性别" prop="sex">
                     <el-radio-group v-model="basicForm.sex">
-                      <el-radio label="0">男</el-radio>
-                      <el-radio label="1">女</el-radio>
-                      <el-radio label="2">未知</el-radio>
+                      <el-radio value="0">男</el-radio>
+                      <el-radio value="1">女</el-radio>
+                      <el-radio value="2">未知</el-radio>
                     </el-radio-group>
                   </el-form-item>
 

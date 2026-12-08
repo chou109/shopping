@@ -1,7 +1,7 @@
 <template>
   <div class="shopping-cart">
     <!-- 页面标题 -->
-    <div class="page-header">
+    <div v-if="cartItems.length > 0" class="page-header">
       <div class="page-actions">
         <el-button type="danger" plain :disabled="cartItems.length === 0 || clearingCart || cartInteractionLocked" :loading="clearingCart" @click="handleClearCart">
           清空购物车
@@ -634,30 +634,22 @@ onMounted(() => {
 
 <style scoped>
 .shopping-cart {
-  min-height: 100vh;
-  background: #f5f5f5;
-  padding: 20px 0;
+  padding-bottom: 12px;
 }
 
 .page-header {
   display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-bottom: 20px;
-  padding: 0 20px;
-  max-width: 1500px;
-  margin-left: auto;
-  margin-right: auto;
+  justify-content: flex-end;
+  margin-bottom: 12px;
 }
 
 .cart-content {
-  max-width: 1500px;
-  margin: 0 auto;
-  padding: 0 20px;
+  min-height: 120px;
 }
 
 .cart-load-error {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: center;
   gap: 8px;
@@ -946,10 +938,7 @@ onMounted(() => {
 
 /* 空购物车状态 */
 .empty-cart {
-  background: white;
-  border-radius: 8px;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
-  padding: 60px 20px;
+  padding: clamp(14px, 5vw, 44px) 10px;
   text-align: center;
 }
 
@@ -963,7 +952,6 @@ onMounted(() => {
 }
 
 @media (max-width: 680px) {
-  .cart-content { padding: 0; }
   .cart-toolbar, .cart-item { padding: 10px; }
   .cart-toolbar, .toolbar-left { gap: 6px; }
   .cart-item { align-items: start; }

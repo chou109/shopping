@@ -12,9 +12,9 @@
     <!-- 分类筛选选项卡 -->
     <div class="filter-tabs">
       <el-radio-group v-model="activeFilter" @change="handleFilterChange">
-        <el-radio-button label="all">全部</el-radio-button>
-        <el-radio-button label="shop">店铺</el-radio-button>
-        <el-radio-button label="product">商品</el-radio-button>
+        <el-radio-button value="all">全部</el-radio-button>
+        <el-radio-button value="shop">店铺</el-radio-button>
+        <el-radio-button value="product">商品</el-radio-button>
       </el-radio-group>
 
       <!-- 统计信息 -->

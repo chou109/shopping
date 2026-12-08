@@ -13,6 +13,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.CollectionUtils;
 import com.neuedu.common.annotation.DataScope;
 import com.neuedu.common.constant.UserConstants;
+import com.neuedu.common.constant.UserTypeConstants;
 import com.neuedu.common.core.domain.entity.SysRole;
 import com.neuedu.common.core.domain.entity.SysUser;
 import com.neuedu.common.exception.ServiceException;
@@ -286,9 +287,22 @@ public class SysUserServiceImpl implements ISysUserService
      * @return 结果
      */
     @Override
+    @Transactional
     public boolean registerUser(SysUser user)
     {
-        return userMapper.insertUser(user) > 0;
+        SysRole consumerRole = roleMapper.checkRoleKeyUnique("common");
+        if (consumerRole == null || !UserConstants.NORMAL.equals(consumerRole.getStatus()))
+        {
+            throw new ServiceException("消费者账号暂时无法注册，请联系管理员");
+        }
+
+        user.setUserType(UserTypeConstants.USER);
+        if (userMapper.insertUser(user) == 0)
+        {
+            return false;
+        }
+        insertUserRole(user.getUserId(), new Long[] { consumerRole.getRoleId() });
+        return true;
     }
 
     /**
