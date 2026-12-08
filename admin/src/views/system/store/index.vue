@@ -141,7 +141,7 @@
           <el-col :span="8">
             <el-form-item label="删除状态" prop="deleteFlag" label-width="70px" class="compact-item">
               <el-select v-model="queryParams.deleteFlag" placeholder="全部" clearable style="width: 200px">
-                <el-option label="正常" :value="0" />
+                <el-option label="未删除" :value="0" />
                 <el-option label="已删除" :value="1" />
               </el-select>
             </el-form-item>
@@ -199,7 +199,7 @@
       <template #default><el-button link type="primary" @click="getList">重试</el-button></template>
     </el-alert>
     <el-table v-else ref="storeTableRef" v-loading="loading" :data="storeList" @selection-change="handleSelectionChange">
-      <el-table-column type="selection" width="55" align="center" />
+      <el-table-column type="selection" width="55" align="center" :selectable="row => row.deleteFlag !== 1" />
       <el-table-column label="主键" align="center" prop="id" width="80" />
       <el-table-column label="店铺名称" align="center" prop="shopName" min-width="150" />
       <el-table-column label="所有者用户ID" align="center" prop="userId" width="120" />
@@ -246,7 +246,8 @@
       </el-table-column>
       <el-table-column label="店铺状态" align="center" prop="status" width="100">
         <template #default="scope">
-          <el-tag 
+          <el-tag v-if="scope.row.deleteFlag === 1" type="info" size="small">已删除</el-tag>
+          <el-tag v-else
             :type="scope.row.status === 1 ? 'success' : scope.row.status === 2 ? 'danger' : 'warning'" 
             size="small"
           >
@@ -256,15 +257,16 @@
       </el-table-column>
       <el-table-column label="操作" align="center" class-name="small-padding fixed-width" width="180">
         <template #default="scope">
-          <el-tooltip content="修改" placement="top">
+          <el-tooltip v-if="scope.row.deleteFlag !== 1" content="修改" placement="top">
             <el-button link type="primary" icon="Edit" @click="handleUpdate(scope.row)" :loading="detailLoading && detailRequestShopId === scope.row.id" :disabled="saving"
               :aria-label="`修改店铺：${scope.row.shopName || '未知店铺'}`" v-hasPermi="['system:store:edit']" />
           </el-tooltip>
-          <el-tooltip content="删除" placement="top">
+          <el-tooltip v-if="scope.row.deleteFlag !== 1" content="删除" placement="top">
             <el-button link type="primary" icon="Delete" @click="handleDelete(scope.row)" :loading="deleting" :disabled="deleting"
               :aria-label="`删除店铺：${scope.row.shopName || '未知店铺'}`" v-hasPermi="['system:store:remove']" />
           </el-tooltip>
-          <el-tooltip :content="scope.row.status === 1 ? '关闭店铺' : scope.row.status === 2 ? (isAdmin ? '开启店铺' : '仅管理员可恢复营业') : '审核中'" placement="top">
+          <el-tooltip v-if="scope.row.deleteFlag !== 1"
+            :content="scope.row.status === 1 ? '关闭店铺' : scope.row.status === 2 ? (isAdmin ? '开启店铺' : '仅管理员可恢复营业') : '审核中'" placement="top">
             <el-button 
               link 
               :type="scope.row.status === 1 ? 'warning' : scope.row.status === 2 ? 'success' : 'info'" 
@@ -374,7 +376,7 @@ const data = reactive({
     contactPhone: null,
     contactAddress: null,
     status: null,
-    deleteFlag: null,
+    deleteFlag: 0,
     // 范围查询
     minSalesCount: null,
     maxSalesCount: null,
@@ -501,7 +503,7 @@ function resetQuery() {
     contactPhone: null,
     contactAddress: null,
     status: null,
-    deleteFlag: null,
+    deleteFlag: 0,
     minSalesCount: null,
     maxSalesCount: null,
     minFollowerCount: null,

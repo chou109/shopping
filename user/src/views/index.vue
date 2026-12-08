@@ -90,22 +90,13 @@
         </div>
 
         <!-- 搜索框区域 -->
-        <div class="search-area">
-          <div class="search-container">
-            <div class="search-box">
-              <el-input v-model="searchKeyword" label="搜索商品" placeholder="搜索商品..." @keyup.enter="handleSearch" size="large"
-                class="search-input">
-                <template #append>
-                  <el-button @click="handleSearch" class="search-btn" aria-label="搜索商品">
-                    <el-icon>
-                      <Search />
-                    </el-icon>
-                  </el-button>
-                </template>
-              </el-input>
-            </div>
-          </div>
-        </div>
+        <form class="search-area" role="search" @submit.prevent="handleSearch">
+          <input v-model="searchKeyword" class="search-input" type="search" maxlength="80"
+            aria-label="搜索商品" placeholder="搜索商品…" enterkeyhint="search" />
+          <button type="submit" class="search-btn" aria-label="搜索商品">
+            <el-icon aria-hidden="true"><Search /></el-icon>
+          </button>
+        </form>
       </div>
     </header>
 
@@ -516,62 +507,54 @@ const logout = () => {
 
 /* 搜索框区域 */
 .search-area {
-  flex: 0 0 450px;
-  min-width: 350px;
+  display: flex;
+  min-height: 44px;
+  margin: 0;
+  border: 1px solid var(--shop-line);
+  border-radius: 9px;
+  background: #fff;
 }
 
-.search-container {
-  width: 100%;
-}
-
-.search-box {
-  width: 100%;
+.search-area:focus-within {
+  border-color: var(--shop-accent);
+  box-shadow: 0 0 0 2px var(--shop-accent-soft);
 }
 
 .search-input {
-  border-radius: 28px;
-  overflow: hidden;
-  border: 2px solid var(--shop-accent);
-  box-shadow: 0 4px 16px rgba(255, 85, 0, 0.15);
-  transition: all 0.3s ease;
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  padding: 0 12px;
+  background: transparent;
+  color: var(--shop-ink);
+  font: inherit;
+  outline: none;
 }
 
-.search-input:hover {
-  box-shadow: 0 6px 20px rgba(255, 85, 0, 0.25);
-  transform: translateY(-2px);
-}
-
-.search-input :deep(.el-input__wrapper) {
-  border-radius: 28px 0 0 28px;
-  border: none;
-  padding-left: 24px;
-  box-shadow: none;
-  background: white;
-  font-size: 14px;
-}
-
-.search-input :deep(.el-input__wrapper:focus-within) {
-  box-shadow: none;
-}
-
-.search-input :deep(.el-input__inner::placeholder) {
-  color: #bbb;
+.search-input::placeholder {
+  color: var(--shop-muted);
 }
 
 .search-btn {
+  display: grid;
+  place-items: center;
+  flex: 0 0 44px;
+  padding: 0;
   background: var(--shop-accent);
-  color: white;
-  border: none;
-  border-radius: 0 28px 28px 0;
-  width: 70px;
-  height: 100%;
-  transition: all 0.3s ease;
+  color: #fff;
+  border: 0;
+  border-radius: 0 8px 8px 0;
+  cursor: pointer;
   font-size: 18px;
 }
 
 .search-btn:hover {
   background: var(--shop-accent-strong);
-  transform: scale(1.05);
+}
+
+.search-btn:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: -4px;
 }
 
 /* Element Plus 下拉菜单样式覆盖 */
@@ -701,10 +684,6 @@ const logout = () => {
     padding: 0 15px;
   }
 
-  .search-area {
-    flex: 0 0 350px;
-  }
-
   .function-links {
     gap: 10px;
   }
@@ -728,12 +707,6 @@ const logout = () => {
     flex: 1 0 100%;
     margin: 10px 0 0 0;
     justify-content: center;
-  }
-
-  .search-area {
-    order: 2;
-    flex: 1;
-    min-width: auto;
   }
 
   .user-links {
@@ -772,12 +745,8 @@ const logout = () => {
     font-size: 12px;
   }
 
-  .search-area {
-    flex: 0 0 300px;
-  }
-
   .search-input {
-    border-width: 1px;
+    font-size: 16px;
   }
 }
 
@@ -796,12 +765,6 @@ const logout = () => {
   .nav-links-area {
     order: 2;
     margin: 0;
-  }
-
-  .search-area {
-    order: 3;
-    width: 100%;
-    flex: 0 0 auto;
   }
 
   .user-links {
@@ -842,9 +805,6 @@ const logout = () => {
     font-size: 10px;
   }
 
-  .search-area {
-    min-width: 100%;
-  }
 }
 
 /* 添加滚动时导航栏的动画效果 */

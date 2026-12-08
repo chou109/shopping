@@ -379,7 +379,7 @@ public class UserAddressServiceImpl extends ServiceImpl<UserAddressMapper, UserA
 
         // 6. 验证详细地址长度
         String street = userAddress.getStreet().trim();
-        if (street.length() < 5 || street.length() > 200) {
+        if (street.length() < 5 || street.length() > 100) {
             return false;
         }
 

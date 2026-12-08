@@ -76,7 +76,7 @@ export function useProfileAddresses() {
     ],
     street: [
       { required: true, message: '请输入详细地址', trigger: 'blur' },
-      { min: 5, max: 200, message: '详细地址长度在 5 到 200 个字符', trigger: 'blur' }
+      { min: 5, max: 100, message: '详细地址长度在 5 到 100 个字符', trigger: 'blur' }
     ]
   }
 

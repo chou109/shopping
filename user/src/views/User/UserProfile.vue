@@ -254,14 +254,14 @@
     <el-dialog :title="isEditAddress ? '编辑地址' : '新增地址'" v-model="addressDialogVisible" width="600px"
       :close-on-click-modal="!addressLoading" :close-on-press-escape="!addressLoading"
       :show-close="!addressLoading" @close="handleAddressDialogClose">
-      <el-form ref="addressFormRef" :model="addressForm" :rules="addressRules" label-width="80px">
+      <el-form ref="addressFormRef" :model="addressForm" :rules="addressRules" label-position="top">
         <el-row :gutter="20">
-          <el-col :span="12">
+          <el-col :xs="24" :sm="12">
             <el-form-item label="收货人" prop="receiveName">
               <el-input v-model="addressForm.receiveName" placeholder="请输入收货人姓名" maxlength="30" />
             </el-form-item>
           </el-col>
-          <el-col :span="12">
+          <el-col :xs="24" :sm="12">
             <el-form-item label="手机号" prop="receivePhone">
               <el-input v-model="addressForm.receivePhone" placeholder="请输入手机号码" maxlength="11" />
             </el-form-item>
@@ -269,7 +269,7 @@
         </el-row>
 
         <el-row :gutter="20">
-          <el-col :span="8">
+          <el-col :xs="24" :sm="isMunicipality(addressForm.provinceCode) ? 12 : 8">
             <el-form-item label="省级" prop="provinceCode">
               <el-select v-model="addressForm.provinceCode" placeholder="请选择省级" filterable clearable
                 :loading="provinceLoading" @change="handleProvinceChange">
@@ -279,8 +279,7 @@
             </el-form-item>
           </el-col>
 
-          <!-- 非直辖市显示地级选择 -->
-          <el-col :span="8" v-if="!isMunicipality(addressForm.provinceCode)">
+          <el-col v-if="!isMunicipality(addressForm.provinceCode)" :xs="24" :sm="8">
             <el-form-item label="地级" prop="cityCode">
               <el-select v-model="addressForm.cityCode" placeholder="请选择地级" filterable clearable :loading="cityLoading"
                 :disabled="!addressForm.provinceCode" @change="handleCityChange">
@@ -289,17 +288,7 @@
             </el-form-item>
           </el-col>
 
-          <!-- 直辖市时显示提示 -->
-          <el-col :span="8" v-else-if="addressForm.provinceCode">
-            <el-form-item label="地级">
-              <el-tag type="info" style="width: 100%; text-align: center;">
-                直辖市，无需选择地级
-              </el-tag>
-            </el-form-item>
-          </el-col>
-
-          <!-- 区域选择器 -->
-          <el-col :span="8">
+          <el-col :xs="24" :sm="isMunicipality(addressForm.provinceCode) ? 12 : 8">
             <el-form-item label="县级" prop="areaCode">
               <el-select v-model="addressForm.areaCode" placeholder="请选择县级" filterable clearable :loading="areaLoading"
                 :disabled="!addressForm.provinceCode || (!isMunicipality(addressForm.provinceCode) && !addressForm.cityCode)"
@@ -316,11 +305,11 @@
 
         <el-form-item label="详细地址" prop="street">
           <el-input v-model="addressForm.street" type="textarea" :rows="3" placeholder="请输入详细地址（街道、门牌号等）"
-            maxlength="200" show-word-limit />
+            maxlength="100" show-word-limit />
         </el-form-item>
 
         <el-row :gutter="20">
-          <el-col :span="12">
+          <el-col :xs="24" :sm="12">
             <el-form-item label="地址标签">
               <el-select v-model="addressForm.addressLabel" placeholder="请选择标签">
                 <el-option v-for="option in addressLabelOptions" :key="option.value" :label="option.label"
@@ -328,9 +317,9 @@
               </el-select>
             </el-form-item>
           </el-col>
-          <el-col :span="12">
+          <el-col :xs="24" :sm="12">
             <el-form-item label="邮编">
-              <el-input v-model="addressForm.postalCode" placeholder="请输入邮编" maxlength="10" />
+              <el-input v-model="addressForm.postalCode" placeholder="请输入邮编" maxlength="6" inputmode="numeric" />
             </el-form-item>
           </el-col>
         </el-row>

@@ -88,7 +88,7 @@ public class CategoryServiceImpl extends ServiceImpl<CategoryMapper, Category> i
             category.setStatus(CategoryConstants.STATUS_ENABLED);  // 默认启用
         }
         if (category.getHotFlag() == null) {
-            category.setStatus(CategoryConstants.HOT_FLAG_NO);  // 默认非热门
+            category.setHotFlag(CategoryConstants.HOT_FLAG_NO);  // 默认非热门
         }
         if (category.getSortOrder() == null) {
             // 获取当前最大排序号+1
