@@ -10,7 +10,9 @@ import org.springframework.stereotype.Component;
 import com.neuedu.common.constant.CacheConstants;
 import com.neuedu.common.constant.Constants;
 import com.neuedu.common.core.domain.model.LoginUser;
+import com.neuedu.common.core.domain.entity.SysUser;
 import com.neuedu.common.core.redis.RedisCache;
+import com.neuedu.system.service.ISysUserService;
 import com.neuedu.common.utils.ServletUtils;
 import com.neuedu.common.utils.StringUtils;
 import com.neuedu.common.utils.ip.AddressUtils;
@@ -50,6 +52,12 @@ public class TokenService
     @Autowired
     private RedisCache redisCache;
 
+    @Autowired
+    private ISysUserService userService;
+
+    @Autowired
+    private SysPermissionService permissionService;
+
     /**
      * 获取用户身份信息
      *
@@ -57,22 +65,11 @@ public class TokenService
      */
     public LoginUser getLoginUser(HttpServletRequest request)
     {
-        // 获取请求携带的令牌
-        String token = getToken(request);
-        if (StringUtils.isNotEmpty(token))
-        {
-            try
-            {
-                Claims claims = parseToken(token);
-                // 解析对应的权限以及用户信息
-                String uuid = (String) claims.get(Constants.LOGIN_USER_KEY);
-                String userKey = getTokenKey(uuid);
-                LoginUser user = redisCache.getCacheObject(userKey);
-                return user;
-            }
-            catch (Exception e)
-            {
-            }
+        LoginUser loginUser = getLoginUserFromToken(getToken(request));
+        if (loginUser == null) return null;
+        String requested = request.getHeader("X-Client-Type");
+        if (requested == null || requested.equals(loginUser.getClientType())) {
+            return loginUser;
         }
         return null;
     }
@@ -82,17 +79,27 @@ public class TokenService
     {
         if (StringUtils.isEmpty(token)) return null;
         String cleanToken = token.startsWith(Constants.TOKEN_PREFIX) ? token.substring(Constants.TOKEN_PREFIX.length()) : token;
+        LoginUser loginUser;
         try
         {
             Claims claims = parseToken(cleanToken);
             String uuid = (String) claims.get(Constants.LOGIN_USER_KEY);
             if (StringUtils.isEmpty(uuid)) return null;
-            return redisCache.getCacheObject(getTokenKey(uuid));
+            loginUser = redisCache.getCacheObject(getTokenKey(uuid));
         }
         catch (Exception ignored)
         {
             return null;
         }
+        if (loginUser == null || loginUser.getUserId() == null) return null;
+        LoginClient client = LoginClient.from(loginUser.getClientType());
+        if (client == null) return null;
+        SysUser user = userService.selectUserById(loginUser.getUserId());
+        if (!client.accepts(user)) return null;
+        loginUser.setUser(user);
+        loginUser.setDeptId(user.getDeptId());
+        loginUser.setPermissions(permissionService.getSessionPermissions(user, client));
+        return loginUser;
     }
 
     /**

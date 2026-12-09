@@ -80,7 +80,7 @@ public class OrderCancellationServiceTest {
             inject("orderDetailService", proxy(IOrderDetailService.class, (method, args) ->
                 "selectOrderDetailByOrderNo".equals(method) ? details : null));
             inject("productService", proxy(IProductService.class, (method, args) -> {
-                if ("updateProductStock".equals(method)) {
+                if ("restoreProductStock".equals(method)) {
                     stockUpdates++;
                     restoredQuantity = (Long) args[1];
                     return 1;

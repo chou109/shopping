@@ -1,8 +1,8 @@
 package com.neuedu.system.service;
 
-import java.math.BigDecimal;
 import java.util.List;
 import com.neuedu.system.domain.RefundRecord;
+import com.neuedu.system.domain.RefundReview;
 import com.baomidou.mybatisplus.extension.service.IService;
 
 /**
@@ -51,22 +51,31 @@ public interface IRefundRecordService extends IService<RefundRecord>
      *
      * @param orderNo 订单编号
      * @param userId 用户ID
-     * @param refundAmount 退款金额
-     * @param refundReason 退款原因
+     * @param reason 退款原因
      * @return 结果
      */
-    int applyRefund(String orderNo, Long userId, BigDecimal refundAmount, String refundReason);
+    int applyRefund(String orderNo, Long userId, String reason);
 
 
     /**
      * 处理退款
      *
      * @param refundNo 退款单号
-     * @param refundStatus 退款状态
-     * @param auditOpinion 审核意见
+     * @param review 审核结果与核验的退货物流
+     * @param shopId 本店范围，平台审核使用 null
      * @return 结果
      */
-    int processRefund(String refundNo, Integer refundStatus, String auditOpinion);
+    int processRefund(String refundNo, RefundReview review, Long shopId);
+
+    void requestPlatform(String orderNo, Long userId);
+
+    void openUnassignedRefund(String orderNo, String reason);
+
+    int provideReturnInstructions(String refundNo, String instructions, Long shopId);
+
+    int recordReturnShipment(String orderNo, Long userId, String carrier, String trackingNo);
+
+    boolean hasPendingRefund(String orderNo);
 
     /**
      * 修改退款记录

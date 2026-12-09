@@ -24,6 +24,9 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
         <result property="hotFlag"    column="hot_flag"    />
         <result property="shopId"    column="shop_id"    />
         <result property="isBlindBox" column="is_blind_box" />
+        <result property="recommendationRank" column="recommendation_rank" />
+        <result property="descriptionText" column="description_text" />
+        <result property="specificationsText" column="specifications_text" />
         <!-- 关联分类信息 -->
         <association property="category" javaType="Category">
             <id property="id" column="category_id" />
@@ -62,6 +65,9 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
         p.price,
         p.stock,
         p.hot_flag,
+        p.recommendation_rank,
+        p.description_text,
+        p.specifications_text,
         p.shop_id,
         p.is_blind_box,
         <!-- 分类信息 -->
@@ -110,8 +116,7 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
         <if test="endCreateTime != null">
             and DATE(p.create_time) &lt;= #{endCreateTime}
         </if>
-        <if test="hotFlag != null "> and p.hot_flag = #{hotFlag}</if>
-        <if test="shopId != null "> and p.shop_id = #{shopId}</if>
+        <if test="hotFlag != null "> and coalesce(p.hot_flag, 0) = #{hotFlag}</if>
         <if test="deleteFlag != null  and deleteFlag != ''"> and p.delete_flag = #{deleteFlag}</if>
     </sql>
 
@@ -136,6 +141,11 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
         where p.id = #{id} and p.delete_flag = 0
     </select>
 
+    <select id="selectProductByIdIncludingArchived" parameterType="Long" resultMap="ProductResult">
+        <include refid="selectProductVo"/>
+        where p.id = #{id}
+    </select>
+
     <!-- 查询热门商品列表 -->
     <select id="selectHotProductList" parameterType="Integer" resultMap="ProductResult">
         <include refid="selectProductVo"/>
@@ -143,7 +153,7 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
         and (p.shop_id is null or exists (
             select 1 from shop s where s.id = p.shop_id and s.status = 1 and s.delete_flag = 0
         ))
-        order by p.update_time desc
+        order by p.recommendation_rank desc, p.update_time desc, p.id desc
         <if test="limit != null">limit #{limit}</if>
     </select>
 
@@ -236,6 +246,8 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
             <if test="categoryId != null">category_id,</if>
             <if test="name != null">name,</if>
             <if test="subTitle != null">sub_title,</if>
+            <if test="descriptionText != null">description_text,</if>
+            <if test="specificationsText != null">specifications_text,</if>
             <if test="mainImage != null">main_image,</if>
             <if test="subImages != null">sub_images,</if>
             <if test="activityId != null">activity_id,</if>
@@ -256,6 +268,8 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
             <if test="categoryId != null">#{categoryId},</if>
             <if test="name != null">#{name},</if>
             <if test="subTitle != null">#{subTitle},</if>
+            <if test="descriptionText != null">#{descriptionText},</if>
+            <if test="specificationsText != null">#{specificationsText},</if>
             <if test="mainImage != null">#{mainImage},</if>
             <if test="subImages != null">#{subImages},</if>
             <if test="activityId != null">#{activityId},</if>
@@ -280,6 +294,8 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
             <if test="categoryId != null">category_id = #{categoryId},</if>
             <if test="name != null">name = #{name},</if>
             <if test="subTitle != null">sub_title = #{subTitle},</if>
+            <if test="descriptionText != null">description_text = #{descriptionText},</if>
+            <if test="specificationsText != null">specifications_text = #{specificationsText},</if>
             <if test="mainImage != null">main_image = #{mainImage},</if>
             <if test="subImages != null">sub_images = #{subImages},</if>
             <if test="activityId != null">activity_id = #{activityId},</if>
@@ -297,11 +313,27 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
     <!-- 更新商品库存 -->
     <update id="updateProductStock">
         update product set stock = stock + #{quantity}, update_time = now()
-        where id = #{productId} and delete_flag = 0
-        <if test="quantity != null and quantity &lt; 0">
-            and stock + #{quantity} &gt;= 0
-        </if>
+        where id = #{productId} and delete_flag = 0 and stock + #{quantity} between 0 and 2147483647
     </update>
+
+    <update id="reserveStock">
+        update product p set stock = stock - #{quantity}, update_time = now()
+        where id = #{productId} and delete_flag = 0 and p.status = 1 and stock &gt;= #{quantity}
+        and exists (
+            select 1 from shop s join sys_user shop_owner on shop_owner.user_id = s.user_id
+            where s.id = p.shop_id and s.status = 1 and s.delete_flag = 0
+              and <include refid="com.neuedu.system.mapper.ShopMapper.activeMerchantAccount"/>
+        )
+    </update>
+
+    <update id="restoreStock">
+        update product set stock = stock + #{quantity}, update_time = now()
+        where id = #{productId} and stock + #{quantity} between 0 and 2147483647
+    </update>
+
+    <select id="existsIncludingArchived" resultType="boolean">
+        select exists (select 1 from product where id = #{productId})
+    </select>
 
     <!-- 更新商品热门状态 -->
     <update id="updateProductHotFlag">
@@ -319,4 +351,9 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
             #{id}
         </foreach>
     </delete>
+    <update id="updateRecommendation">
+        update product set hot_flag = #{hotFlag}, recommendation_rank = #{rank},
+            update_user = #{operatorId}, update_time = now()
+        where id = #{id} and delete_flag = 0
+    </update>
 </mapper>

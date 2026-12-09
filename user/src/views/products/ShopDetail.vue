@@ -34,7 +34,7 @@
               :disabled="followUpdating">
               {{ isFollowed ? '已关注' : '关注店铺' }}
             </el-button>
-            <el-button @click="contactService" :icon="Service" :disabled="!shopInfo.userId">联系客服</el-button>
+            <el-button @click="contactService" :icon="Service">平台客服</el-button>
 
           </div>
 
@@ -257,7 +257,7 @@ const checkFollowStatus = async (shopId, requestId) => {
 const contactService = () => {
   router.push({
     path: '/customer-service',
-    query: { receiverId: shopInfo.value.userId }
+    query: { receiverId: 1, consultShop: shopInfo.value.shopName }
   })
 }
 

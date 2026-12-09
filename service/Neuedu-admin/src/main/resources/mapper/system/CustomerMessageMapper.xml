@@ -125,8 +125,7 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
         SELECT 
             cm.session_id as sessionId,
             MAX(CASE WHEN cm.sender_type = 2 THEN cm.sender_name ELSE NULL END) as shopName,
-            MAX(CASE WHEN cm.sender_type = 2 THEN cm.sender_id ELSE cm.receiver_id END) as receiverId,
-            MAX(CASE WHEN cm.sender_type = 2 THEN cm.sender_id ELSE cm.receiver_id END) as shopUserId,
+            MAX(CASE WHEN cm.sender_type = 1 THEN cm.receiver_id END) as receiverId,
             (SELECT cm3.create_time FROM customer_message cm3 
              WHERE cm3.session_id = cm.session_id AND cm3.status = 1
              ORDER BY cm3.create_time DESC LIMIT 1) as lastMessageTime,

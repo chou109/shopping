@@ -12,7 +12,7 @@ import * as minimatch from "minimatch";
 
 NProgress.configure({ showSpinner: false });
 
-const whiteList = ['/login', '/auth-redirect', '/bind', '/register'];
+const whiteList = ['/login', '/auth-redirect', '/bind'];
 const whiteListPatterns = whiteList.map(
   (pattern) => new minimatch.Minimatch(pattern)
 );

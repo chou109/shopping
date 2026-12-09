@@ -23,6 +23,8 @@ public class CustomerMessage extends BaseEntity
 {
     private static final long serialVersionUID = 1L;
 
+    public static final Long PLATFORM_SUPPORT_ID = 1L;
+
     /** 消息ID */
     @Schema(title = "消息ID")
     @TableId(type = IdType.AUTO)

@@ -95,7 +95,7 @@ public class SecurityConfig {
                     .authorizeRequests()
                     // 对于登录login 验证码captchaImage 允许匿名访问
                     .antMatchers("/login", "/register", "/captchaImage")
-                    .anonymous()
+                    .permitAll()
                     .antMatchers(HttpMethod.GET, "/", "/*.html", "/**/*.html", "/**/*.css", "/**/*.js", "/profile/**")
                     .permitAll()
                     .antMatchers("/common/download**")
@@ -113,13 +113,9 @@ public class SecurityConfig {
                     .antMatchers("/druid/**")
                     .anonymous()
                     .antMatchers("/ai/chat").permitAll()
-                    .antMatchers("/system/shop/public/**").permitAll()
-                    .antMatchers("/system/shop/hot").permitAll()
-                    .antMatchers("/system/shop/search").permitAll()
-                    .antMatchers("/system/product/shop/**").permitAll()
-                    .antMatchers("/system/product/public/**").permitAll()
-                    // 商品浏览页和商品详情页允许访客读取；写入及管理接口仍需登录
                     .antMatchers(HttpMethod.GET,
+                            "/system/shop/public/**", "/system/shop/hot", "/system/shop/search",
+                            "/system/product/shop/**", "/system/product/public/**",
                             "/system/category/enabled/list",
                             "/system/category/hot/list",
                             "/system/category/front/tree",
@@ -127,12 +123,33 @@ public class SecurityConfig {
                             "/system/product/category/**",
                             "/system/product/activity/**",
                             "/system/product/search",
-                            "/system/product/*",
-                            "/system/product/public/random",
+                            "/system/comment/*/replies", "/system/comment/detail/*/withReplies",
                             "/system/comment/product/**").permitAll()
-                    // 除上面外的所有请求全部需要鉴权认证
-                    .anyRequest()
-                    .authenticated()
+                    .antMatchers(HttpMethod.GET, "/getInfo").authenticated()
+                    .antMatchers("/system/user/profile", "/system/user/profile/**", "/system/user/password")
+                    .hasAnyAuthority("user", "admin")
+                    .antMatchers("/platform/**").hasAuthority("admin")
+                    .antMatchers("/api/admin/orders/**", "/system/orderDetail/**", "/system/record/**",
+                            "/system/productDetail/**").denyAll()
+                    .antMatchers(HttpMethod.POST, "/system/product", "/system/product/**", "/system/shop", "/system/shop/**").denyAll()
+                    .antMatchers(HttpMethod.PUT, "/system/product", "/system/product/**", "/system/shop", "/system/shop/**").denyAll()
+                    .antMatchers(HttpMethod.DELETE, "/system/product/**", "/system/shop/**").denyAll()
+                    .antMatchers("/merchant/**").hasAuthority("merchant")
+                    .antMatchers("/system/orderInfo", "/system/orderInfo/**",
+                            "/system/customerMessage/user/**", "/system/user/current",
+                            "/system/rechargeInfo/simulation", "/system/rechargeInfo/simulation/**",
+                            "/system/cart", "/system/cart/**",
+                            "/system/favorite/my/**", "/system/favorite/add", "/system/favorite/remove",
+                            "/system/favorite/check", "/system/favorite/toggle",
+                            "/system/footprint/my/**", "/system/footprint/record",
+                            "/system/comment/my/**", "/system/comment/check", "/system/comment/publish",
+                            "/system/comment/reply/*", "/system/comment/*/like", "/system/comment/*/unlike",
+                            "/system/address/my/**", "/system/address/setDefault", "/system/address/validate")
+                    .hasAuthority("user")
+                    .antMatchers(HttpMethod.POST, "/system/address").hasAuthority("user")
+                    .antMatchers(HttpMethod.PUT, "/system/address").hasAuthority("user")
+                    .antMatchers(HttpMethod.DELETE, "/system/address/{id:[0-9]+}").hasAuthority("user")
+                    .anyRequest().hasAuthority("admin")
                     .and()
                     .headers()
                     .frameOptions()

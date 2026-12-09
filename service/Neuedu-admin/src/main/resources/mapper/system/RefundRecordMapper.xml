@@ -21,10 +21,18 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
         <result property="auditOpinion"    column="audit_opinion"    />
         <result property="refundType"    column="refund_type"    />
         <result property="refundTime"    column="refund_time"    />
+        <result property="platformRequestedAt" column="platform_requested_at" />
+        <result property="returnInstructions" column="return_instructions" />
+        <result property="returnCarrier" column="return_carrier" />
+        <result property="returnTrackingNo" column="return_tracking_no" />
+        <result property="returnRequired" column="return_required" />
     </resultMap>
 
     <sql id="selectRefundRecordVo">
-        select id, create_time, update_time, create_user, update_user, delete_flag, refund_no, order_no, user_id, refund_amount, refund_status, refund_status_desc, refund_reason, audit_opinion, refund_type, refund_time from refund_record
+        select refund_record.*,
+               exists (select 1 from order_info oi where oi.order_no = refund_record.order_no and oi.delete_flag = 0
+                   and (oi.ship_time is not null or oi.status in (30, 40, 50))) as return_required
+        from refund_record
     </sql>
 
 <!--    <select id="selectRefundRecordList" parameterType="RefundRecord" resultMap="RefundRecordResult">-->
@@ -56,6 +64,13 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
             <if test="userId != null"> and user_id = #{userId}</if>
             <if test="refundStatus != null"> and refund_status = #{refundStatus}</if>
             <if test="refundReason != null and refundReason != ''"> and refund_reason like concat('%', #{refundReason}, '%')</if>
+            <if test="platformOnly == true"> and platform_requested_at is not null</if>
+            <if test="shopId != null">
+                and exists (
+                    select 1 from order_info oi where oi.order_no = refund_record.order_no and oi.delete_flag = 0
+                    <include refid="com.neuedu.system.mapper.OrderInfoMapper.orderShopScope"/>
+                )
+            </if>
         </where>
         order by create_time desc
     </select>
@@ -70,16 +85,44 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
         where refund_no = #{refundNo} and delete_flag = 0
     </select>
 
+    <select id="selectLatestForOrder" resultMap="RefundRecordResult">
+        <include refid="selectRefundRecordVo"/>
+        where refund_record.order_no = #{orderNo} and refund_record.delete_flag = 0
+        order by refund_record.id desc limit 1
+        <if test="lock">for update</if>
+    </select>
+
     <update id="transitionRefundStatus">
         update refund_record
         set refund_status = #{refundStatus},
             refund_status_desc = #{refundStatusDesc},
             audit_opinion = #{auditOpinion},
+            update_user = #{operatorId},
             update_time = now()
             <if test="refundTime != null">, refund_time = #{refundTime}</if>
         where refund_no = #{refundNo}
           and delete_flag = 0
-          and refund_status in (1, 2)
+          and refund_status = #{expectedStatus}
+    </update>
+
+    <update id="requestPlatform">
+        update refund_record set platform_requested_at = now(), refund_status = 2,
+            refund_status_desc = '平台处理中', update_user = #{operatorId}, update_time = now()
+        where id = #{id} and platform_requested_at is null and refund_status in (1, 2, 4, 5) and delete_flag = 0
+    </update>
+
+    <update id="saveReturnInstructions">
+        update refund_record
+        set return_instructions = #{instructions}, refund_status_desc = '待买家寄回',
+            update_user = #{operatorId}, update_time = now()
+        where id = #{id} and refund_status in (1, 2) and return_tracking_no is null and delete_flag = 0
+    </update>
+
+    <update id="saveReturnShipment">
+        update refund_record
+        set return_carrier = #{carrier}, return_tracking_no = #{trackingNo}, refund_status_desc = '待确认退货',
+            update_user = #{operatorId}, update_time = now()
+        where id = #{id} and refund_status in (1, 2) and return_instructions is not null and delete_flag = 0
     </update>
         
     <insert id="insertRefundRecord" parameterType="RefundRecord" useGeneratedKeys="true" keyProperty="id">
@@ -100,6 +143,7 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
             <if test="auditOpinion != null">audit_opinion,</if>
             <if test="refundType != null">refund_type,</if>
             <if test="refundTime != null">refund_time,</if>
+            <if test="platformRequestedAt != null">platform_requested_at,</if>
          </trim>
         <trim prefix="values (" suffix=")" suffixOverrides=",">
             <if test="createTime != null">#{createTime},</if>
@@ -117,6 +161,7 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
             <if test="auditOpinion != null">#{auditOpinion},</if>
             <if test="refundType != null">#{refundType},</if>
             <if test="refundTime != null">#{refundTime},</if>
+            <if test="platformRequestedAt != null">#{platformRequestedAt},</if>
          </trim>
     </insert>
 

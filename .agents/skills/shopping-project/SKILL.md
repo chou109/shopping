@@ -9,8 +9,8 @@ Use this skill for changes in the `shopping` repository. First inspect the targe
 
 ## Project map
 
-- `user/`: consumer storefront, Vue 3 + Vite + Element Plus + Vuex. Pages and API wrappers are under `src/`; Vite proxies `/dev-api` and WebSocket traffic to the backend on port `9091`.
-- `admin/`: merchant/administrator console, Vue 3 + Vite + Element Plus + Pinia. Its development proxy also targets port `9091`.
+- `user/`: consumer storefront and shop-bound merchant workspace, Vue 3 + Vite + Element Plus + Vuex. Pages and API wrappers are under `src/`; Vite proxies `/dev-api` and WebSocket traffic to the backend on port `9091`.
+- `admin/`: platform administration console, Vue 3 + Vite + Element Plus + Pinia. Its development proxy also targets port `9091`.
 - `service/`: Spring Boot 2.5 multi-module backend. `Neuedu-admin` is the application and controller entry point; `Neuedu-sports` contains the shopping domain, with shared framework/system code in the other modules.
 - `sports.sql`: database schema and seed/import data. It does not contain uploaded image files.
 

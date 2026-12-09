@@ -236,20 +236,13 @@ const goToShopPage = () => {
   }
 }
 
-// 联系客服（跳转到人工客服页面，传递店铺主人ID）
 const contactCustomerService = () => {
-  // 获取店铺主人ID作为消息接收者
-  const receiverId = shopInfo.value.userId
-  if (!receiverId) {
-    ElMessage.warning('店铺客服信息暂不可用')
-    return
-  }
   router.push({
     path: '/customer-service',
     query: {
-      shopId: shopInfo.value.id,
-      receiverId: receiverId,
-      shopName: shopInfo.value.shopName
+      receiverId: 1,
+      consultShop: shopInfo.value.shopName,
+      consultProduct: product.value.name
     }
   })
 }
@@ -849,8 +842,8 @@ watch(() => route.query.id, (newId, oldId) => {
                   <el-button size="small" class="enter-shop" @click="goToShopPage">
                     进店逛逛
                   </el-button>
-                  <el-button size="small" class="contact-service" :disabled="!shopInfo.userId" @click="contactCustomerService">
-                    联系客服
+                  <el-button size="small" class="contact-service" @click="contactCustomerService">
+                    平台客服
                   </el-button>
                 </div>
               </div>
@@ -963,6 +956,11 @@ watch(() => route.query.id, (newId, oldId) => {
               <!-- 图文详情 -->
               <div id="product-detail-panel" role="tabpanel" aria-labelledby="product-detail-tab" tabindex="0"
                 v-show="activeTab === 'detail'" class="tab-pane detail-pane">
+                <p v-if="product.descriptionText" class="product-detail-text">{{ product.descriptionText }}</p>
+                <div v-if="product.specificationsText" class="product-detail-text">
+                  <h3>规格参数</h3>
+                  <p>{{ product.specificationsText }}</p>
+                </div>
                 <div class="detail-images">
                   <div v-for="(img, index) in allImages" :key="index" class="detail-image-item">
                     <img :src="getProductImageUrl(img)" :alt="`${product.name}-图${index + 1}`"
@@ -1421,6 +1419,9 @@ watch(() => route.query.id, (newId, oldId) => {
   border-color: var(--shop-accent);
   color: #fff;
 }
+
+.product-detail-text { white-space: pre-wrap; overflow-wrap: anywhere; margin: 0 0 16px; }
+.product-detail-text h3 { font-size: 16px; margin: 0 0 6px; }
 
 /* 商品详情和评价区域 */
 .product-tabs {

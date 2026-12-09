@@ -2,9 +2,8 @@ package com.neuedu.system.controller;
 
 import com.neuedu.common.core.domain.entity.SysUser;
 import com.neuedu.common.core.domain.model.LoginUser;
-import com.neuedu.system.domain.OrderDetail;
 import com.neuedu.system.mapper.SysUserMapper;
-import com.neuedu.system.service.IOrderDetailService;
+import com.neuedu.system.mapper.OrderInfoMapper;
 import com.neuedu.system.service.IOrderInfoService;
 import org.junit.After;
 import org.junit.Test;
@@ -46,12 +45,10 @@ public class BlindBoxDatabaseLockTest {
             }
             return null;
         }));
-        OrderDetail purchased = new OrderDetail();
-        purchased.setProductName("【盲盒】蓝牙耳机");
-        setField(controller, "orderDetailService", proxy(IOrderDetailService.class, (name, args) -> {
-            if ("selectOrderDetailByUserId".equals(name)) {
+        setField(controller, "orders", proxy(OrderInfoMapper.class, (name, args) -> {
+            if ("hasBlindBoxOrder".equals(name)) {
                 calls.add("history");
-                return Collections.singletonList(purchased);
+                return true;
             }
             return null;
         }));

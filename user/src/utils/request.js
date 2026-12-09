@@ -1,10 +1,9 @@
 import axios from 'axios'
 import { ElNotification, ElMessageBox, ElMessage } from 'element-plus'
-import { getToken } from '@/utils/auth'
+import { getSessionClientType, getToken } from '@/utils/auth'
 import errorCode from '@/utils/errorCode'
 import { tansParams, blobValidate } from '@/utils/ruoyi'
 import cache from '@/plugins/cache'
-import useUserStore from '@/store/modules/user'
 import { buildClientHeaders } from '@/utils/clientHeaders.mjs'
 
 // 是否显示重新登录
@@ -30,8 +29,8 @@ service.interceptors.request.use(config => {
 
   // 添加到请求头（修改这里）
   config.headers = {
-    ...config.headers,
-    ...buildClientHeaders(port)
+    ...buildClientHeaders(port, getSessionClientType()),
+    ...config.headers
   };
 
   if (getToken() && !isToken) {
@@ -81,7 +80,7 @@ service.interceptors.response.use(res => {
   // 未设置状态码则默认成功状态
   const code = res.data.code || 200;
   // 获取错误信息
-  const msg = errorCode[code] || res.data.msg || errorCode['default']
+  const msg = res.data.msg || errorCode[code] || errorCode['default']
   // 二进制数据则直接返回
   if (res.request.responseType === 'blob' || res.request.responseType === 'arraybuffer') {
     return res.data

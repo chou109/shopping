@@ -62,6 +62,7 @@ public class OrderCompletionReviewCoverageTest {
                                                  java.util.List<OrderDetail> details) throws Exception {
         OrderInfoServiceImpl service = new OrderInfoServiceImpl();
         setField(service, "orderInfoMapper", orders);
+        setField(service, "refundRecordService", proxy(IRefundRecordService.class, (method, args) -> false));
         setField(service, "productCommentMapper", comments);
         setField(service, "orderDetailService", proxy(IOrderDetailService.class, (method, args) ->
                 "selectOrderDetailByOrderNo".equals(method) ? details : defaultValue(method)));

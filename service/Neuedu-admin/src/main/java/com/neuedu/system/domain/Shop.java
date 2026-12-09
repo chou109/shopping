@@ -32,6 +32,11 @@ public class Shop extends BaseEntity
     @Schema(title = "主键")
     private Long id;
 
+    private Integer recommendationRank;
+
+    @TableField(exist = false)
+    private String ownerName;
+
     /** 创建人 */
     @Schema(title = "创建人")
     @Excel(name = "创建人")

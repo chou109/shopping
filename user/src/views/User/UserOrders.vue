@@ -74,6 +74,18 @@
             </div>
           </div>
 
+          <div v-if="order.refund" class="order-after-sales">
+            <el-tag :type="order.refund.refundStatus === 3 ? 'success' : 'warning'">{{ order.refund.refundStatusDesc }}</el-tag>
+            <span v-if="order.refund.platformRequestedAt">平台售后</span>
+            <span v-if="order.refund.auditOpinion">处理说明：{{ order.refund.auditOpinion }}</span>
+            <span v-if="order.refund.returnInstructions" class="order-return-note">退货地址与说明：{{ order.refund.returnInstructions }}</span>
+            <span v-if="order.refund.returnTrackingNo">退货物流：{{ order.refund.returnCarrier }} {{ order.refund.returnTrackingNo }}</span>
+            <el-button v-if="order.refund.returnInstructions && [1, 2].includes(order.refund.refundStatus)"
+              link type="primary" @click="openReturnShipment(order)">
+              {{ order.refund.returnTrackingNo ? '修改退货物流' : '填写退货物流' }}
+            </el-button>
+          </div>
+
           <!-- 订单商品列表 -->
           <div class="order-products">
             <router-link v-for="(detail, index) in order.orderDetails" :key="index" class="product-item"
@@ -85,7 +97,7 @@
               </div>
               <div class="product-info">
                 <div class="product-name">
-                  <el-tag v-if="detail.productName && detail.productName.startsWith('【盲盒】')" type="warning" size="small"
+                  <el-tag v-if="isBlindBoxOrder(order)" type="warning" size="small"
                     class="blind-box-tag">盲盒</el-tag>
                   {{ detail.productName ? detail.productName.replace('【盲盒】', '') : '' }}
                 </div>
@@ -123,6 +135,7 @@
                 @cancel="handleCancelOrder"
                 @pay="handlePayOrder"
                 @refund="handleRefund"
+                @request-platform="handlePlatformReview"
                 @confirm-receipt="handleConfirmReceipt"
                 @logistics="viewLogistics"
                 @review="handleReview"
@@ -130,7 +143,7 @@
                 @delete="handleDeleteOrder"
               />
             </div>
-            <RouterLink class="order-help" :to="{ path: '/customer-service', query: { receiverId: 1, shopName: '平台客服' } }">咨询订单客服</RouterLink>
+            <RouterLink class="order-help" :to="{ path: '/customer-service', query: { receiverId: 1, consultOrder: order.orderNo } }">咨询订单客服</RouterLink>
           </div>
         </div>
       </div>
@@ -157,6 +170,19 @@
     />
     <OrderRefundDialog v-model="refundDialogVisible" :order="currentOrder" :loading="refunding" @submit="submitRefund" />
 
+    <el-dialog v-model="returnShipmentVisible" title="退货物流" width="min(480px, calc(100vw - 24px))">
+      <el-form label-position="top" :disabled="savingReturnShipment" @submit.prevent="saveReturnShipment">
+        <p class="order-return-note">{{ returnOrder?.refund?.returnInstructions }}</p>
+        <el-form-item label="物流公司">
+          <el-input v-model="returnShipment.carrier" aria-label="退货物流公司" maxlength="60" />
+        </el-form-item>
+        <el-form-item label="物流单号">
+          <el-input v-model="returnShipment.trackingNo" aria-label="退货物流单号" maxlength="80" />
+        </el-form-item>
+        <el-button type="primary" native-type="submit" :loading="savingReturnShipment">提交退货物流</el-button>
+      </el-form>
+    </el-dialog>
+
     <OrderDetailDialog v-model="detailDialogVisible" :order="detailOrder" />
 
     <OrderReviewDialog v-model="reviewDialogVisible" :order="reviewingOrder" :loading="submittingReview" @submit="submitReviewHandler" />
@@ -173,10 +199,13 @@ import OrderDetailDialog from '@/components/OrderDetailDialog.vue'
 import OrderLifecycleDialogs from '@/components/OrderLifecycleDialogs.vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { Location } from '@element-plus/icons-vue'
-import { getMyOrders, payOrder, cancelOrder, confirmReceipt, delInfo, applyRefund } from '@/api/system/orderInfo'
+import {
+  getMyOrders, payOrder, cancelOrder, confirmReceipt, delInfo, applyRefund, requestPlatformReview, submitOrderReturnShipment
+} from '@/api/system/orderInfo'
+import { canApplyOrderRefund } from '@/utils/orderActions.mjs'
+import { isBlindBoxOrder } from '@/utils/order.mjs'
 import { submitReview, completeOrder } from '@/api/comment'
 import { getProductImageUrl, handleImageError } from '@/utils/image'
-import { isBlindBoxOrder } from '@/utils/order.mjs'
 import { submitOrderReviewBatch } from '@/utils/orderReview.mjs'
 import { useOrderList } from '@/composables/useOrderList.mjs'
 import {
@@ -225,6 +254,10 @@ const receiptSubmitting = ref(false)
 // 退款相关
 const refundDialogVisible = ref(false)
 const refunding = ref(false)
+const returnShipmentVisible = ref(false)
+const returnOrder = ref(null)
+const returnShipment = ref({ carrier: '', trackingNo: '' })
+const savingReturnShipment = ref(false)
 
 // 评价相关
 const reviewDialogVisible = ref(false)
@@ -346,13 +379,8 @@ const handleConfirmReceipt = async (order) => {
 
 // 申请退款
 const handleRefund = (order) => {
-  if (order.status !== 20) {
-    ElMessage.warning('仅待发货订单可取消并退款')
-    return
-  }
-  // 盲盒商品禁止退款
-  if (isBlindBoxOrder(order)) {
-    ElMessage.warning('盲盒订单不支持退款')
+  if (!canApplyOrderRefund(order)) {
+    ElMessage.warning('当前订单无法申请退款')
     return
   }
   currentOrder.value = order
@@ -360,18 +388,18 @@ const handleRefund = (order) => {
 }
 
 // 提交退款申请
-const submitRefund = async (reason) => {
+const submitRefund = async (refund) => {
   if (!currentOrder.value || refunding.value) return
   refunding.value = true
   try {
-    const res = await applyRefund({ orderNo: currentOrder.value.orderNo, reason })
+    const res = await applyRefund({ orderNo: currentOrder.value.orderNo, ...refund })
     if (res.code === 200) {
-      ElMessage.success('订单已取消，款项已退回账户余额')
+      ElMessage.success('退款申请已提交，可在订单中查看处理进度')
       refundDialogVisible.value = false
       loadOrders()
       loadOrderCounts()
     } else {
-      ElMessage.error(res.msg || '取消退款失败')
+      ElMessage.error(res.msg || '退款申请提交失败')
     }
   } catch (e) {
     await refreshOrderState()
@@ -379,6 +407,38 @@ const submitRefund = async (reason) => {
   } finally {
     refunding.value = false
   }
+}
+
+const handlePlatformReview = async order => {
+  try {
+    await ElMessageBox.confirm('提交后由平台接手这笔售后申请。', '申请平台介入', { type: 'warning' })
+    await requestPlatformReview(order.orderNo)
+    ElMessage.success('已提交平台处理')
+    await refreshOrderState()
+  } catch { /* 取消或请求层已显示错误。 */ }
+}
+
+function openReturnShipment(order) {
+  returnOrder.value = order
+  returnShipment.value = { carrier: order.refund.returnCarrier || '', trackingNo: order.refund.returnTrackingNo || '' }
+  returnShipmentVisible.value = true
+}
+
+async function saveReturnShipment() {
+  if (savingReturnShipment.value || !returnOrder.value) return
+  const { carrier, trackingNo } = returnShipment.value
+  if (!carrier.trim() || !/^[A-Za-z0-9-]{1,80}$/.test(trackingNo.trim())) {
+    ElMessage.warning('请填写物流公司和有效的退货物流单号')
+    return
+  }
+  savingReturnShipment.value = true
+  try {
+    await submitOrderReturnShipment(returnOrder.value.orderNo, { carrier: carrier.trim(), trackingNo: trackingNo.trim() })
+    returnShipmentVisible.value = false
+    ElMessage.success('退货物流已提交')
+    await refreshOrderState()
+  } catch { /* 请求层展示错误。 */ }
+  finally { savingReturnShipment.value = false }
 }
 
 // 去评价
@@ -476,6 +536,21 @@ onMounted(() => {
   display: flex;
   flex-direction: column;
   gap: 16px;
+}
+
+.order-after-sales {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 10px 14px;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.order-return-note {
+  flex-basis: 100%;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
 
 .order-card {

@@ -1,101 +1,82 @@
 package com.neuedu.system.controller;
 
-import com.neuedu.common.core.domain.model.LoginUser;
 import com.neuedu.common.core.domain.entity.SysUser;
-import com.neuedu.system.constants.OrderStatusConstants;
-import com.neuedu.system.domain.OrderDetail;
+import com.neuedu.common.core.domain.model.LoginUser;
 import com.neuedu.system.domain.OrderInfo;
-import com.neuedu.system.domain.Product;
-import com.neuedu.system.domain.Shop;
-import com.neuedu.system.service.IOrderInfoService;
-import com.neuedu.system.service.IProductService;
-import com.neuedu.system.service.IShopService;
+import com.neuedu.system.mapper.OrderInfoMapper;
+import com.neuedu.system.service.IRefundRecordService;
+import com.neuedu.system.service.impl.OrderInfoServiceImpl;
 import org.junit.After;
 import org.junit.Test;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
 
 import java.lang.reflect.Field;
-import java.lang.reflect.InvocationHandler;
 import java.lang.reflect.Proxy;
 import java.util.Collections;
-import java.util.Map;
+import java.util.concurrent.atomic.AtomicReference;
 
-import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.*;
 
 public class MerchantOrderShippingControllerTest {
     @After
-    public void clearSecurityContext() {
+    public void clearContext() {
         SecurityContextHolder.clearContext();
     }
 
     @Test
-    public void rejectsShippingWhenAnyOrderItemBelongsToAnotherShop() throws Exception {
-        ShippingFixture fixture = new ShippingFixture(22L);
-
-        fixture.controller.merchantShipOrder("order-1", Collections.<String, String>emptyMap());
-
-        assertEquals(0, fixture.shipCalls);
+    public void cannotShipAnotherStoresOrder() throws Exception {
+        AtomicReference<OrderInfo> update = new AtomicReference<>();
+        OrderInfoServiceImpl service = service(false, false, update);
+        try {
+            service.shipOrder("order-1", "测试速递", "TRACK1001", 9L);
+            fail("Expected the cross-shop shipment to be denied");
+        } catch (AccessDeniedException expected) {
+            assertNull(update.get());
+        }
     }
 
     @Test
-    public void allowsShippingWhenEveryOrderItemBelongsToCurrentShop() throws Exception {
-        ShippingFixture fixture = new ShippingFixture(11L);
-
-        fixture.controller.merchantShipOrder("order-1", Collections.<String, String>emptyMap());
-
-        assertEquals(1, fixture.shipCalls);
+    public void blocksShipmentDuringRefundAndSavesTrackingAfterClearance() throws Exception {
+        AtomicReference<OrderInfo> update = new AtomicReference<>();
+        try {
+            service(true, true, update).shipOrder("order-1", "测试速递", "TRACK1001", 8L);
+            fail("Expected a pending refund to hold the shipment");
+        } catch (RuntimeException expected) {
+            assertTrue(expected.getMessage().contains("售后"));
+            assertNull(update.get());
+        }
+        assertEquals(1, service(true, false, update).shipOrder("order-1", "测试速递", "TRACK1001", 8L));
+        assertEquals(Integer.valueOf(30), update.get().getStatus());
+        assertEquals("TRACK1001", update.get().getTrackingNo());
+        assertEquals("测试速递", update.get().getShippingCompany());
     }
 
-    private static class ShippingFixture {
-        private final OrderInfoController controller;
-        private int shipCalls;
-
-        private ShippingFixture(Long productShopId) throws Exception {
-            SysUser user = new SysUser();
-            user.setUserId(7L);
-            LoginUser loginUser = new LoginUser(7L, 1L, user, Collections.emptySet());
-            SecurityContextHolder.getContext().setAuthentication(
-                new UsernamePasswordAuthenticationToken(loginUser, null, Collections.emptyList()));
-
-            OrderDetail detail = new OrderDetail();
-            detail.setProductId(101L);
-            OrderInfo order = new OrderInfo();
-            order.setStatus(OrderStatusConstants.WAIT_SHIP);
-            order.setOrderDetails(Collections.singletonList(detail));
-            IOrderInfoService orders = proxy(IOrderInfoService.class, (method, args) -> {
-                if ("selectOrderInfoByOrderNo".equals(method)) return order;
-                if ("shipOrder".equals(method)) {
-                    shipCalls++;
-                    return 1;
-                }
-                return null;
-            });
-            controller = new OrderInfoController(orders);
-
-            Shop shop = new Shop();
-            shop.setId(11L);
-            inject("shopService", proxy(IShopService.class, (method, args) ->
-                "selectShopByUserId".equals(method) ? shop : null));
-            Product product = new Product();
-            product.setShopId(productShopId);
-            inject("productService", proxy(IProductService.class, (method, args) ->
-                "selectProductById".equals(method) ? product : null));
-        }
-
-        private void inject(String fieldName, Object value) throws Exception {
-            Field field = OrderInfoController.class.getDeclaredField(fieldName);
+    private OrderInfoServiceImpl service(boolean owned, boolean pending, AtomicReference<OrderInfo> update) throws Exception {
+        SysUser user = new SysUser(6L);
+        LoginUser principal = new LoginUser(6L, null, user, Collections.emptySet());
+        SecurityContextHolder.getContext().setAuthentication(new UsernamePasswordAuthenticationToken(principal, null));
+        OrderInfo order = new OrderInfo();
+        order.setId(5L);
+        order.setStatus(20);
+        OrderInfoMapper orders = (OrderInfoMapper) Proxy.newProxyInstance(OrderInfoMapper.class.getClassLoader(),
+                new Class<?>[]{OrderInfoMapper.class}, (proxy, method, args) -> {
+                    switch (method.getName()) {
+                        case "selectShopOrder": return owned && Long.valueOf(8L).equals(args[1]) ? order : null;
+                        case "lockOrderForFulfillment": return order;
+                        case "updateOrderInfo": update.set((OrderInfo) args[0]); return 1;
+                        default: throw new AssertionError(method.getName());
+                    }
+                });
+        IRefundRecordService refunds = (IRefundRecordService) Proxy.newProxyInstance(IRefundRecordService.class.getClassLoader(),
+                new Class<?>[]{IRefundRecordService.class}, (proxy, method, args) -> pending);
+        OrderInfoServiceImpl service = new OrderInfoServiceImpl();
+        for (String name : new String[]{"orderInfoMapper", "refundRecordService"}) {
+            Field field = OrderInfoServiceImpl.class.getDeclaredField(name);
             field.setAccessible(true);
-            field.set(controller, value);
+            field.set(service, "orderInfoMapper".equals(name) ? orders : refunds);
         }
-    }
-
-    private interface ProxyCall {
-        Object invoke(String methodName, Object[] args);
-    }
-
-    private static <T> T proxy(Class<T> type, ProxyCall call) {
-        InvocationHandler handler = (instance, method, args) -> call.invoke(method.getName(), args);
-        return type.cast(Proxy.newProxyInstance(type.getClassLoader(), new Class<?>[]{type}, handler));
+        return service;
     }
 }

@@ -1,6 +1,6 @@
 <template>
-  <el-dialog v-model="visible" title="取消订单并退款" width="600px">
-    <el-alert title="仅待发货订单可操作；确认后订单会立即取消，款项全额退回账户余额。" type="warning" :closable="false" show-icon />
+  <el-dialog v-model="visible" title="申请退款" width="min(600px, calc(100vw - 24px))">
+    <el-alert :title="order?.status === 20 ? '售后审核通过后，款项全额退回账户余额。' : '请等处理方提供退货地址，寄回商品后在订单里登记物流。'" type="warning" :closable="false" show-icon />
     <el-form ref="formRef" :model="form" :rules="rules" label-width="100px" class="refund-form">
       <el-form-item label="商品信息">
         <div class="refund-product-info">
@@ -16,8 +16,8 @@
           </div>
         </div>
       </el-form-item>
-      <el-form-item label="取消原因" prop="reason">
-        <el-select v-model="form.reason" placeholder="请选择取消原因" style="width: 100%">
+      <el-form-item label="退款原因" prop="reason">
+        <el-select v-model="form.reason" placeholder="请选择退款原因" style="width: 100%">
           <el-option label="不想要了" value="不想要了" />
           <el-option label="重量/数量/大小等描述不符" value="重量/数量/大小等描述不符" />
           <el-option label="图片/品种/口味/标签等描述不符" value="图片/品种/口味/标签等描述不符" />
@@ -31,13 +31,14 @@
           <el-option label="其他原因" value="其他原因" />
         </el-select>
       </el-form-item>
+      <el-form-item label="补充说明"><el-input v-model="form.description" type="textarea" maxlength="400" show-word-limit placeholder="可填写商品问题或退货情况" /></el-form-item>
       <el-form-item label="退款金额">
         <div class="refund-amount">¥{{ formatPrice(order?.payment) }}</div>
       </el-form-item>
     </el-form>
     <template #footer>
       <el-button @click="visible = false">返回</el-button>
-      <el-button type="danger" :loading="loading" @click="submit">确认取消并退款</el-button>
+      <el-button type="primary" :loading="loading" @click="submit">提交退款申请</el-button>
     </template>
   </el-dialog>
 </template>
@@ -53,9 +54,9 @@ const props = defineProps({
 })
 const emit = defineEmits(['update:modelValue', 'submit'])
 const formRef = ref()
-const form = reactive({ reason: '' })
+const form = reactive({ reason: '', description: '' })
 const rules = {
-  reason: [{ required: true, message: '请选择取消原因', trigger: 'change' }]
+  reason: [{ required: true, message: '请选择退款原因', trigger: 'change' }]
 }
 const visible = computed({
   get: () => props.modelValue,
@@ -63,7 +64,7 @@ const visible = computed({
 })
 
 watch(() => props.modelValue, value => {
-  if (value) form.reason = ''
+  if (value) Object.assign(form, { reason: '', description: '' })
 })
 
 const formatPrice = value => (Number(value) || 0).toFixed(2)
@@ -71,7 +72,7 @@ const submit = async () => {
   if (!formRef.value) return
   try {
     await formRef.value.validate()
-    emit('submit', form.reason)
+    emit('submit', { ...form })
   } catch {
     // Element Plus 已显示具体校验错误。
   }

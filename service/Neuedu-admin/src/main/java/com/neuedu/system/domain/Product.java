@@ -40,6 +40,12 @@ public class Product extends BaseEntity
     @Schema(title = "主键")
     private Long id;
 
+    private Integer recommendationRank;
+
+    private String descriptionText;
+
+    private String specificationsText;
+
     /** 创建人 */
     @Schema(title = "创建人")
     @Excel(name = "创建人")

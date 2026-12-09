@@ -6,6 +6,7 @@ import java.util.List;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.neuedu.common.utils.DateUtils;
 import com.neuedu.common.utils.SecurityUtils;
+import com.neuedu.common.exception.ServiceException;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import com.neuedu.system.mapper.ProductMapper;
@@ -36,6 +37,11 @@ public class ProductServiceImpl extends ServiceImpl<ProductMapper, Product> impl
     public Product selectProductById(Long id)
     {
         return productMapper.selectProductById(id);
+    }
+
+    @Override
+    public Product selectProductByIdIncludingArchived(Long id) {
+        return productMapper.selectProductByIdIncludingArchived(id);
     }
 
     /**
@@ -197,10 +203,24 @@ public class ProductServiceImpl extends ServiceImpl<ProductMapper, Product> impl
 
         // 扣减条件与更新在同一条 SQL 中执行，避免并发下单基于过期库存重复通过检查。
         int result = productMapper.updateProductStock(productId, quantity);
-        if (quantity < 0 && result == 0) {
-            throw new RuntimeException("库存不足或商品不存在");
+        if (result == 0) {
+            throw new ServiceException(quantity < 0 ? "库存不足或商品不存在" : "库存超出范围或商品不存在");
         }
         return result;
+    }
+
+    @Override
+    public void reserveProductStock(Long productId, Long quantity) {
+        if (quantity == null || quantity <= 0 || productMapper.reserveStock(productId, quantity) != 1) {
+            throw new ServiceException("商品暂不可售或库存不足，请刷新后重试");
+        }
+    }
+
+    @Override
+    public void restoreProductStock(Long productId, Long quantity) {
+        if (quantity == null || quantity <= 0 || productMapper.restoreStock(productId, quantity) != 1) {
+            throw new ServiceException("无法恢复订单商品库存，请联系平台");
+        }
     }
     /**
      * 设置商品热门状态

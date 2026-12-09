@@ -44,7 +44,7 @@ public class ProductCommentShopScoreTest {
             return defaultValue(method);
         });
         IProductService products = proxy(IProductService.class, (method, args) -> {
-            if (!"selectProductById".equals(method)) return defaultValue(method);
+            if (!"selectProductByIdIncludingArchived".equals(method)) return defaultValue(method);
             Product product = new Product();
             product.setShopId(((Long) args[0]) == 48L ? 70L : 80L);
             return product;
@@ -85,7 +85,7 @@ public class ProductCommentShopScoreTest {
             return defaultValue(method);
         });
         IProductService products = proxy(IProductService.class,
-                (method, args) -> "selectProductById".equals(method) ? product : defaultValue(method));
+                (method, args) -> "selectProductByIdIncludingArchived".equals(method) ? product : defaultValue(method));
         IShopService shops = proxy(IShopService.class, (method, args) -> {
             if ("updateShopScore".equals(method)) {
                 updatedScore[0] = (BigDecimal) args[1];

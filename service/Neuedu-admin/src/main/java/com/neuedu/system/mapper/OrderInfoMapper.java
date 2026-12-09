@@ -50,6 +50,20 @@ public interface OrderInfoMapper extends BaseMapper<OrderInfo>
      */
     public OrderInfo selectOrderInfoByOrderNo(String orderNo);
 
+    OrderInfo lockBuyerOrderById(@Param("id") Long id, @Param("userId") Long userId);
+
+    OrderInfo lockOrderForFulfillment(@Param("orderNo") String orderNo);
+
+    Long selectFulfillmentShopId(@Param("orderNo") String orderNo);
+
+    List<OrderInfo> selectUnassignedPaidOrders(@Param("orderNo") String orderNo);
+
+    boolean hasBlindBoxOrder(@Param("userId") Long userId);
+
+    List<OrderInfo> selectMerchantOrderList(OrderInfo query);
+
+    OrderInfo selectShopOrder(@Param("orderNo") String orderNo, @Param("shopId") Long shopId);
+
     /**
      * 查询用户订单列表
      *
@@ -103,14 +117,7 @@ public interface OrderInfoMapper extends BaseMapper<OrderInfo>
      */
     public int updateOrderStatus(@Param("orderNo") String orderNo, @Param("status") Integer status, @Param("statusDesc") String statusDesc);
 
-    /**
-     * 仅在订单仍处于待发货时原子取消，防止并发退款重复入账
-     */
-    public int cancelOrderForRefund(@Param("orderNo") String orderNo,
-                                    @Param("reason") String reason,
-                                    @Param("expectedStatus") Integer expectedStatus,
-                                    @Param("cancelledStatus") Integer cancelledStatus,
-                                    @Param("statusDesc") String statusDesc);
+
 
     /**
      * 取消订单

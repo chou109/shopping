@@ -135,4 +135,6 @@ public interface SysUserMapper
 
     /** 以余额增量的方式原子调整账户余额。 */
     public int adjustUserBalance(@Param("userId") Long userId, @Param("amount") BigDecimal amount);
+
+    int creditRefundBalance(@Param("userId") Long userId, @Param("amount") BigDecimal amount);
 }

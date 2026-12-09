@@ -9,10 +9,16 @@ export function getToken() {
   return Cookies.get(TokenKey)
 }
 
-export function setToken(token) {
-  return Cookies.set(TokenKey, token)
+export function getSessionClientType() {
+  return Cookies.get(`${TokenKey}-Client`) === 'merchant' ? 'merchant' : 'user'
+}
+
+export function setToken(token, clientType) {
+  Cookies.set(`${TokenKey}-Client`, clientType === 'merchant' ? 'merchant' : 'user')
+  Cookies.set(TokenKey, token)
 }
 
 export function removeToken() {
-  return Cookies.remove(TokenKey)
+  Cookies.remove(`${TokenKey}-Client`)
+  Cookies.remove(TokenKey)
 }

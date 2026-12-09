@@ -43,11 +43,6 @@ export const constantRoutes = [
     hidden: true
   },
   {
-    path: '/register',
-    component: () => import('@/views/register'),
-    hidden: true
-  },
-  {
     path: "/:pathMatch(.*)*",
     component: () => import('@/views/error/404'),
     hidden: true
@@ -68,6 +63,17 @@ export const constantRoutes = [
         name: 'Index',
         meta: { title: '首页', icon: 'dashboard', affix: true }
       }
+    ]
+  },
+  {
+    path: '/platform',
+    component: Layout,
+    redirect: '/platform/shops',
+    meta: { title: '平台运营', icon: 'shopping' },
+    children: [
+      { path: 'shops', name: 'PlatformShops', component: () => import('@/views/platform/Catalog.vue'), props: { shops: true }, meta: { title: '店铺与商家账号' } },
+      { path: 'recommendations', name: 'PlatformRecommendations', component: () => import('@/views/platform/Catalog.vue'), meta: { title: '商品推荐' } },
+      { path: 'refunds', name: 'PlatformRefunds', component: () => import('@/views/platform/Refunds.vue'), meta: { title: '平台售后' } }
     ]
   },
   {

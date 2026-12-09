@@ -21,6 +21,9 @@ public interface IProductService extends IService<Product>
      */
     public Product selectProductById(Long id);
 
+    /** 供已购商品的历史记录使用，包含归档商品。 */
+    Product selectProductByIdIncludingArchived(Long id);
+
     /**
      * 查询商品列表
      * 
@@ -113,6 +116,10 @@ public interface IProductService extends IService<Product>
      * @return 结果
      */
     public int updateProductStock(Long productId, Long quantity);
+
+    void reserveProductStock(Long productId, Long quantity);
+
+    void restoreProductStock(Long productId, Long quantity);
 
     /**
      * 设置商品热门状态

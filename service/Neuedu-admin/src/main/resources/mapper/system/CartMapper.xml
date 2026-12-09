@@ -109,7 +109,7 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
         a.end_time
         from cart c
         left join user u on c.user_id = u.id and u.delete_flag = 0
-        left join product p on c.product_id = p.product_id and p.delete_flag = 0
+        left join product p on c.product_id = p.id and p.delete_flag = 0
         left join activity a on c.activity_id = a.activity_id and a.delete_flag = 0
     </sql>
 

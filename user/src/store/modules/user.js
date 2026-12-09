@@ -56,8 +56,8 @@ const user = {
       const code = userInfo.code
       const uuid = userInfo.uuid
       return new Promise((resolve, reject) => {
-        login(username, password, code, uuid).then(res => {
-          setToken(res.token)
+        login(username, password, code, uuid, userInfo.clientType).then(res => {
+          setToken(res.token, userInfo.clientType)
           commit('SET_TOKEN', res.token)
           resolve()
         }).catch(error => {

@@ -70,10 +70,31 @@ public class OrderPaymentServiceTest {
         assertEquals(1, fixture.deductionCalls);
     }
 
+    @Test
+    public void legacyOrderWithoutSingleFulfillmentShopCannotChargeBuyer() throws Exception {
+        PaymentFixture fixture = new PaymentFixture(1, true, "100.00", "20.00");
+        fixture.fulfillmentShop = null;
+        try {
+            fixture.service.payOrder("order-1", OrderStatusConstants.PAYMENT_BALANCE);
+            fail("Expected unassigned order to be rejected");
+        } catch (RuntimeException error) {
+            assertTrue(error.getMessage().contains("无法分配"));
+        }
+        assertTrue(fixture.calls.isEmpty());
+    }
+
+    @Test
+    public void legacyZeroAmountOrderCanAdvanceWithoutDebitingBalance() throws Exception {
+        PaymentFixture fixture = new PaymentFixture(1, true, "0.00", "0.00");
+        assertEquals(1, fixture.service.payOrder("order-1", OrderStatusConstants.PAYMENT_BALANCE));
+        assertEquals(0, fixture.deductionCalls);
+    }
+
     private static class PaymentFixture {
         private final OrderInfoServiceImpl service = new OrderInfoServiceImpl();
         private final List<String> calls = new ArrayList<>();
         private int deductionCalls;
+        private Long fulfillmentShop = 8L;
 
         private PaymentFixture(int orderUpdateResult, boolean deductionSucceeds,
                                String balance, String payment) throws Exception {
@@ -87,7 +108,8 @@ public class OrderPaymentServiceTest {
             user.setBalance(new BigDecimal(balance));
 
             inject("orderInfoMapper", proxy(OrderInfoMapper.class, (method, args) -> {
-                if ("selectOrderInfoByOrderNo".equals(method)) return order;
+                if ("lockOrderForFulfillment".equals(method)) return order;
+                if ("selectFulfillmentShopId".equals(method)) return fulfillmentShop;
                 if ("payOrder".equals(method)) {
                     calls.add("claim-order");
                     return orderUpdateResult;

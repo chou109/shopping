@@ -55,7 +55,7 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
         from sys_user u
 		    left join sys_dept d on u.dept_id = d.dept_id
 		    left join sys_user_role ur on u.user_id = ur.user_id
-		    left join sys_role r on r.role_id = ur.role_id
+		    left join sys_role r on r.role_id = ur.role_id and r.del_flag = '0'
     </sql>
     
     <select id="selectUserList" parameterType="SysUser" resultMap="SysUserResult">
@@ -223,6 +223,11 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
 		set balance = ifnull(balance, 0) - #{amount}, update_time = sysdate()
 		where user_id = #{userId} and ifnull(balance, 0) &gt;= #{amount}
 	</update>
+
+    <update id="creditRefundBalance">
+        update sys_user set balance = coalesce(balance, 0) + #{amount}
+        where user_id = #{userId} and del_flag = '0'
+    </update>
 
 	<update id="adjustUserBalance">
 		update sys_user

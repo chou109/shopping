@@ -23,12 +23,14 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
         <result property="productCount"    column="product_count"    />
         <result property="followerCount"    column="follower_count"    />
         <result property="status"    column="status"    />
+        <result property="recommendationRank" column="recommendation_rank" />
+        <result property="ownerName" column="owner_name" />
     </resultMap>
 
     <sql id="selectShopVo">
         select id, create_time, update_time, create_user, update_user, delete_flag,
                user_id, shop_name, shop_logo, shop_banner, description, contact_phone,
-               contact_address, shop_score, sales_count, product_count, follower_count, status from shop
+               contact_address, shop_score, sales_count, product_count, follower_count, status, recommendation_rank from shop
     </sql>
 
     <select id="selectShopList" parameterType="Shop" resultMap="ShopResult">
@@ -63,6 +65,21 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
         where user_id = #{userId} and delete_flag = 0
         LIMIT 1
     </select>
+
+    <select id="lockShopByUserId" resultMap="ShopResult">
+        <include refid="selectShopVo"/>
+        where user_id = #{userId} and delete_flag = 0 for update
+    </select>
+
+    <select id="lockShopById" resultMap="ShopResult">
+        <include refid="selectShopVo"/>
+        where id = #{id} and delete_flag = 0 for update
+    </select>
+
+    <update id="bindOwner">
+        update shop set user_id = #{userId}, update_user = #{operatorId}, update_time = now()
+        where id = #{shopId} and delete_flag = 0
+    </update>
 
     <!-- 新增：增加店铺销量 -->
     <update id="increaseSales">
@@ -214,7 +231,7 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
         <include refid="selectShopVo"/>
         WHERE delete_flag = 0
         AND status = 1
-        ORDER BY sales_count DESC, follower_count DESC
+        ORDER BY recommendation_rank DESC, sales_count DESC, follower_count DESC, id ASC
         LIMIT #{limit}
     </select>
 
@@ -231,4 +248,27 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
         </if>
         ORDER BY sales_count DESC, create_time DESC
     </select>
+    <sql id="activeMerchantAccount">
+        shop_owner.del_flag = '0' and shop_owner.status = '0' and exists (
+            select 1 from sys_user_role ur join sys_role r on r.role_id = ur.role_id
+            where ur.user_id = shop_owner.user_id and r.role_key = 'shang' and r.status = '0' and r.del_flag = '0'
+        ) and not exists (
+            select 1 from sys_user_role ur join sys_role r on r.role_id = ur.role_id
+            where ur.user_id = shop_owner.user_id and r.role_key = 'admin' and r.status = '0' and r.del_flag = '0'
+        )
+    </sql>
+
+    <select id="selectPlatformShops" resultMap="ShopResult">
+        select s.*, shop_owner.user_name as owner_name
+        from shop s left join sys_user shop_owner on shop_owner.user_id = s.user_id
+            and <include refid="activeMerchantAccount"/>
+        where s.delete_flag = 0
+        <if test="name != null and name != ''"> and s.shop_name like concat('%', #{name}, '%')</if>
+        order by s.id
+    </select>
+
+    <update id="updateRecommendation">
+        update shop set recommendation_rank = #{rank}, update_user = #{operatorId}, update_time = now()
+        where id = #{id} and delete_flag = 0
+    </update>
 </mapper>

@@ -86,7 +86,7 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
         a.name as a_name,
         a.main_image as a_main_image
         from order_detail od
-        left join product p on od.product_id = p.product_id and p.delete_flag = 0
+        left join product p on od.product_id = p.id and p.delete_flag = 0
         left join activity a on od.activity_id = a.activity_id and a.delete_flag = 0
     </sql>
 

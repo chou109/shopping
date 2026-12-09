@@ -147,3 +147,11 @@ export function checkBlindBoxPurchase() {
     method: 'get'
   })
 }
+
+export function requestPlatformReview(orderNo) {
+  return request({ url: `/system/orderInfo/${encodeURIComponent(orderNo)}/refund/platform`, method: 'put' })
+}
+
+export function submitOrderReturnShipment(orderNo, data) {
+  return request({ url: `/system/orderInfo/${encodeURIComponent(orderNo)}/refund/return-shipment`, method: 'put', data })
+}

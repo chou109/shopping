@@ -41,7 +41,7 @@
   <el-dialog
     :model-value="logisticsVisible"
     title="物流信息"
-    width="480px"
+    width="min(480px, calc(100vw - 24px))"
     @update:model-value="emit('update:logisticsVisible', $event)"
   >
     <el-descriptions v-if="logisticsOrder" :column="1" border>
@@ -50,9 +50,12 @@
       <el-descriptions-item label="发货时间">
         {{ logisticsOrder.shipTime ? formatTime(logisticsOrder.shipTime) : '暂无发货记录' }}
       </el-descriptions-item>
+      <el-descriptions-item v-if="logisticsOrder.trackingNo" label="物流公司">{{ logisticsOrder.shippingCompany }}</el-descriptions-item>
+      <el-descriptions-item v-if="logisticsOrder.trackingNo" label="物流单号">{{ logisticsOrder.trackingNo }}</el-descriptions-item>
     </el-descriptions>
     <el-alert
-      title="暂无物流轨迹信息，商家尚未录入承运商和运单号。"
+      v-if="!logisticsOrder?.trackingNo"
+      title="商家尚未提供运单号。"
       type="info"
       :closable="false"
       show-icon

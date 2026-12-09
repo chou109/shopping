@@ -42,7 +42,7 @@ const props = defineProps({
 })
 
 const emit = defineEmits([
-  'cancel', 'pay', 'refund', 'confirm-receipt', 'logistics', 'review', 'detail', 'delete'
+  'cancel', 'pay', 'refund', 'request-platform', 'confirm-receipt', 'logistics', 'review', 'detail', 'delete'
 ])
 const actions = computed(() => getOrderActions(props.order))
 </script>

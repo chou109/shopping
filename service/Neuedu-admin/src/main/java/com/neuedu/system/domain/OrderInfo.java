@@ -154,6 +154,15 @@ public class OrderInfo extends BaseEntity
     @Excel(name = "发货时间", width = 30, dateFormat = "yyyy-MM-dd HH:mm:ss")
     private Date shipTime;
 
+    private String shippingCompany;
+
+    private String trackingNo;
+
+    @TableField(exist = false)
+    private RefundRecord refund;
+
+    private Boolean buyerHidden;
+
     /** 确认收货时间 */
     @Schema(title = "确认收货时间")
     @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss")

@@ -1,10 +1,17 @@
 package com.neuedu.web.controller.system;
 
 import java.util.List;
+import java.util.Collections;
 import java.util.Set;
+import java.util.HashSet;
+import java.util.Arrays;
+import java.util.LinkedHashMap;
+import java.util.Map;
+import org.springframework.security.access.prepost.PreAuthorize;
 
+import com.neuedu.common.core.domain.model.LoginUser;
+import com.neuedu.web.service.LoginClient;
 import com.neuedu.web.service.SysLoginService;
-import com.neuedu.web.service.SysPermissionService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -26,14 +33,15 @@ import com.neuedu.system.service.ISysMenuService;
 @RestController
 public class SysLoginController
 {
+    private static final Set<String> LEGACY_COMMERCE_MENUS = new HashSet<>(Arrays.asList(
+            "system/product/index", "system/store/index", "system/shop/index", "system/info/index",
+            "system/detail/index", "system/productDetail/index", "system/orderDetail/index", "system/record/index"));
+
     @Autowired
     private SysLoginService loginService;
 
     @Autowired
     private ISysMenuService menuService;
-
-    @Autowired
-    private SysPermissionService permissionService;
 
     /**
      * 登录方法
@@ -60,15 +68,20 @@ public class SysLoginController
     @GetMapping("getInfo")
     public AjaxResult getInfo()
     {
-        SysUser user = SecurityUtils.getLoginUser().getUser();
-        // 角色集合
-        Set<String> roles = permissionService.getRolePermission(user);
-        // 权限集合
-        Set<String> permissions = permissionService.getMenuPermission(user);
+        LoginUser session = SecurityUtils.getLoginUser();
+        LoginClient client = LoginClient.from(session.getClientType());
+        SysUser account = session.getUser();
+        Map<String, Object> profile = new LinkedHashMap<>();
+        profile.put("userId", account.getUserId());
+        profile.put("userName", account.getUserName());
+        profile.put("nickName", account.getNickName());
+        profile.put("avatar", account.getAvatar());
+        if (client == LoginClient.USER) profile.put("balance", account.getBalance());
         AjaxResult ajax = AjaxResult.success();
-        ajax.put("user", user);
-        ajax.put("roles", roles);
-        ajax.put("permissions", permissions);
+        ajax.put("user", profile);
+        ajax.put("clientType", client.getKey());
+        ajax.put("roles", Collections.singleton(client.getRole()));
+        ajax.put("permissions", session.getPermissions());
         return ajax;
     }
 
@@ -77,11 +90,24 @@ public class SysLoginController
      * 
      * @return 路由信息
      */
+    @PreAuthorize("hasAuthority('admin')")
     @GetMapping("getRouters")
     public AjaxResult getRouters()
     {
         Long userId = SecurityUtils.getUserId();
         List<SysMenu> menus = menuService.selectMenuTreeByUserId(userId);
+        removeLegacyCommerceMenus(menus);
         return AjaxResult.success(menuService.buildMenus(menus));
+    }
+    private void removeLegacyCommerceMenus(List<SysMenu> menus) {
+        menus.removeIf(menu -> {
+            if (LEGACY_COMMERCE_MENUS.contains(menu.getComponent())) return true;
+            List<SysMenu> children = menu.getChildren();
+            if (children != null && !children.isEmpty()) {
+                removeLegacyCommerceMenus(children);
+                return children.isEmpty() && "M".equals(menu.getMenuType());
+            }
+            return false;
+        });
     }
 }

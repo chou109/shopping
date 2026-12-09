@@ -32,6 +32,8 @@ public class LoginUser implements UserDetails
      */
     private String token;
 
+    private String clientType;
+
     /**
      * 登录时间
      */
@@ -100,6 +102,16 @@ public class LoginUser implements UserDetails
     public void setToken(String token)
     {
         this.token = token;
+    }
+
+    public String getClientType()
+    {
+        return clientType;
+    }
+
+    public void setClientType(String clientType)
+    {
+        this.clientType = clientType;
     }
 
     public LoginUser()

@@ -124,7 +124,7 @@ const openChat = (session) => {
     path: '/customer-service',
     query: {
       sessionId: session.sessionId,
-      receiverId: session.receiverId || session.shopUserId,
+      receiverId: session.receiverId,
       shopName: session.shopName || '客服'
     }
   })

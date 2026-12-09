@@ -29,7 +29,7 @@ import lombok.RequiredArgsConstructor;
 @RequiredArgsConstructor(onConstructor = @__(@Autowired))
 public class CustomerMessageServiceImpl extends ServiceImpl<CustomerMessageMapper, CustomerMessage> implements ICustomerMessageService
 {
-    private static final Long PLATFORM_SUPPORT_ID = 1L;
+    private static final Long PLATFORM_SUPPORT_ID = CustomerMessage.PLATFORM_SUPPORT_ID;
     private final CustomerMessageMapper customerMessageMapper;
 
     @Override
@@ -267,7 +267,8 @@ public class CustomerMessageServiceImpl extends ServiceImpl<CustomerMessageMappe
 
     @Override
     public boolean isAdminSessionOwned(String sessionId, Long adminId) {
-        return adminId == null || customerMessageMapper.existsAdminSessionForReceiver(sessionId, adminId);
+        return adminId == null ? customerMessageMapper.selectLastMessageBySessionId(sessionId) != null
+                : customerMessageMapper.existsAdminSessionForReceiver(sessionId, adminId);
     }
 
     /**

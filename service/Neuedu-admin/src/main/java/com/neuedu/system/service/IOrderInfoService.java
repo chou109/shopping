@@ -108,7 +108,7 @@ public interface IOrderInfoService extends IService<OrderInfo>
      * @param shippingInfo 物流信息
      * @return 结果
      */
-    public int shipOrder(String orderNo, Map<String, String> shippingInfo);
+    int shipOrder(String orderNo, String shippingCompany, String trackingNo, Long shopId);
 
     /**
      * 确认收货
@@ -125,28 +125,6 @@ public interface IOrderInfoService extends IService<OrderInfo>
      * @return 结果
      */
     public int completeOrder(String orderNo);
-
-    /**
-     * 申请退款
-     *
-     * @param orderNo 订单编号
-     * @param reason 退款原因
-     * @param description 退款说明
-     * @param contactPhone 联系电话
-     * @return 结果
-     */
-    public int applyRefund(String orderNo, String reason, String description, String contactPhone);
-
-    /**
-     * 处理退款
-     *
-     * @param refundNo 退款单号
-     * @param refundStatus 退款状态
-     * @param auditOpinion 审核意见
-     * @return 结果
-     */
-    public int processRefund(String refundNo, Integer refundStatus, String auditOpinion);
-
 
     /**
      * 获取订单统计信息

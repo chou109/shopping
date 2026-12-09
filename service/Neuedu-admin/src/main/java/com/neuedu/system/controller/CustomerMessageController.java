@@ -14,7 +14,7 @@ import com.neuedu.common.core.domain.AjaxResult;
 import com.neuedu.common.enums.BusinessType;
 import com.neuedu.system.domain.CustomerMessage;
 import com.neuedu.system.service.ICustomerMessageService;
-import com.neuedu.system.service.IShopService;
+import com.neuedu.web.service.LoginClient;
 import org.springframework.security.access.AccessDeniedException;
 import com.neuedu.common.core.page.TableDataInfo;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -33,7 +33,6 @@ import io.swagger.v3.oas.annotations.Operation;
 public class CustomerMessageController extends BaseController
 {
     private final ICustomerMessageService customerMessageService;
-    private final IShopService shopService;
 
     /**
      * 查询客服消息列表（管理端）
@@ -74,28 +73,26 @@ public class CustomerMessageController extends BaseController
     // ============ 用户端接口 ============
 
     /**
-     * 用户发送消息给商家
+     * 用户发送消息给平台客服
      */
-    @Operation(summary = "用户发送消息给商家")
+    @Operation(summary = "用户发送消息给平台客服")
     @PostMapping("/user/send")
     public AjaxResult userSendMessage(@RequestBody Map<String, Object> params)
     {
         Long userId = getUserId();
         String userName = getUsername();
         String content = params.get("content") instanceof String ? ((String) params.get("content")).trim() : "";
-        if (content.isEmpty()) return error("消息内容不能为空");
+        if (content.isEmpty() || content.length() > 500) return error("请输入 500 字以内的消息");
         if (Boolean.TRUE.equals(params.get("handoff"))) {
-            if (content.length() > 500) return error("咨询摘要最多 500 字");
             CustomerMessage message = customerMessageService.sendHandoff(userId, userName, content);
             return success(message);
         }
-        Integer messageType = params.get("messageType") != null ? 
-            Integer.parseInt(params.get("messageType").toString()) : CustomerMessage.MESSAGE_TYPE_TEXT;
-        Long receiverId = params.get("receiverId") != null ? 
-            Long.parseLong(params.get("receiverId").toString()) : null;
-        
+        Object receiver = params.get("receiverId");
+        if (receiver != null && !CustomerMessage.PLATFORM_SUPPORT_ID.toString().equals(receiver.toString())) {
+            return error("请在平台客服会话发送新消息");
+        }
         CustomerMessage message = customerMessageService.sendMessageToAdmin(
-            userId, userName, null, content, messageType, receiverId);
+            userId, userName, null, content, CustomerMessage.MESSAGE_TYPE_TEXT, CustomerMessage.PLATFORM_SUPPORT_ID);
         return success(message);
     }
 
@@ -154,17 +151,17 @@ public class CustomerMessageController extends BaseController
         return success(sessions);
     }
 
-    // ============ 商家端接口 ============
+    // ============ 平台客服接口 ============
 
     /**
-     * 商家回复消息给用户
+     * 平台回复消息给用户
      */
     @Operation(summary = "商家回复消息给用户")
     @PostMapping("/admin/reply")
     public AjaxResult adminReplyMessage(@RequestBody Map<String, Object> params)
     {
+        requirePlatformSupport();
         Long userId = getUserId();
-        Long adminId = requireAdminOrShopOwner();
         String sessionId = (String) params.get("sessionId");
         String content = (String) params.get("content");
         Integer messageType = params.get("messageType") != null ? 
@@ -176,7 +173,7 @@ public class CustomerMessageController extends BaseController
         if (content == null || content.trim().isEmpty()) {
             return error("消息内容不能为空");
         }
-        if (!customerMessageService.isAdminSessionOwned(sessionId, adminId)) {
+        if (!customerMessageService.isAdminSessionOwned(sessionId, null)) {
             return AjaxResult.error(403, "无权回复此客服会话");
         }
 
@@ -188,14 +185,14 @@ public class CustomerMessageController extends BaseController
     }
 
     /**
-     * 获取商家的会话列表（只获取发给当前登录商家的消息）
+     * 获取平台客服的会话列表（含历史店铺会话）
      */
     @Operation(summary = "获取商家的会话列表")
     @GetMapping("/admin/sessions")
     public AjaxResult getAdminSessions()
     {
-        Long adminId = requireAdminOrShopOwner();
-        List<Map<String, Object>> sessions = customerMessageService.getAdminSessionList(adminId);
+        requirePlatformSupport();
+        List<Map<String, Object>> sessions = customerMessageService.getAdminSessionList(null);
         return success(sessions);
     }
 
@@ -204,9 +201,9 @@ public class CustomerMessageController extends BaseController
     public AjaxResult updateHandoff(@PathVariable String sessionId, @PathVariable Long requestId,
                                     @RequestBody Map<String, String> body)
     {
-        Long receiverScope = requireAdminOrShopOwner();
+        requirePlatformSupport();
         boolean changed = customerMessageService.transitionHandoff(sessionId, requestId, body.get("state"),
-                getUserId(), receiverScope);
+                getUserId(), null);
         return changed ? success() : AjaxResult.error(409, "受理状态已更新或请求已失效，请刷新后重试");
     }
 
@@ -217,47 +214,44 @@ public class CustomerMessageController extends BaseController
     @GetMapping("/admin/session/{sessionId}")
     public AjaxResult getSessionMessages(@PathVariable String sessionId)
     {
-        Long adminId = requireAdminOrShopOwner();
-        if (!customerMessageService.isAdminSessionOwned(sessionId, adminId)) {
+        requirePlatformSupport();
+        if (!customerMessageService.isAdminSessionOwned(sessionId, null)) {
             return AjaxResult.error(403, "无权访问此客服会话");
         }
-        List<CustomerMessage> messages = customerMessageService.getAdminSessionMessages(sessionId, adminId);
+        List<CustomerMessage> messages = customerMessageService.getAdminSessionMessages(sessionId, null);
         return success(messages);
     }
 
     /**
-     * 获取商家未读消息数量
+     * 获取平台客服未读消息数量
      */
     @Operation(summary = "获取商家未读消息数量")
     @GetMapping("/admin/unread/count")
     public AjaxResult getAdminUnreadCount()
     {
-        Long adminId = requireAdminOrShopOwner();
-        Long count = customerMessageService.countUnreadByAdmin(adminId);
+        requirePlatformSupport();
+        Long count = customerMessageService.countUnreadByAdmin(null);
         return success(count);
     }
 
     /**
-     * 商家标记会话消息为已读
+     * 平台标记会话消息为已读
      */
     @Operation(summary = "商家标记会话消息为已读")
     @PutMapping("/admin/read/{sessionId}")
     public AjaxResult adminMarkAsRead(@PathVariable String sessionId)
     {
-        Long adminId = requireAdminOrShopOwner();
-        if (!customerMessageService.isAdminSessionOwned(sessionId, adminId)) {
+        requirePlatformSupport();
+        if (!customerMessageService.isAdminSessionOwned(sessionId, null)) {
             return AjaxResult.error(403, "无权操作此客服会话");
         }
-        int result = customerMessageService.markAdminSessionAsRead(sessionId, adminId);
+        int result = customerMessageService.markAdminSessionAsRead(sessionId, null);
         return success(result);
     }
 
-    private Long requireAdminOrShopOwner() {
-        Long userId = getUserId();
-        if (SecurityUtils.isAdmin(userId)) return null;
-        if (shopService.selectShopByUserId(userId) == null) {
-            throw new AccessDeniedException("仅管理员或店铺负责人可以处理客服会话");
+    private void requirePlatformSupport() {
+        if (!LoginClient.PLATFORM.getKey().equals(SecurityUtils.getLoginUser().getClientType())) {
+            throw new AccessDeniedException("仅平台客服可以处理该会话");
         }
-        return userId;
     }
 }

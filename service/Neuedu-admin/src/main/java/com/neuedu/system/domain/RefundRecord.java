@@ -99,4 +99,21 @@ public class RefundRecord extends BaseEntity
     @JsonFormat(pattern = "yyyy-MM-dd")
     @Excel(name = "退款时间", width = 30, dateFormat = "yyyy-MM-dd")
     private Date refundTime;
+
+    private Date platformRequestedAt;
+
+    private String returnInstructions;
+
+    private String returnCarrier;
+
+    private String returnTrackingNo;
+
+    @TableField(exist = false)
+    private Long shopId;
+
+    @TableField(exist = false)
+    private Boolean returnRequired;
+
+    @TableField(exist = false)
+    private Boolean platformOnly;
 }

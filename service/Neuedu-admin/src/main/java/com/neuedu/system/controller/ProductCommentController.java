@@ -256,6 +256,16 @@ public class ProductCommentController extends BaseController
         return getDataTable(list);
     }
 
+    @DeleteMapping("/my/{commentId}")
+    @PreAuthorize("hasAuthority('user')")
+    public AjaxResult removeMyComment(@PathVariable Long commentId) {
+        ProductComment comment = productCommentService.selectProductCommentByCommentId(commentId);
+        if (comment == null || !getUserId().equals(comment.getUserId())) {
+            return AjaxResult.error(403, "评论不存在或不属于当前账号");
+        }
+        return toAjax(productCommentService.deleteProductCommentByCommentIds(new Long[]{commentId}));
+    }
+
     /**
      * 获取带图片的评论
      */

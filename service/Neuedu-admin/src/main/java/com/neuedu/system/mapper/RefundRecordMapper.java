@@ -38,12 +38,24 @@ public interface RefundRecordMapper extends BaseMapper<RefundRecord>
      */
     RefundRecord selectRefundRecordByRefundNo(String refundNo);
 
+    RefundRecord selectLatestForOrder(@Param("orderNo") String orderNo, @Param("lock") boolean lock);
+
     /** 原子变更仍处于申请中/处理中的退款单，防止并发审核重复执行退款副作用。 */
     int transitionRefundStatus(@Param("refundNo") String refundNo,
                                @Param("refundStatus") Integer refundStatus,
                                @Param("refundStatusDesc") String refundStatusDesc,
                                @Param("auditOpinion") String auditOpinion,
-                               @Param("refundTime") java.util.Date refundTime);
+                               @Param("refundTime") java.util.Date refundTime,
+                               @Param("expectedStatus") Integer expectedStatus,
+                               @Param("operatorId") Long operatorId);
+
+    int requestPlatform(@Param("id") Long id, @Param("operatorId") Long operatorId);
+
+    int saveReturnInstructions(@Param("id") Long id, @Param("instructions") String instructions,
+                               @Param("operatorId") Long operatorId);
+
+    int saveReturnShipment(@Param("id") Long id, @Param("carrier") String carrier,
+                           @Param("trackingNo") String trackingNo, @Param("operatorId") Long operatorId);
 
     /**
      * 新增退款记录

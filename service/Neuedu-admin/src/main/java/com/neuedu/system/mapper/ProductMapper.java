@@ -24,6 +24,8 @@ public interface ProductMapper extends BaseMapper<Product>
      */
     public Product selectProductById(Long id);
 
+    Product selectProductByIdIncludingArchived(Long id);
+
     /**
      * 查询商品列表
      * 
@@ -117,6 +119,12 @@ public interface ProductMapper extends BaseMapper<Product>
      */
     public int updateProductStock(@Param("productId") Long productId, @Param("quantity") Long quantity);
 
+    int reserveStock(@Param("productId") Long productId, @Param("quantity") Long quantity);
+
+    int restoreStock(@Param("productId") Long productId, @Param("quantity") Long quantity);
+
+    boolean existsIncludingArchived(@Param("productId") Long productId);
+
     /**
      * 更新商品热门状态
      *
@@ -128,4 +136,7 @@ public interface ProductMapper extends BaseMapper<Product>
 
 
 
+
+    int updateRecommendation(@Param("id") Long id, @Param("hotFlag") Integer hotFlag,
+                             @Param("rank") int rank, @Param("operatorId") Long operatorId);
 }

@@ -9,6 +9,7 @@ import com.neuedu.system.service.IShopService;
 import com.neuedu.system.service.ISysUserService;
 import com.neuedu.system.constants.OrderStatusConstants;
 import com.neuedu.system.domain.OrderInfo;
+import com.neuedu.system.domain.Product;
 import com.neuedu.system.mapper.OrderInfoMapper;
 import lombok.RequiredArgsConstructor;
 
@@ -23,7 +24,6 @@ import java.util.Set;
 
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.neuedu.common.utils.DateUtils;
-import lombok.var;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import com.neuedu.system.mapper.ProductCommentMapper;
@@ -200,12 +200,6 @@ public class ProductCommentServiceImpl extends ServiceImpl<ProductCommentMapper,
             throw new ServiceException("匿名评价设置无效");
         }
 
-        // 验证商品是否存在
-        var product = productService.selectProductById(comment.getProductId());
-        if (product == null) {
-            throw new ServiceException("商品不存在");
-        }
-
         // 锁定并校验订单归属及商品明细，跨实例的同订单商品评价会在此串行处理。
         OrderInfo order = orderInfoMapper.lockOrderForProductReview(
                 userId, comment.getOrderId(), comment.getProductId());
@@ -223,6 +217,11 @@ public class ProductCommentServiceImpl extends ServiceImpl<ProductCommentMapper,
             throw new ServiceException("当前订单状态不允许评价");
         }
 
+        Product product = productService.selectProductByIdIncludingArchived(comment.getProductId());
+        if (product == null) {
+            throw new ServiceException("商品不存在");
+        }
+
         // 仅接收评价正文和匿名选项，评论层级、审核状态及计数由服务端决定。
         comment.setParentId(0L);
         comment.setLikeCount(0L);
@@ -238,8 +237,8 @@ public class ProductCommentServiceImpl extends ServiceImpl<ProductCommentMapper,
         int result = productCommentMapper.insertProductComment(comment);
 
         // 如果是根评论且审核通过，更新商品评分统计
-        if (result > 0 && comment.isRootComment() && comment.isNormal()) {
-            updateProductScoreStatistics(comment.getProductId());
+        if (result > 0 && product.getShopId() != null) {
+            updateShopAverageScore(product.getShopId());
         }
 
         return result > 0;
@@ -516,15 +515,9 @@ public class ProductCommentServiceImpl extends ServiceImpl<ProductCommentMapper,
      * 更新商品评分统计（更新到商品表和店铺表）
      */
     private void updateProductScoreStatistics(Long productId) {
-        // 获取商品信息
-        var product = productService.selectProductById(productId);
-        if (product == null) {
-            return;
-        }
-
-        Long shopId = product.getShopId();
-        if (shopId != null) {
-            updateShopAverageScore(shopId);
+        Product product = productService.selectProductByIdIncludingArchived(productId);
+        if (product != null && product.getShopId() != null) {
+            updateShopAverageScore(product.getShopId());
         }
     }
     /**

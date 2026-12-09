@@ -1,7 +1,6 @@
 // router/index.js
 import { createWebHistory, createRouter } from 'vue-router'
 import Layout from '@/layout'
-import { AppMain } from '@/layout/components'
 
 // 公共路由
 export const constantRoutes = [
@@ -51,6 +50,17 @@ export const constantRoutes = [
         name: 'Index',
         meta: { title: '首页', icon: 'dashboard', affix: true }
       }
+    ]
+  },
+  {
+    path: '/merchant',
+    component: () => import('@/views/merchant/Workspace.vue'),
+    redirect: '/merchant/products',
+    meta: { requiresAuth: true, merchant: true, hideQuickNav: true },
+    children: [
+      { path: 'products', component: () => import('@/views/merchant/Products.vue'), name: 'MerchantProducts' },
+      { path: 'orders', component: () => import('@/views/merchant/Fulfillment.vue'), name: 'MerchantOrders' },
+      { path: 'refunds', component: () => import('@/views/merchant/Fulfillment.vue'), name: 'MerchantRefunds', props: { refunds: true } }
     ]
   },
   // 逛逛页面

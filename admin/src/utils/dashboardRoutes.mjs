@@ -1,7 +1,7 @@
 const DASHBOARD_ACTION_ROUTES = Object.freeze({
-  product: '/shopping/product',
-  order: '/order/info',
-  shop: '/store/store',
+  product: '/platform/recommendations',
+  order: '/platform/refunds',
+  shop: '/platform/shops',
   user: '/system/user'
 })
 

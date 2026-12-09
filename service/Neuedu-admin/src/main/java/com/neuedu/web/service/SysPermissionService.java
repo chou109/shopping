@@ -1,6 +1,7 @@
 package com.neuedu.web.service;
 
 import java.util.HashSet;
+import java.util.Collections;
 import java.util.Set;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
@@ -21,6 +22,10 @@ public class SysPermissionService
 
     @Autowired
     private ISysMenuService menuService;
+
+    public Set<String> getSessionPermissions(SysUser user, LoginClient client) {
+        return client == LoginClient.PLATFORM ? getMenuPermission(user) : Collections.emptySet();
+    }
 
     /**
      * 获取角色数据权限

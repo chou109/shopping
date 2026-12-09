@@ -2,7 +2,7 @@
   <main class="support-page customer-service-page" :class="{ 'is-compact': compactViewport }" :style="viewportStyle">
     <SupportHeader title="人工客服">
       <template #icon><el-icon><Service /></el-icon></template>
-      <template #status>{{ shopName }}</template>
+      <template #status>{{ historicalConversation ? '历史会话' : '平台客服' }}</template>
       <template #actions>
         <RouterLink to="/user/message" class="support-link">我的消息<span v-if="unreadCount">（{{ unreadCount }}）</span></RouterLink>
         <RouterLink to="/chat" class="support-link">问逛逛</RouterLink>
@@ -15,7 +15,7 @@
       </p>
       <div ref="messageListRef" class="support-thread" @scroll.passive="trackScroll">
         <div class="support-body">
-          <section v-if="!messages.length && !loading && !messageError" class="human-welcome">
+          <section v-if="!historicalConversation && !messages.length && !loading && !messageError" class="human-welcome">
             <span class="human-icon" aria-hidden="true"><el-icon><Service /></el-icon></span>
             <h2>需要客服帮您处理什么？</h2>
             <p>可以先选一个常见问题，也可以直接描述遇到的情况。</p>
@@ -47,7 +47,10 @@
         </div>
       </div>
 
-      <footer class="human-composer">
+      <footer v-if="historicalConversation" class="human-composer">
+        <RouterLink :to="{ path: '/customer-service', query: { receiverId: 1 } }" class="support-link">前往平台客服继续咨询</RouterLink>
+      </footer>
+      <footer v-else class="human-composer">
         <button v-if="!followLatest" type="button" class="jump-button" @click="scrollToBottom(true)">↓ 回到最新</button>
         <p v-if="gogoHandoffPrefilled" class="handoff-context-note">逛逛的咨询摘要已填入，可修改后再发送。</p>
         <p v-else-if="handoffDraft" class="handoff-context-note">发送后将向平台客服提交人工咨询。</p>
@@ -107,10 +110,22 @@ let componentActive = false
 // 获取路由参数
 const receiverId = computed(() => {
   const id = typeof route.query.receiverId === 'string' ? Number(route.query.receiverId) : NaN
-  return Number.isSafeInteger(id) && id > 0 ? id : null
+  if (Number.isSafeInteger(id) && id > 0) return id
+  return typeof route.query.sessionId === 'string' && /^CS_\d+$/.test(route.query.sessionId) ? null : 1
 })
-const shopName = computed(() => typeof route.query.shopName === 'string' && route.query.shopName.trim()
-  ? route.query.shopName.trim().slice(0, 80) : '平台客服')
+const historicalConversation = computed(() => receiverId.value !== 1)
+const consultationDraft = computed(() => {
+  const fields = [
+    ['consultOrder', '订单'],
+    ['consultShop', '店铺'],
+    ['consultProduct', '商品']
+  ]
+  const context = fields.flatMap(([key, label]) => {
+    const value = route.query[key]
+    return typeof value === 'string' && value.trim() ? [`${label}：${value.trim().slice(0, 80)}`] : []
+  })
+  return context.length ? `${context.join('\n')}\n我想咨询：` : ''
+})
 
 // 快捷问题
 const quickQuestions = [
@@ -202,7 +217,7 @@ const loadUnreadCount = async () => {
 
 // 发送消息
 const sendMessage = async () => {
-  if (!inputMessage.value.trim() || sending.value || loading.value) return
+  if (historicalConversation.value || !inputMessage.value.trim() || sending.value || loading.value) return
 
   const content = inputMessage.value.trim()
   const requestReceiverId = receiverId.value
@@ -361,16 +376,17 @@ const stopRefresh = () => {
 
 onMounted(() => {
   componentActive = true
+  if (!historicalConversation.value) inputMessage.value = consultationDraft.value
   restoreGogoHandoffDraft()
   loadMessages()
   loadUnreadCount()
   startRefresh()
 })
 
-watch([receiverId, () => route.query.source], () => {
+watch([receiverId, () => route.query.source, consultationDraft], () => {
   conversationVersion += 1
   messages.value = []
-  inputMessage.value = ''
+  inputMessage.value = historicalConversation.value ? '' : consultationDraft.value
   sending.value = false
   gogoHandoffPrefilled.value = false
   followLatest.value = true

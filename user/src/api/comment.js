@@ -12,7 +12,7 @@ export function getMyComments(query) {
 // 删除评论
 export function deleteComment(commentId) {
   return request({
-    url: `/system/comment/${commentId}`,
+    url: `/system/comment/my/${commentId}`,
     method: 'delete'
   })
 }

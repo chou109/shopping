@@ -69,6 +69,13 @@ public interface ShopMapper extends BaseMapper<Shop>
      */
     Shop selectShopByUserId(@Param("userId") Long userId);
 
+    Shop lockShopByUserId(@Param("userId") Long userId);
+
+    Shop lockShopById(@Param("id") Long id);
+
+    int bindOwner(@Param("shopId") Long shopId, @Param("userId") Long userId,
+                  @Param("operatorId") Long operatorId);
+
     /**
      * 增加店铺销量
      */
@@ -113,4 +120,8 @@ public interface ShopMapper extends BaseMapper<Shop>
      * 搜索店铺
      */
     List<Shop> searchShops(@Param("keyword") String keyword, @Param("status") Integer status);
+
+    int updateRecommendation(@Param("id") Long id, @Param("rank") int rank, @Param("operatorId") Long operatorId);
+
+    List<Shop> selectPlatformShops(@Param("name") String name);
 }

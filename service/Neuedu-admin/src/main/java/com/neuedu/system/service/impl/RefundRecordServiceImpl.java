@@ -2,20 +2,22 @@ package com.neuedu.system.service.impl;
 import com.neuedu.system.constants.OrderStatusConstants;
 import com.neuedu.system.domain.OrderInfo;
 import com.neuedu.system.domain.OrderDetail;
-import com.neuedu.system.domain.Product;
-import com.neuedu.system.service.IOrderInfoService;
+import com.neuedu.system.domain.RefundReview;
+import com.neuedu.system.service.IOrderDetailService;
+import com.neuedu.system.mapper.OrderInfoMapper;
+import com.neuedu.system.mapper.ProductMapper;
+import com.neuedu.common.exception.ServiceException;
+import com.neuedu.common.utils.SecurityUtils;
+import org.springframework.security.access.AccessDeniedException;
 import com.neuedu.system.service.IProductService;
-import com.neuedu.system.service.ISysUserService;
-import lombok.RequiredArgsConstructor;
 
-import java.math.BigDecimal;
-import java.time.LocalDateTime;
-import java.time.format.DateTimeFormatter;
+import java.util.Collections;
+import java.util.Objects;
+import java.util.UUID;
 import java.util.List;
 import java.util.Date;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.neuedu.common.utils.DateUtils;
-import org.hibernate.validator.internal.util.stereotypes.Lazy;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import com.neuedu.system.mapper.RefundRecordMapper;
@@ -31,22 +33,26 @@ import org.springframework.transaction.annotation.Transactional;
  * @date 2025-12-16
  */
 @Service
-@RequiredArgsConstructor(onConstructor = @__(@Autowired))
 public class RefundRecordServiceImpl extends ServiceImpl<RefundRecordMapper, RefundRecord> implements IRefundRecordService
 {
     @Autowired
     private RefundRecordMapper refundRecordMapper;
 
-    // 使用 @Lazy 注解延迟加载，解决循环依赖
     @Autowired
-    @Lazy
-    private IOrderInfoService orderInfoService;
+    private OrderInfoMapper orders;
 
     @Autowired
-    private ISysUserService sysUserService;
-    
+    private IOrderDetailService details;
+
+    @Autowired
+    private com.neuedu.system.mapper.SysUserMapper users;
+
     @Autowired
     private IProductService productService;
+
+    @Autowired
+    private ProductMapper productMapper;
+
     /**
      * 查询退款记录
      * 
@@ -133,164 +139,235 @@ public class RefundRecordServiceImpl extends ServiceImpl<RefundRecordMapper, Ref
         return refundRecordMapper.deleteRefundRecordById(id);
     }
 
-    /**
-     * 申请退款
-     *
-     * @param orderNo 订单编号
-     * @param userId 用户ID
-     * @param refundAmount 退款金额
-     * @param refundReason 退款原因
-     * @return 结果
-     */
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public int applyRefund(String orderNo, Long userId, BigDecimal refundAmount, String refundReason)
-    {
-        // 1. 验证订单
-        OrderInfo orderInfo = orderInfoService.selectOrderInfoByOrderNo(orderNo);
-        if (orderInfo == null) {
-            throw new RuntimeException("订单不存在");
+    public int applyRefund(String orderNo, Long userId, String reason) {
+        OrderInfo order = lockBuyerOrder(orderNo, userId);
+        if (!refundableStatus(order.getStatus())) throw new ServiceException("当前订单状态不能申请退款");
+        if (refundRecordMapper.selectLatestForOrder(orderNo, true) != null || order.getRefundTime() != null) {
+            throw new ServiceException("这笔订单已有退款申请，请查看售后进度");
         }
-
-        // 验证订单是否属于该用户
-        if (!orderInfo.getUserId().equals(userId)) {
-            throw new RuntimeException("无权操作此订单");
+        if (Boolean.TRUE.equals(order.getIsBlindBox())) throw new ServiceException("盲盒订单不支持退款");
+        validatePayment(order);
+        List<OrderDetail> lines = details.selectOrderDetailByOrderNo(orderNo);
+        if (lines.isEmpty()) throw new ServiceException("订单没有商品明细");
+        if (lines.stream().anyMatch(line -> Long.valueOf(9999L).equals(line.getProductId()))) {
+            throw new ServiceException("盲盒订单不支持退款");
         }
+        return createRefund(order, reason, userId, orders.selectFulfillmentShopId(orderNo) == null);
+    }
 
-        // 验证订单状态是否可以退款（待发货或待收货）
-        if (!OrderStatusConstants.WAIT_SHIP.equals(orderInfo.getStatus())
-                && !OrderStatusConstants.WAIT_RECEIVE.equals(orderInfo.getStatus())) {
-            throw new RuntimeException("订单状态不正确，无法申请退款");
+    private int createRefund(OrderInfo order, String reason, Long operator, boolean platform) {
+        Date now = DateUtils.getNowDate();
+        RefundRecord refund = new RefundRecord();
+        refund.setRefundNo("R" + UUID.randomUUID().toString().replace("-", ""));
+        refund.setOrderNo(order.getOrderNo());
+        refund.setUserId(order.getUserId());
+        refund.setCreateUser(operator);
+        refund.setRefundAmount(order.getPayment());
+        refund.setRefundStatus(platform ? OrderStatusConstants.REFUND_PROCESSING : OrderStatusConstants.REFUND_APPLYING);
+        refund.setRefundStatusDesc(platform ? "平台处理中" : "待商家审核");
+        refund.setPlatformRequestedAt(platform ? now : null);
+        refund.setRefundReason(reason);
+        refund.setRefundType(2);
+        refund.setCreateTime(now);
+        refund.setDeleteFlag(0);
+        if (refundRecordMapper.insertRefundRecord(refund) != 1) throw new ServiceException("售后申请保存失败");
+        return 1;
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public void requestPlatform(String orderNo, Long userId) {
+        lockBuyerOrder(orderNo, userId);
+        RefundRecord refund = refundRecordMapper.selectLatestForOrder(orderNo, true);
+        if (refund == null || !userId.equals(refund.getUserId())) throw new ServiceException("没有可提交的售后申请");
+        transferToPlatform(refund, userId);
+    }
+
+    @Override
+    @Transactional
+    public void openUnassignedRefund(String orderNo, String reason) {
+        String explanation = requiredText(reason, 500, "处理原因");
+        OrderInfo order = orders.lockOrderForFulfillment(orderNo);
+        if (order == null || !OrderStatusConstants.WAIT_SHIP.equals(order.getStatus()) || order.getShipTime() != null
+                || order.getRefundTime() != null || orders.selectFulfillmentShopId(orderNo) != null) {
+            throw new ServiceException("该订单不属于未发货的归属异常售后");
         }
+        validatePayment(order);
+        Long operator = SecurityUtils.getUserId();
+        RefundRecord refund = refundRecordMapper.selectLatestForOrder(orderNo, true);
+        if (refund == null) {
+            createRefund(order, explanation, operator, true);
+        } else {
+            if (!Objects.equals(order.getUserId(), refund.getUserId())) throw new ServiceException("售后归属需要人工核对");
+            transferToPlatform(refund, operator);
+        }
+    }
 
-        // 检查订单中是否包含盲盒商品
-        if (orderInfo.getOrderDetails() != null) {
-            for (OrderDetail detail : orderInfo.getOrderDetails()) {
-                if (detail.getProductId() != null) {
-                    Product product = productService.selectProductById(detail.getProductId());
-                    if (product != null && Integer.valueOf(1).equals(product.getIsBlindBox())) {
-                        throw new RuntimeException("盲盒商品不支持退款");
-                    }
+    private void transferToPlatform(RefundRecord refund, Long operator) {
+        if (refund.getPlatformRequestedAt() != null && pending(refund)) return;
+        if (refundRecordMapper.requestPlatform(refund.getId(), operator) != 1) {
+            throw new ServiceException("此申请当前无法提交平台处理");
+        }
+    }
+
+    @Override
+    @Transactional
+    public int provideReturnInstructions(String refundNo, String instructions, Long shopId) {
+        String text = requiredText(instructions, 500, "退货地址和说明");
+        OrderInfo order = lockReviewOrder(refundNo, shopId);
+        RefundRecord refund = activeReview(order, refundNo, shopId);
+        if (!requiresReturn(order) || refund.getReturnTrackingNo() != null) {
+            throw new ServiceException("当前售后无法修改退货地址和说明");
+        }
+        return refundRecordMapper.saveReturnInstructions(refund.getId(), text, SecurityUtils.getUserId());
+    }
+
+    @Override
+    @Transactional
+    public int recordReturnShipment(String orderNo, Long userId, String carrier, String trackingNo) {
+        String company = requiredText(carrier, 60, "退货物流公司");
+        String tracking = trackingNo == null ? "" : trackingNo.trim();
+        if (!tracking.matches("[A-Za-z0-9-]{1,80}")) throw new ServiceException("请填写有效的退货物流单号");
+        OrderInfo order = lockBuyerOrder(orderNo, userId);
+        RefundRecord refund = refundRecordMapper.selectLatestForOrder(orderNo, true);
+        if (!pending(refund) || !userId.equals(refund.getUserId()) || !requiresReturn(order)
+                || refund.getReturnInstructions() == null) {
+            throw new ServiceException("请等待客服提供退货地址后再填写物流");
+        }
+        return refundRecordMapper.saveReturnShipment(refund.getId(), company, tracking, userId);
+    }
+
+    @Override
+    public boolean hasPendingRefund(String orderNo) {
+        return pending(refundRecordMapper.selectLatestForOrder(orderNo, true));
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public int processRefund(String refundNo, RefundReview review, Long shopId) {
+        Integer status = review.getStatus();
+        boolean approve = OrderStatusConstants.REFUND_SUCCESS.equals(status);
+        if (!approve && !OrderStatusConstants.REFUND_REJECTED.equals(status)) {
+            throw new ServiceException("请选择同意或拒绝退款");
+        }
+        String opinion = review.getOpinion() == null ? "" : review.getOpinion().trim();
+        if (opinion.length() > 500 || ((!approve || shopId == null) && opinion.isEmpty())) {
+            throw new ServiceException("请填写 500 字以内的处理说明");
+        }
+        OrderInfo order = lockReviewOrder(refundNo, shopId);
+        RefundRecord refund = activeReview(order, refundNo, shopId);
+        List<OrderDetail> lines = Collections.emptyList();
+        boolean unassigned = false;
+        if (approve) {
+            validatePayment(order);
+            // Older versions marked the order cancelled at application time.
+            boolean legacyCancelled = OrderStatusConstants.CANCELLED.equals(order.getStatus())
+                    && order.getCancelTime() == null && order.getRefundAmount() != null;
+            if ((!refundableStatus(order.getStatus()) && !legacyCancelled) || order.getRefundTime() != null
+                    || refund.getRefundAmount() == null || refund.getRefundAmount().compareTo(order.getPayment()) != 0) {
+                throw new ServiceException("订单无法执行全额退款");
+            }
+            if (requiresReturn(order)) {
+                if (!review.isReturned() || refund.getReturnTrackingNo() == null) {
+                    throw new ServiceException("请在买家登记退货物流且实物退回后确认退款");
+                }
+                if (!Objects.equals(refund.getReturnTrackingNo(), review.getReturnTrackingNo())
+                        || !Objects.equals(refund.getReturnCarrier(), review.getReturnCarrier())) {
+                    throw new ServiceException("退货物流已变化，请刷新后重新核实");
                 }
             }
+            lines = details.selectOrderDetailByOrderNo(order.getOrderNo());
+            unassigned = shopId == null && orders.selectFulfillmentShopId(order.getOrderNo()) == null;
+            if (lines.isEmpty() && !unassigned) throw new ServiceException("订单没有商品明细");
         }
-
-        // 验证退款金额
-        if (refundAmount.compareTo(orderInfo.getPayment()) > 0) {
-            throw new RuntimeException("退款金额不能超过订单金额");
+        Long operator = SecurityUtils.getUserId();
+        Date refundTime = approve ? DateUtils.getNowDate() : null;
+        int changed = refundRecordMapper.transitionRefundStatus(refundNo, status,
+                OrderStatusConstants.getRefundStatusDesc(status), opinion, refundTime, refund.getRefundStatus(), operator);
+        if (changed != 1) throw new ServiceException("售后状态已变化，请刷新后重试");
+        if (approve) {
+            OrderInfo change = new OrderInfo();
+            change.setId(order.getId());
+            change.setStatus(OrderStatusConstants.CANCELLED);
+            change.setStatusDesc("已退款");
+            change.setRefundTime(refundTime);
+            change.setRefundAmount(refund.getRefundAmount());
+            change.setRefundReason(refund.getRefundReason());
+            change.setUpdateTime(refundTime);
+            change.setUpdateUser(operator);
+            if (orders.updateOrderInfo(change) != 1) throw new ServiceException("订单退款状态保存失败");
+            for (OrderDetail line : lines) {
+                // An old unassigned order can reference a product row that no longer exists.
+                if (!unassigned || productMapper.existsIncludingArchived(line.getProductId())) {
+                    productService.restoreProductStock(line.getProductId(), line.getQuantity());
+                }
+            }
+            if (refund.getRefundAmount().signum() > 0
+                    && users.creditRefundBalance(order.getUserId(), refund.getRefundAmount()) != 1) {
+                throw new ServiceException("退款入账失败，请重试或联系平台");
+            }
         }
-
-        // 2. 生成退款单号
-        String refundNo = generateRefundNo();
-
-        // 3. 创建退款记录
-        RefundRecord refundRecord = new RefundRecord();
-        refundRecord.setRefundNo(refundNo);
-        refundRecord.setOrderNo(orderNo);
-        refundRecord.setUserId(userId);
-        refundRecord.setRefundAmount(refundAmount);
-        refundRecord.setRefundStatus(OrderStatusConstants.REFUND_APPLYING);
-        refundRecord.setRefundStatusDesc(OrderStatusConstants.getRefundStatusDesc(OrderStatusConstants.REFUND_APPLYING));
-        refundRecord.setRefundReason(refundReason);
-        refundRecord.setDeleteFlag(0);
-        refundRecord.setCreateTime(DateUtils.getNowDate());
-
-        int result = refundRecordMapper.insertRefundRecord(refundRecord);
-
-
-        // 4. 更新订单状态为已取消
-        if (result > 0) {
-            orderInfo.setStatus(OrderStatusConstants.CANCELLED);
-            orderInfo.setStatusDesc(OrderStatusConstants.getOrderStatusDesc(OrderStatusConstants.CANCELLED));
-            orderInfo.setRefundAmount(refundAmount);
-            orderInfo.setRefundReason(refundReason);
-            orderInfo.setUpdateTime(DateUtils.getNowDate());
-            orderInfoService.updateOrderInfo(orderInfo);
-        }
-
-        return result;
+        return changed;
     }
 
-    /**
-     * 处理退款
-     *
-     * @param refundNo 退款单号
-     * @param refundStatus 退款状态
-     * @param auditOpinion 审核意见
-     * @return 结果
-     */
-    @Override
-    @Transactional(rollbackFor = Exception.class)
-    public int processRefund(String refundNo, Integer refundStatus, String auditOpinion)
-    {
-        if (refundNo == null || refundNo.trim().isEmpty()) {
-            throw new RuntimeException("退款单号不能为空");
+    private OrderInfo lockReviewOrder(String refundNo, Long shopId) {
+        RefundRecord candidate = refundRecordMapper.selectRefundRecordByRefundNo(refundNo);
+        if (candidate == null || (shopId == null && candidate.getPlatformRequestedAt() == null)
+                || (shopId != null && orders.selectShopOrder(candidate.getOrderNo(), shopId) == null)) {
+            throw new AccessDeniedException("售后申请不存在或不在当前处理范围");
         }
-        if (!OrderStatusConstants.REFUND_PROCESSING.equals(refundStatus)
-                && !OrderStatusConstants.REFUND_SUCCESS.equals(refundStatus)
-                && !OrderStatusConstants.REFUND_FAILED.equals(refundStatus)
-                && !OrderStatusConstants.REFUND_REJECTED.equals(refundStatus)) {
-            throw new RuntimeException("退款状态不合法");
-        }
-
-        // 1. 获取退款记录
-        RefundRecord refundRecord = refundRecordMapper.selectRefundRecordByRefundNo(refundNo);
-        if (refundRecord == null) {
-            throw new RuntimeException("退款记录不存在");
-        }
-
-        OrderInfo orderInfo = null;
-        if (OrderStatusConstants.REFUND_SUCCESS.equals(refundStatus)) {
-            orderInfo = orderInfoService.selectOrderInfoByOrderNo(refundRecord.getOrderNo());
-            if (orderInfo == null) {
-                throw new RuntimeException("退款订单不存在");
-            }
-            if (!OrderStatusConstants.PAYMENT_BALANCE.equals(orderInfo.getPaymentType())) {
-                throw new RuntimeException("当前仅支持余额支付订单退款，尚未接入原路退款");
-            }
-            if (refundRecord.getRefundAmount() == null || orderInfo.getPayment() == null
-                    || refundRecord.getRefundAmount().compareTo(orderInfo.getPayment()) != 0) {
-                throw new RuntimeException("当前订单仅支持全额退款");
-            }
-            if (orderInfo.getOrderDetails() == null || orderInfo.getOrderDetails().isEmpty()) {
-                throw new RuntimeException("订单没有明细，无法恢复库存");
-            }
-        }
-
-        Date refundTime = OrderStatusConstants.REFUND_SUCCESS.equals(refundStatus)
-            ? DateUtils.getNowDate() : null;
-        int transitioned = refundRecordMapper.transitionRefundStatus(
-            refundNo, refundStatus, OrderStatusConstants.getRefundStatusDesc(refundStatus), auditOpinion, refundTime);
-        if (transitioned == 0) {
-            throw new RuntimeException("退款单已处理，请刷新后重试");
-        }
-
-        // 只有成功取得状态迁移的事务可执行余额和库存副作用。
-        if (OrderStatusConstants.REFUND_SUCCESS.equals(refundStatus)) {
-            orderInfo.setStatus(OrderStatusConstants.CANCELLED);
-            orderInfo.setStatusDesc(OrderStatusConstants.getOrderStatusDesc(OrderStatusConstants.CANCELLED));
-            orderInfo.setRefundTime(DateUtils.getNowDate());
-            orderInfo.setUpdateTime(DateUtils.getNowDate());
-            orderInfoService.updateOrderInfo(orderInfo);
-
-            for (OrderDetail detail : orderInfo.getOrderDetails()) {
-                productService.updateProductStock(detail.getProductId(), Long.valueOf(detail.getQuantity()));
-            }
-
-            sysUserService.updateUserBalance(orderInfo.getUserId(), refundRecord.getRefundAmount());
-        }
-
-        return transitioned;
+        OrderInfo order = orders.lockOrderForFulfillment(candidate.getOrderNo());
+        if (order == null) throw new ServiceException("订单状态已变化，请刷新后重试");
+        return order;
     }
 
-    /**
-     * 生成退款单号
-     */
-    private String generateRefundNo() {
-        // 格式：R + 年月日时分秒 + 6位随机数
-        DateTimeFormatter formatter = DateTimeFormatter.ofPattern("yyyyMMddHHmmss");
-        String timeStr = LocalDateTime.now().format(formatter);
-        String randomStr = String.format("%06d", (int)(Math.random() * 1000000));
-        return "R" + timeStr + randomStr;
+    private RefundRecord activeReview(OrderInfo order, String refundNo, Long shopId) {
+        RefundRecord refund = refundRecordMapper.selectLatestForOrder(order.getOrderNo(), true);
+        if (!pending(refund) || !refundNo.equals(refund.getRefundNo())
+                || !Objects.equals(order.getUserId(), refund.getUserId())) {
+            throw new ServiceException("售后状态已变化，请刷新后重试");
+        }
+        if ((shopId == null) != (refund.getPlatformRequestedAt() != null)) {
+            throw new AccessDeniedException("售后申请已转交其他处理方");
+        }
+        return refund;
+    }
+
+    private static boolean requiresReturn(OrderInfo order) {
+        return order.getShipTime() != null || OrderStatusConstants.WAIT_RECEIVE.equals(order.getStatus())
+                || OrderStatusConstants.WAIT_REVIEW.equals(order.getStatus()) || OrderStatusConstants.COMPLETED.equals(order.getStatus());
+    }
+
+    private static String requiredText(String value, int max, String label) {
+        String text = value == null ? "" : value.trim();
+        if (text.isEmpty() || text.length() > max) throw new ServiceException("请填写 " + max + " 字以内的" + label);
+        return text;
+    }
+
+    private OrderInfo lockBuyerOrder(String orderNo, Long userId) {
+        OrderInfo order = orders.lockOrderForFulfillment(orderNo);
+        if (order == null || Boolean.TRUE.equals(order.getBuyerHidden()) || userId == null || !userId.equals(order.getUserId())) {
+            throw new AccessDeniedException("订单不存在或不属于当前账号");
+        }
+        return order;
+    }
+
+    private static void validatePayment(OrderInfo order) {
+        if (!OrderStatusConstants.PAYMENT_BALANCE.equals(order.getPaymentType())
+                || order.getPayment() == null || order.getPayment().signum() < 0) {
+            throw new ServiceException("暂只支持余额支付订单全额退款");
+        }
+    }
+
+    private static boolean refundableStatus(Integer status) {
+        return OrderStatusConstants.WAIT_SHIP.equals(status) || OrderStatusConstants.WAIT_RECEIVE.equals(status)
+                || OrderStatusConstants.WAIT_REVIEW.equals(status) || OrderStatusConstants.COMPLETED.equals(status);
+    }
+
+    private static boolean pending(RefundRecord refund) {
+        return refund != null && (OrderStatusConstants.REFUND_APPLYING.equals(refund.getRefundStatus())
+                || OrderStatusConstants.REFUND_PROCESSING.equals(refund.getRefundStatus()));
     }
 }

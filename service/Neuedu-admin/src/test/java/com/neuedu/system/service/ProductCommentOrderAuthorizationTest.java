@@ -75,7 +75,7 @@ public class ProductCommentOrderAuthorizationTest {
     }
 
     @Test
-    public void createsReviewForOwnedProductOnReviewEligibleOrder() {
+    public void createsReviewForArchivedProductOnOwnedOrder() {
         authenticate(42L);
         ProductComment submitted = comment();
         submitted.setParentId(123L);
@@ -147,9 +147,11 @@ public class ProductCommentOrderAuthorizationTest {
 
     private static ProductCommentServiceImpl service(OrderInfo lockedOrder, ProductCommentCall commentCall) {
         ProductCommentMapper comments = proxy(ProductCommentMapper.class, (method, args) -> commentCall.invoke(method, args));
+        Product archivedProduct = new Product();
+        archivedProduct.setDeleteFlag(1);
         ProductCommentServiceImpl service = new ProductCommentServiceImpl(comments,
                 proxy(com.neuedu.system.service.IProductService.class, (method, args) ->
-                        "selectProductById".equals(method) ? new Product() : defaultValue(method)), null);
+                        "selectProductByIdIncludingArchived".equals(method) ? archivedProduct : defaultValue(method)), null);
         OrderInfoMapper orders = proxy(OrderInfoMapper.class, (method, args) ->
                 "lockOrderForProductReview".equals(method) ? lockedOrder : defaultValue(method));
         try {

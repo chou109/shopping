@@ -37,6 +37,12 @@ public class AIChatWebSocket {
             ChatRequest request = mapper.readValue(message, ChatRequest.class);
             String question = request.getQuestion() == null ? "" : request.getQuestion().trim();
             LoginUser loginUser = tokenService == null ? null : tokenService.getLoginUserFromToken(request.getToken());
+            if (request.getToken() != null && !request.getToken().isEmpty()
+                    && (loginUser == null || !"user".equals(loginUser.getClientType()))) {
+                send(session, "error", "请使用消费者账号登录逛逛。");
+                send(session, "end", "");
+                return;
+            }
             Long userId = loginUser == null ? null : loginUser.getUserId();
             if ("clear".equals(request.getAction())) {
                 ChatState state = stateFor(session, userId);

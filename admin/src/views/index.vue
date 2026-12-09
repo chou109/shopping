@@ -19,8 +19,8 @@
               <h2 class="greeting">{{ getGreeting() }}，{{ userInfo.name }}，欢迎回来！</h2>
               <p class="user-role">{{ userInfo.position }} | {{ userInfo.dept }}</p>
               <p class="role-badge" v-if="statistics.role">
-                <el-tag :type="statistics.role === 'admin' ? 'danger' : 'success'" size="small">
-                  {{ statistics.role === 'admin' ? '超级管理员' : '商家' }}
+                <el-tag type="danger" size="small">
+                  平台管理员
                 </el-tag>
                 <span v-if="statistics.shopName" class="shop-name">{{ statistics.shopName }}</span>
               </p>
@@ -29,17 +29,17 @@
           <div class="quick-actions">
             <el-button type="primary" @click="handleAction('product')">
               <el-icon><ShoppingCart /></el-icon>
-              商品管理
+              商品推荐
             </el-button>
             <el-button @click="handleAction('order')">
               <el-icon><List /></el-icon>
-              订单管理
+              平台售后
             </el-button>
-            <el-button v-if="userStore.userId === 1" @click="handleAction('shop')">
+            <el-button @click="handleAction('shop')">
               <el-icon><Shop /></el-icon>
               店铺管理
             </el-button>
-            <el-button v-if="userStore.userId === 1" @click="handleAction('user')">
+            <el-button v-hasPermi="['system:user:list']" @click="handleAction('user')">
               <el-icon><User /></el-icon>
               用户管理
             </el-button>
@@ -155,7 +155,7 @@
             <template #header>
               <div class="card-header">
                 <h3>最新订单</h3>
-                <el-button type="primary" link @click="handleAction('order')">查看全部</el-button>
+                <el-button type="primary" link @click="handleAction('order')">平台售后</el-button>
               </div>
             </template>
             <div class="orders-list" v-loading="loading.recentOrders">
@@ -257,14 +257,14 @@ const userInfo = computed(() => {
   return {
     name: userStore.name || '用户',
     avatar: userStore.avatar || '',
-    position: userStore.roles?.includes('admin') ? '系统管理员' : '商家用户',
+    position: '平台管理员',
     dept: '运营部门'
   }
 })
 
 // 页面标题
 const pageTitle = computed(() => {
-  return statistics.value.role === 'admin' ? '管理员控制台' : '商家工作台'
+  return '平台管理控制台'
 })
 
 // 统计数据
@@ -619,8 +619,6 @@ const handleAction = (type) => {
 }
 
 // 跳转
-const gotoProducts = () => router.push('/system/product')
-const gotoOrders = () => router.push('/system/info')
 
 // 窗口大小调整
 const handleResize = () => {

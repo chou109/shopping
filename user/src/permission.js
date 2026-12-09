@@ -1,45 +1,38 @@
 import router from './router'
 import store from './store'
-// import {Message} from 'element-ui'
 import NProgress from 'nprogress'
 import 'nprogress/nprogress.css'
 import { getToken } from '@/utils/auth'
-import { registerAccessRoutes, requiresAuthentication } from '@/router/access.mjs'
+import { requiresAuthentication } from '@/router/access.mjs'
 
 NProgress.configure({ showSpinner: false })
 
-router.beforeEach((to, from, next) => {
-  NProgress.start()
-  if (getToken()) {
-    if (to.path === '/login') {
-      next({ path: '/index' })
-      NProgress.done()
-    } else {
-      if (store.getters.roles.length === 0) {
-        store.dispatch('GetInfo').then(res => {
-          return store.dispatch('GenerateRoutes', { roles: res.roles })
-        }).then(accessRoutes => {
-            registerAccessRoutes(router, accessRoutes)
-            next({ ...to, replace: true })
-        }).catch(() => {
-          store.dispatch('LogOut').then(() => {
-            next({ path: '/login', query: { redirect: to.fullPath }, replace: true })
-          }, () => {
-            next({ path: '/login', query: { redirect: to.fullPath }, replace: true })
-          })
-        })
-      } else {
-        next()
-      }
-    }
-  } else if (requiresAuthentication(to)) {
-    next({ path: '/login', query: { redirect: to.fullPath } })
-    NProgress.done()
-  } else {
-    next()
+function loginFor(route) {
+  return {
+    path: '/login',
+    query: { redirect: route.fullPath, ...(route.meta.merchant ? { role: 'merchant' } : {}) },
+    replace: true
   }
+}
+
+router.beforeEach(async to => {
+  NProgress.start()
+  if (!getToken()) return requiresAuthentication(to) ? loginFor(to) : true
+
+  if (store.getters.roles.length === 0) {
+    try {
+      await store.dispatch('GetInfo')
+    } catch {
+      await store.dispatch('FedLogOut')
+      return requiresAuthentication(to) ? loginFor(to) : true
+    }
+  }
+
+  const merchant = store.getters.roles.includes('shang')
+  if (merchant && !to.meta.merchant) return { path: '/merchant/products' }
+  if (!merchant && to.meta.merchant) return { path: '/401' }
+  if (to.path === '/login' || to.path === '/register') return { path: '/index' }
+  return true
 })
 
-router.afterEach(() => {
-  NProgress.done()
-})
+router.afterEach(() => NProgress.done())

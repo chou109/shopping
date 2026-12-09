@@ -4,7 +4,7 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
 "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.neuedu.system.mapper.OrderInfoMapper">
     
-    <resultMap type="OrderInfo" id="OrderInfoResult">
+    <resultMap type="OrderInfo" id="OrderInfoRow">
         <result property="id"    column="id"    />
         <result property="createTime"    column="create_time"    />
         <result property="updateTime"    column="update_time"    />
@@ -30,6 +30,8 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
         <result property="userId"    column="user_id"    />
         <result property="expireTime"    column="expire_time"    />
         <result property="shipTime"    column="ship_time"    />
+        <result property="shippingCompany" column="shipping_company" />
+        <result property="trackingNo" column="tracking_no" />
         <result property="receiveTime"    column="receive_time"    />
         <result property="cancelTime"    column="cancel_time"    />
         <result property="cancelReason"    column="cancel_reason"    />
@@ -37,6 +39,21 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
         <result property="refundTime"    column="refund_time"    />
         <result property="refundReason"    column="refund_reason"    />
         <result property="isBlindBox"    column="is_blind_box"    />
+        <result property="buyerHidden" column="buyer_hidden" />
+    </resultMap>
+
+    <resultMap type="OrderInfo" id="OrderInfoResult" extends="OrderInfoRow">
+        <association property="refund" javaType="RefundRecord" notNullColumn="latest_refund_id">
+            <id property="id" column="latest_refund_id" />
+            <result property="refundNo" column="latest_refund_no" />
+            <result property="refundStatus" column="latest_refund_status" />
+            <result property="refundStatusDesc" column="latest_refund_desc" />
+            <result property="auditOpinion" column="latest_refund_opinion" />
+            <result property="platformRequestedAt" column="latest_refund_platform_at" />
+            <result property="returnInstructions" column="latest_refund_return_instructions" />
+            <result property="returnCarrier" column="latest_refund_return_carrier" />
+            <result property="returnTrackingNo" column="latest_refund_return_tracking_no" />
+        </association>
         <!-- 关联用户信息 -->
         <association property="user" javaType="User">
             <id property="id" column="user_id" />
@@ -87,6 +104,8 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
         oi.postal_code,
         oi.user_id,
         oi.ship_time,
+        oi.shipping_company,
+        oi.tracking_no,
         oi.receive_time,
         oi.cancel_time,
         oi.cancel_reason,
@@ -94,6 +113,13 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
         oi.refund_time,
         oi.refund_reason,
         oi.is_blind_box,
+        oi.buyer_hidden,
+        rr.id as latest_refund_id, rr.refund_no as latest_refund_no, rr.refund_status as latest_refund_status,
+        rr.refund_status_desc as latest_refund_desc, rr.audit_opinion as latest_refund_opinion,
+        rr.platform_requested_at as latest_refund_platform_at,
+        rr.return_instructions as latest_refund_return_instructions,
+        rr.return_carrier as latest_refund_return_carrier,
+        rr.return_tracking_no as latest_refund_return_tracking_no,
         <!-- 用户信息 -->
         u.user_name,
         u.nickname,
@@ -108,6 +134,10 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
         ua.street as ua_street,
         ua.postal_code as ua_postal_code
         from order_info oi
+        left join refund_record rr on rr.id = (
+            select latest.id from refund_record latest where latest.order_no = oi.order_no and latest.delete_flag = 0
+            order by latest.id desc limit 1
+        )
         left join user u on oi.user_id = u.id and u.delete_flag = 0
         left join user_address ua on oi.address_id = ua.address_id and ua.delete_flag = 0
     </sql>
@@ -123,24 +153,87 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
         <if test="receivePhone != null  and receivePhone != ''"> and oi.receive_phone = #{receivePhone}</if>
         <if test="createTime != null "> and date(oi.create_time) = date(#{createTime})</if>
         <if test="shopId != null">
-            and exists (
-                select 1
-                from order_detail od
-                inner join product p on p.product_id = od.product_id and p.delete_flag = 0
-                where od.order_no = oi.order_no
-                  and od.delete_flag = 0
-                  and p.shop_id = #{shopId}
-            )
-            and not exists (
-                select 1
-                from order_detail od
-                left join product p on p.product_id = od.product_id and p.delete_flag = 0
-                where od.order_no = oi.order_no
-                  and od.delete_flag = 0
-                  and (p.product_id is null or p.shop_id &lt;&gt; #{shopId})
-            )
+            <include refid="merchantOrderScope"/>
         </if>
     </sql>
+
+    <!-- All active lines must point to one shop with a merchant who can sign in. -->
+    <sql id="orderFulfillmentShop">
+        (select case when count(*) = count(shop_owner.user_id) and min(s.id) = max(s.id) then min(s.id) end
+            from order_detail od
+            left join product p on p.id = od.product_id
+            left join shop s on s.id = p.shop_id and s.delete_flag = 0
+            left join sys_user shop_owner on shop_owner.user_id = s.user_id
+                and <include refid="com.neuedu.system.mapper.ShopMapper.activeMerchantAccount"/>
+            where od.order_no = oi.order_no and od.delete_flag = 0
+        )
+    </sql>
+
+    <sql id="orderShopScope">
+        and <include refid="com.neuedu.system.mapper.OrderInfoMapper.orderFulfillmentShop"/> = #{shopId}
+    </sql>
+
+    <sql id="merchantOrderScope">
+        and (oi.status in (20, 30, 40, 50) or (
+            oi.status = 60 and (oi.payment_time is not null or oi.ship_time is not null or oi.refund_time is not null)
+        ))
+        <include refid="orderShopScope"/>
+    </sql>
+
+    <select id="selectFulfillmentShopId" resultType="java.lang.Long">
+        select <include refid="orderFulfillmentShop"/>
+        from order_info oi where oi.order_no = #{orderNo} and oi.delete_flag = 0
+    </select>
+
+    <select id="selectUnassignedPaidOrders" resultMap="OrderInfoRow">
+        select oi.id, oi.order_no, oi.payment, oi.payment_time
+        from order_info oi
+        where oi.delete_flag = 0 and oi.status = 20 and oi.payment_type = 4 and oi.ship_time is null
+          and oi.payment >= 0 and oi.refund_time is null
+          and <include refid="orderFulfillmentShop"/> is null
+          and not exists (
+            select 1 from refund_record rr where rr.order_no = oi.order_no and rr.delete_flag = 0
+                and (rr.platform_requested_at is not null or rr.refund_status = 3)
+          )
+        <if test="orderNo != null and orderNo != ''">and oi.order_no = #{orderNo}</if>
+        order by oi.payment_time desc, oi.id desc
+    </select>
+
+    <select id="hasBlindBoxOrder" resultType="boolean">
+        select exists (
+            select 1 from order_info oi where oi.user_id = #{userId} and oi.delete_flag = 0
+              and (oi.is_blind_box = 1 or exists (
+                  select 1 from order_detail od where od.order_no = oi.order_no and od.delete_flag = 0 and od.product_id = 9999
+              ))
+        )
+    </select>
+
+    <select id="selectMerchantOrderList" resultMap="OrderInfoResult">
+        select oi.id, oi.order_no, oi.create_time, oi.status, oi.status_desc, oi.payment,
+               rr.id as latest_refund_id, rr.refund_status as latest_refund_status,
+               rr.refund_status_desc as latest_refund_desc
+        from order_info oi
+        left join refund_record rr on rr.id = (
+            select latest.id from refund_record latest where latest.order_no = oi.order_no and latest.delete_flag = 0
+            order by latest.id desc limit 1
+        )
+        <include refid="baseWhereClause"/>
+        order by oi.create_time desc, oi.id desc
+    </select>
+
+    <select id="selectShopOrder" resultMap="OrderInfoResult">
+        <include refid="selectOrderInfoVo"/>
+        where oi.order_no = #{orderNo} and oi.delete_flag = 0
+        <include refid="merchantOrderScope"/>
+    </select>
+
+    <select id="lockBuyerOrderById" resultMap="OrderInfoRow">
+        select * from order_info where id = #{id} and user_id = #{userId} and delete_flag = 0 and buyer_hidden = 0 for update
+    </select>
+
+    <select id="lockOrderForFulfillment" resultMap="OrderInfoRow">
+        select * from order_info where order_no = #{orderNo} and delete_flag = 0 for update
+    </select>
 
     <!-- 根据订单编号查询订单 -->
     <select id="selectOrderInfoByOrderNo" parameterType="String" resultMap="OrderInfoResult">
@@ -149,7 +242,7 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
     </select>
 
     <!-- 评价时锁定订单行，校验归属、商品明细并串行化同一订单商品的重复提交。 -->
-    <select id="lockOrderForProductReview" resultMap="OrderInfoResult">
+    <select id="lockOrderForProductReview" resultMap="OrderInfoRow">
         select oi.id, oi.order_no, oi.user_id, oi.status
         from order_info oi
         where oi.id = #{orderId}
@@ -165,7 +258,7 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
         for update
     </select>
 
-    <select id="lockOrderForCompletion" resultMap="OrderInfoResult">
+    <select id="lockOrderForCompletion" resultMap="OrderInfoRow">
         select oi.id, oi.order_no, oi.user_id, oi.status
         from order_info oi
         where oi.order_no = #{orderNo}
@@ -174,22 +267,10 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
         for update
     </select>
 
-    <!-- 原子完成退款取消，只有一个并发请求能从待发货变为已取消 -->
-    <update id="cancelOrderForRefund">
-        update order_info
-        set status = #{cancelledStatus},
-            status_desc = #{statusDesc},
-            cancel_reason = #{reason},
-            update_time = now()
-        where order_no = #{orderNo}
-          and status = #{expectedStatus}
-          and delete_flag = 0
-    </update>
-
     <!-- 查询用户订单列表 -->
     <select id="selectOrderListByUserId" resultMap="OrderInfoResult">
         <include refid="selectOrderInfoVo"/>
-        where oi.user_id = #{userId} and oi.delete_flag = 0
+        where oi.user_id = #{userId} and oi.delete_flag = 0 and oi.buyer_hidden = 0
         <if test="status != null"> and oi.status = #{status}</if>
         order by oi.create_time desc
     </select>
@@ -307,6 +388,8 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
             <if test="receiveName != null">receive_name = #{receiveName},</if>
             <if test="receivePhone != null">receive_phone = #{receivePhone},</if>
             <if test="shipTime != null">ship_time = #{shipTime},</if>
+            <if test="shippingCompany != null">shipping_company = #{shippingCompany},</if>
+            <if test="trackingNo != null">tracking_no = #{trackingNo},</if>
             <if test="receiveTime != null">receive_time = #{receiveTime},</if>
             <if test="cancelTime != null">cancel_time = #{cancelTime},</if>
             <if test="cancelReason != null">cancel_reason = #{cancelReason},</if>
@@ -357,11 +440,11 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
 
     <update id="deleteMyOrderForUser">
         update order_info
-        set delete_flag = 1, update_time = now()
+        set buyer_hidden = 1, update_time = now()
         where id = #{id}
           and user_id = #{userId}
-          and delete_flag = 0
-          and status in (10, 50, 60)
+          and delete_flag = 0 and buyer_hidden = 0
+          and status in (50, 60)
     </update>
 
     <update id="deleteOrderInfoByIds" parameterType="Long[]">

@@ -3,6 +3,10 @@
     <el-form ref="loginForm" :model="loginForm" :rules="loginRules" class="auth-card">
       <RouterLink to="/index" class="auth-brand"><img src="@/assets/logo/logo.png" alt="" />ESHOP 商城</RouterLink>
       <h1 class="auth-title">登录商城</h1>
+      <el-radio-group v-model="loginForm.clientType" class="login-role" aria-label="登录身份" :disabled="loading">
+        <el-radio-button value="user">消费者</el-radio-button>
+        <el-radio-button value="merchant">商家</el-radio-button>
+      </el-radio-group>
       <el-form-item prop="username">
         <el-input v-model="loginForm.username" type="text" label="账号" aria-label="账号" autocomplete="username" placeholder="账号">
           <template #prefix>
@@ -38,7 +42,8 @@
       </el-form-item>
       <el-checkbox v-model="loginForm.rememberMe">记住账号</el-checkbox>
       <el-button :loading="loading" type="primary" class="auth-submit" @click="handleLogin">登录</el-button>
-      <p class="auth-switch">没有账号？<RouterLink to="/register">注册</RouterLink></p>
+      <p v-if="loginForm.clientType === 'user'" class="auth-switch">没有账号？<RouterLink to="/register">注册</RouterLink></p>
+      <p v-else class="auth-switch">商家账号由平台创建并绑定店铺</p>
     </el-form>
   </main>
 </template>
@@ -55,6 +60,7 @@ export default {
       captchaEnabled: true,
       loginForm: {
         username: "",
+        clientType: this.$route.query.role === 'merchant' ? 'merchant' : 'user',
         password: "",
         rememberMe: false,
         code: "",
@@ -111,6 +117,7 @@ export default {
       // 删除旧版本曾保存的可还原密码 Cookie；只保留账号名。
       Cookies.remove('password')
       this.loginForm = {
+        ...this.loginForm,
         username: username === undefined ? this.loginForm.username : username,
         password: "",
         rememberMe: rememberMe === 'true'
@@ -130,17 +137,18 @@ export default {
           }
           this.$store.dispatch("Login", this.loginForm)
             .then(() => this.$store.dispatch("GetInfo"))
-            .then(() => {
+            .then(({ clientType }) => {
               this.loading = false;
               const redirect = this.$route.query.redirect;
+              const merchant = clientType === 'merchant';
               if (typeof redirect === 'string' && /^\/(?![\/\\])/.test(redirect)) {
                 const destination = this.$router.resolve(redirect);
-                if (!['/login', '/register'].includes(destination.path)) {
+                if (Boolean(destination.meta.merchant) === merchant && !['/login', '/register'].includes(destination.path)) {
                   this.$router.replace(destination.fullPath);
                   return;
                 }
               }
-              this.$router.replace('/index');
+              this.$router.replace(merchant ? '/merchant/products' : '/index');
             })
             .catch(() => {
               // 登录成功但用户资料加载失败时清除令牌，避免停留在不完整的登录状态。
@@ -155,3 +163,9 @@ export default {
   }
 };
 </script>
+
+<style scoped>
+.login-role { display: flex; margin: 0 0 18px; }
+.login-role :deep(.el-radio-button) { flex: 1; }
+.login-role :deep(.el-radio-button__inner) { width: 100%; }
+</style>

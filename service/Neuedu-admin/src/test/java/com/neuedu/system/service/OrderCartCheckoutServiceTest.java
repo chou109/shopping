@@ -129,7 +129,7 @@ public class OrderCartCheckoutServiceTest {
             }));
             inject("productService", proxy(IProductService.class, (method, args) -> {
                 if ("selectProductById".equals(method)) return products.get(args[0]);
-                if ("updateProductStock".equals(method)) stockUpdates++;
+                if ("reserveProductStock".equals(method)) stockUpdates++;
                 return 1;
             }));
             Shop shop = new Shop();

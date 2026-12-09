@@ -1,4 +1,6 @@
 package com.neuedu.system.service.impl;
+
+import com.neuedu.common.exception.ServiceException;
 import com.neuedu.system.constants.OrderStatusConstants;
 import com.neuedu.system.domain.*;
 import com.neuedu.system.service.*;
@@ -13,9 +15,9 @@ import java.util.*;
 
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.neuedu.common.utils.DateUtils;
-import org.hibernate.validator.internal.util.stereotypes.Lazy;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
+import org.springframework.security.access.AccessDeniedException;
 import com.neuedu.system.mapper.OrderInfoMapper;
 import com.neuedu.system.mapper.ProductCommentMapper;
 import com.neuedu.common.utils.SecurityUtils;
@@ -58,9 +60,7 @@ public class OrderInfoServiceImpl extends ServiceImpl<OrderInfoMapper, OrderInfo
     @Autowired(required = false)
     private IOrderStatusRecordService orderStatusRecordService;
 
-    // 使用 @Lazy 注解延迟加载，解决循环依赖
     @Autowired
-    @Lazy
     private IRefundRecordService refundRecordService;
 
     // 订单超时时间（分钟）
@@ -292,7 +292,7 @@ public class OrderInfoServiceImpl extends ServiceImpl<OrderInfoMapper, OrderInfo
 
         // 8. 扣减商品库存（预扣）
         for (Cart cartItem : cartItems) {
-            productService.updateProductStock(cartItem.getProductId(), -cartItem.getQuantity().longValue());
+            productService.reserveProductStock(cartItem.getProductId(), cartItem.getQuantity().longValue());
         }
 
         // 9. 清空购物车中选中的商品（这里需要调用购物车服务的方法）
@@ -418,7 +418,7 @@ public class OrderInfoServiceImpl extends ServiceImpl<OrderInfoMapper, OrderInfo
         }
 
         // 8. 扣减商品库存（预扣）
-        productService.updateProductStock(productId, -quantity.longValue());
+        productService.reserveProductStock(productId, quantity.longValue());
 
         // 设置订单明细列表
         List<OrderDetail> orderDetails = new ArrayList<>();
@@ -546,7 +546,7 @@ public class OrderInfoServiceImpl extends ServiceImpl<OrderInfoMapper, OrderInfo
         }
 
         // 8. 扣减商品库存（预扣）
-        productService.updateProductStock(productId, -quantity.longValue());
+        productService.reserveProductStock(productId, quantity.longValue());
 
         // 设置订单明细列表
         List<OrderDetail> orderDetailList = new ArrayList<>();
@@ -570,7 +570,7 @@ public class OrderInfoServiceImpl extends ServiceImpl<OrderInfoMapper, OrderInfo
         if (!OrderStatusConstants.PAYMENT_BALANCE.equals(paymentType)) {
             throw new RuntimeException("该支付方式尚未接入，请使用余额支付");
         }
-        OrderInfo orderInfo = orderInfoMapper.selectOrderInfoByOrderNo(orderNo);
+        OrderInfo orderInfo = orderInfoMapper.lockOrderForFulfillment(orderNo);
         if (orderInfo == null) {
             throw new RuntimeException("订单不存在");
         }
@@ -587,16 +587,18 @@ public class OrderInfoServiceImpl extends ServiceImpl<OrderInfoMapper, OrderInfo
             throw new RuntimeException("订单已超时，请重新下单");
         }
 
-        // 如果是余额支付，需要扣减用户余额
-        if (paymentType.equals(OrderStatusConstants.PAYMENT_BALANCE)) {
-            SysUser sysUser = sysUserService.selectUserById(orderInfo.getUserId());
-            if (sysUser == null) {
-                throw new RuntimeException("用户不存在");
-            }
-            BigDecimal userBalance = sysUser.getBalance() != null ? sysUser.getBalance() : BigDecimal.ZERO;
-            if (userBalance.compareTo(orderInfo.getPayment()) < 0) {
-                throw new RuntimeException("余额不足，当前余额" + userBalance + "元，需支付" + orderInfo.getPayment() + "元");
-            }
+        if (orderInfoMapper.selectFulfillmentShopId(orderNo) == null) {
+            throw new ServiceException("这笔订单无法分配给单一店铺发货，请取消后按店铺重新下单");
+        }
+        BigDecimal payment = orderInfo.getPayment();
+        if (payment == null || payment.signum() < 0) throw new ServiceException("订单金额无效");
+        SysUser sysUser = sysUserService.selectUserById(orderInfo.getUserId());
+        if (sysUser == null) {
+            throw new ServiceException("用户不存在");
+        }
+        BigDecimal userBalance = sysUser.getBalance() != null ? sysUser.getBalance() : BigDecimal.ZERO;
+        if (userBalance.compareTo(payment) < 0) {
+            throw new ServiceException("余额不足，当前余额" + userBalance + "元，需支付" + payment + "元");
         }
 
         // 更新订单状态
@@ -606,7 +608,7 @@ public class OrderInfoServiceImpl extends ServiceImpl<OrderInfoMapper, OrderInfo
         if (result > 0) {
             // 先用订单状态条件更新抢占支付，再由数据库保证余额充足时原子扣款。
             // 扣款失败抛出异常，事务会回滚前面的订单状态更新。
-            if (!sysUserService.deductUserBalance(orderInfo.getUserId(), orderInfo.getPayment())) {
+            if (payment.signum() > 0 && !sysUserService.deductUserBalance(orderInfo.getUserId(), payment)) {
                 throw new RuntimeException("余额不足，请刷新后重试");
             }
 
@@ -675,7 +677,7 @@ public class OrderInfoServiceImpl extends ServiceImpl<OrderInfoMapper, OrderInfo
             // 恢复商品库存
             List<OrderDetail> orderDetails = orderDetailService.selectOrderDetailByOrderNo(orderNo);
             for (OrderDetail detail : orderDetails) {
-                productService.updateProductStock(detail.getProductId(), detail.getQuantity());
+                productService.restoreProductStock(detail.getProductId(), detail.getQuantity());
             }
 
             // 记录状态变更
@@ -695,47 +697,43 @@ public class OrderInfoServiceImpl extends ServiceImpl<OrderInfoMapper, OrderInfo
         return result;
     }
 
-    /**
-     * 发货
-     *
-     * @param orderNo 订单编号
-     * @param shippingInfo 物流信息
-     * @return 结果
-     */
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public int shipOrder(String orderNo, Map<String, String> shippingInfo)
-    {
-        OrderInfo orderInfo = orderInfoMapper.selectOrderInfoByOrderNo(orderNo);
-        if (orderInfo == null) {
-            throw new RuntimeException("订单不存在");
+    public int shipOrder(String orderNo, String shippingCompany, String trackingNo, Long shopId) {
+        if (shopId == null || orderInfoMapper.selectShopOrder(orderNo, shopId) == null) {
+            throw new AccessDeniedException("订单不存在或不属于本店");
         }
-
-        // 验证订单状态（只有待发货的订单可以发货）
-        if (!OrderStatusConstants.WAIT_SHIP.equals(orderInfo.getStatus())) {
-            throw new RuntimeException("订单状态不正确，无法发货");
+        OrderInfo order = orderInfoMapper.lockOrderForFulfillment(orderNo);
+        if (order == null || !OrderStatusConstants.WAIT_SHIP.equals(order.getStatus())) {
+            throw new ServiceException("只有待发货订单可以发货");
         }
-
-        // 更新订单状态为待收货
-        orderInfo.setStatus(OrderStatusConstants.WAIT_RECEIVE);
-        orderInfo.setStatusDesc(OrderStatusConstants.getOrderStatusDesc(OrderStatusConstants.WAIT_RECEIVE));
-        orderInfo.setShipTime(DateUtils.getNowDate());
-        int result = orderInfoMapper.updateOrderInfo(orderInfo);
-
+        rejectDuringRefund(orderNo);
+        String carrier = shippingCompany == null ? "" : shippingCompany.trim();
+        String tracking = trackingNo == null ? "" : trackingNo.trim();
+        if (carrier.isEmpty() || carrier.length() > 60 || !tracking.matches("[A-Za-z0-9-]{1,80}")) {
+            throw new ServiceException("请填写物流公司和有效的物流单号");
+        }
+        OrderInfo change = new OrderInfo();
+        change.setId(order.getId());
+        change.setStatus(OrderStatusConstants.WAIT_RECEIVE);
+        change.setStatusDesc(OrderStatusConstants.getOrderStatusDesc(change.getStatus()));
+        change.setShipTime(DateUtils.getNowDate());
+        change.setShippingCompany(carrier);
+        change.setTrackingNo(tracking);
+        change.setUpdateTime(change.getShipTime());
+        change.setUpdateUser(SecurityUtils.getUserId());
+        int result = orderInfoMapper.updateOrderInfo(change);
         if (result > 0 && orderStatusRecordService != null) {
-            // 记录状态变更
-            orderStatusRecordService.recordOrderStatus(
-                    orderNo,
-                    null,
-                    null,
-                    null,
-                    OrderStatusConstants.WAIT_RECEIVE,
-                    OrderStatusConstants.getOrderStatusDesc(OrderStatusConstants.WAIT_RECEIVE),
-                    "订单发货"
-            );
+            orderStatusRecordService.recordOrderStatus(orderNo, null, null, null,
+                    change.getStatus(), change.getStatusDesc(), "商家发货");
         }
-
         return result;
+    }
+
+    private void rejectDuringRefund(String orderNo) {
+        if (refundRecordService.hasPendingRefund(orderNo)) {
+            throw new ServiceException("订单售后处理中，请等售后结束后再操作");
+        }
     }
 
     /**
@@ -748,7 +746,7 @@ public class OrderInfoServiceImpl extends ServiceImpl<OrderInfoMapper, OrderInfo
     @Transactional(rollbackFor = Exception.class)
     public int confirmReceipt(String orderNo)
     {
-        OrderInfo orderInfo = orderInfoMapper.selectOrderInfoByOrderNo(orderNo);
+        OrderInfo orderInfo = orderInfoMapper.lockOrderForFulfillment(orderNo);
         if (orderInfo == null) {
             throw new RuntimeException("订单不存在");
         }
@@ -757,6 +755,8 @@ public class OrderInfoServiceImpl extends ServiceImpl<OrderInfoMapper, OrderInfo
         if (!OrderStatusConstants.WAIT_RECEIVE.equals(orderInfo.getStatus())) {
             throw new RuntimeException("订单状态不正确，无法确认收货");
         }
+
+        rejectDuringRefund(orderNo);
 
         // 更新订单状态为待评价
         orderInfo.setStatus(OrderStatusConstants.WAIT_REVIEW);
@@ -801,6 +801,8 @@ public class OrderInfoServiceImpl extends ServiceImpl<OrderInfoMapper, OrderInfo
             throw new RuntimeException("订单状态不正确，无法完成");
         }
 
+        rejectDuringRefund(orderNo);
+
         List<OrderDetail> details = orderDetailService.selectOrderDetailByOrderNo(orderNo);
         if (details == null || details.isEmpty()) {
             throw new RuntimeException("订单商品明细不存在，无法完成评价");
@@ -833,84 +835,6 @@ public class OrderInfoServiceImpl extends ServiceImpl<OrderInfoMapper, OrderInfo
         }
 
         return result;
-    }
-
-    /**
-     * 申请退款
-     *
-     * @param orderNo 订单编号
-     * @param reason 退款原因
-     * @param description 退款说明
-     * @param contactPhone 联系电话
-     * @return 结果
-     */
-    @Override
-    @Transactional(rollbackFor = Exception.class)
-    public int applyRefund(String orderNo, String reason, String description, String contactPhone)
-    {
-        OrderInfo orderInfo = orderInfoMapper.selectOrderInfoByOrderNo(orderNo);
-        if (orderInfo == null) {
-            throw new RuntimeException("订单不存在");
-        }
-
-        // 当前实现仅支持取消待发货订单并全额退回余额。
-        if (!OrderStatusConstants.WAIT_SHIP.equals(orderInfo.getStatus())) {
-            throw new RuntimeException("仅待发货订单可取消并退款");
-        }
-
-        if (!OrderStatusConstants.PAYMENT_BALANCE.equals(orderInfo.getPaymentType())) {
-            throw new RuntimeException("仅余额支付订单可取消并退回余额");
-        }
-
-        // 获取订单明细
-        List<OrderDetail> details = orderDetailService.selectOrderDetailByOrderNo(orderNo);
-        if (details.isEmpty()) {
-            throw new RuntimeException("订单没有明细");
-        }
-
-        boolean blindBoxOrder = Boolean.TRUE.equals(orderInfo.getIsBlindBox()) || details.stream().anyMatch(detail ->
-            Long.valueOf(9999L).equals(detail.getProductId())
-                || (detail.getProductName() != null && detail.getProductName().startsWith("【盲盒")));
-        if (blindBoxOrder) {
-            throw new RuntimeException("盲盒订单不支持退款");
-        }
-
-        // 使用条件更新实现幂等保护，重复或并发请求不能重复退余额。
-        int result = orderInfoMapper.cancelOrderForRefund(
-            orderNo,
-            reason,
-            OrderStatusConstants.WAIT_SHIP,
-            OrderStatusConstants.CANCELLED,
-            OrderStatusConstants.getOrderStatusDesc(OrderStatusConstants.CANCELLED));
-
-        if (result == 0) {
-            throw new RuntimeException("订单状态已变化，请刷新后重试");
-        }
-
-        // 返还用户余额（使用 sys_user 表）
-        sysUserService.updateUserBalance(orderInfo.getUserId(), orderInfo.getPayment());
-
-        // 恢复商品库存
-        for (OrderDetail detail : details) {
-            productService.updateProductStock(detail.getProductId(), Long.valueOf(Math.abs(detail.getQuantity())));
-        }
-
-        return result;
-    }
-
-    /**
-     * 处理退款
-     *
-     * @param refundNo 退款单号
-     * @param refundStatus 退款状态
-     * @param auditOpinion 审核意见
-     * @return 结果
-     */
-    @Override
-    @Transactional(rollbackFor = Exception.class)
-    public int processRefund(String refundNo, Integer refundStatus, String auditOpinion)
-    {
-        return refundRecordService.processRefund(refundNo, refundStatus, auditOpinion);
     }
 
     /**
@@ -1096,11 +1020,16 @@ public class OrderInfoServiceImpl extends ServiceImpl<OrderInfoMapper, OrderInfo
     }
 
     @Override
-    public int deleteMyOrderForUser(Long id, Long userId)
-    {
+    @Transactional(rollbackFor = Exception.class)
+    public int deleteMyOrderForUser(Long id, Long userId) {
+        OrderInfo order = orderInfoMapper.lockBuyerOrderById(id, userId);
+        if (order == null) return 0;
+        rejectDuringRefund(order.getOrderNo());
+        if (OrderStatusConstants.WAIT_PAY.equals(order.getStatus())) {
+            if (cancelOrder(order.getOrderNo(), "消费者删除未付款订单") != 1) return 0;
+        }
         return orderInfoMapper.deleteMyOrderForUser(id, userId);
     }
-
 
     /**
      * 生成订单号
