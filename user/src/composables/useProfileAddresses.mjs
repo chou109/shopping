@@ -11,20 +11,12 @@ import {
   setDefaultAddress
 } from '@/api/system/address'
 
-export function useProfileAddresses() {
+export function useAddressEditor(onSaved) {
   const addressFormRef = ref()
   const isLoadingEditData = ref(false)
   const addressDialogVisible = ref(false)
   const addressLoading = ref(false)
-  const addressMutations = ref(new Set())
   const isEditAddress = ref(false)
-  const currentAddressId = ref(null)
-
-  // 地址列表数据
-  const addressList = ref([])
-  const addressListLoading = ref(false)
-  const addressListError = ref('')
-  let addressListRequestId = 0
 
   // 地址表单数据
   const addressForm = reactive({
@@ -317,28 +309,6 @@ export function useProfileAddresses() {
     }
   };
 
-  // 加载地址列表
-  const loadAddressList = async () => {
-    const requestId = ++addressListRequestId
-    addressListLoading.value = true
-    addressListError.value = ''
-    try {
-      const response = await getMyAddressList()
-      if (requestId !== addressListRequestId) return
-      if (response.code !== 200 || !Array.isArray(response.data)) {
-        throw new Error(response.msg || '地址数据格式异常')
-      }
-      addressList.value = response.data
-    } catch (error) {
-      if (requestId === addressListRequestId) {
-        console.error('加载地址列表失败:', error)
-        addressListError.value = '收货地址加载失败，请重试'
-      }
-    } finally {
-      if (requestId === addressListRequestId) addressListLoading.value = false
-    }
-  }
-
   // 打开新增地址对话框
   const openAddAddressDialog = () => {
     addressEditRequestId++
@@ -346,7 +316,6 @@ export function useProfileAddresses() {
     cityLoading.value = false
     areaLoading.value = false
     isEditAddress.value = false
-    currentAddressId.value = null
 
     // 重置表单
     Object.keys(addressForm).forEach(key => {
@@ -380,7 +349,6 @@ export function useProfileAddresses() {
     const requestId = ++addressEditRequestId
     isLoadingEditData.value = true
     isEditAddress.value = true
-    currentAddressId.value = address.id
 
     // 重置表单（不清空省市区编码，等待数据加载后设置）
     Object.keys(addressForm).forEach(key => {
@@ -633,7 +601,7 @@ export function useProfileAddresses() {
       if (response.code === 200) {
         ElMessage.success(isEditAddress.value ? '地址更新成功' : '地址添加成功')
         addressDialogVisible.value = false
-        await loadAddressList()
+        onSaved()
       } else {
         ElMessage.error(response.msg || '操作失败')
       }
@@ -642,6 +610,77 @@ export function useProfileAddresses() {
       ElMessage.error(error?.message || '操作失败')
     } finally {
       addressLoading.value = false
+    }
+  }
+
+  // 关闭地址对话框时的处理
+  const handleAddressDialogClose = () => {
+    addressEditRequestId++
+    isLoadingEditData.value = false
+    cityLoading.value = false
+    areaLoading.value = false
+    // 重置表单
+    if (addressFormRef.value) {
+      addressFormRef.value.resetFields()
+    }
+    // 清空省市区数据
+    cities.value = []
+    areas.value = []
+  }
+
+  return {
+    addressDialogVisible,
+    addressLoading,
+    isEditAddress,
+    isLoadingEditData,
+    addressForm,
+    addressRules,
+    addressLabelOptions,
+    addressFormRef,
+    provinceLoading,
+    cityLoading,
+    areaLoading,
+    regionLoadError,
+    provinces,
+    cities,
+    areas,
+    openAddAddressDialog,
+    openEditAddressDialog,
+    handleProvinceChange,
+    handleCityChange,
+    handleAreaChange,
+    retryRegionLoad,
+    handleAddressSubmit,
+    handleAddressDialogClose
+  }
+}
+
+export function useProfileAddresses() {
+  const addressList = ref([])
+  const addressListLoading = ref(false)
+  const addressListError = ref('')
+  const addressMutations = ref(new Set())
+  let addressListRequestId = 0
+
+  // 加载地址列表
+  const loadAddressList = async () => {
+    const requestId = ++addressListRequestId
+    addressListLoading.value = true
+    addressListError.value = ''
+    try {
+      const response = await getMyAddressList()
+      if (requestId !== addressListRequestId) return
+      if (response.code !== 200 || !Array.isArray(response.data)) {
+        throw new Error(response.msg || '地址数据格式异常')
+      }
+      addressList.value = response.data
+    } catch (error) {
+      if (requestId === addressListRequestId) {
+        console.error('加载地址列表失败:', error)
+        addressListError.value = '收货地址加载失败，请重试'
+      }
+    } finally {
+      if (requestId === addressListRequestId) addressListLoading.value = false
     }
   }
 
@@ -695,53 +734,15 @@ export function useProfileAddresses() {
     }
   }
 
-  // 关闭地址对话框时的处理
-  const handleAddressDialogClose = () => {
-    addressEditRequestId++
-    isLoadingEditData.value = false
-    cityLoading.value = false
-    areaLoading.value = false
-    // 重置表单
-    if (addressFormRef.value) {
-      addressFormRef.value.resetFields()
-    }
-    // 清空省市区数据
-    cities.value = []
-    areas.value = []
-  }
-
   return {
-    addressDialogVisible,
-    addressLoading,
-    addressMutations,
+    addressList,
     addressListLoading,
     addressListError,
-    isEditAddress,
-    currentAddressId,
-    addressList,
-    addressForm,
-    addressRules,
-    addressLabelOptions,
-    addressFormRef,
-    provinceLoading,
-    cityLoading,
-    areaLoading,
-    regionLoadError,
-    provinces,
-    cities,
-    areas,
+    addressMutations,
     loadAddressList,
-    openAddAddressDialog,
-    openEditAddressDialog,
-    handleProvinceChange,
-    handleCityChange,
-    handleAreaChange,
-    retryRegionLoad,
-    handleAddressSubmit,
     handleDeleteAddress,
     handleSetDefaultAddress,
     getAddressLabelName,
-    formatFullAddress,
-    handleAddressDialogClose
+    formatFullAddress
   }
 }

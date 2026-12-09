@@ -34,7 +34,6 @@ import { DEFAULT_AVATAR_IMAGE, DEFAULT_PRODUCT_IMAGE, DEFAULT_SHOP_IMAGE, getPro
 import { recordFootprint } from '@/api/system/footprint'
 
 import { createDirectOrder, payOrder } from '@/api/system/orderInfo'
-import { getMyAddressList } from '@/api/system/address'
 import { toggleFavorite, checkFavorite } from '@/api/system/favorite'
 import { getToken } from '@/utils/auth'
 import PurchaseDialog from '@/components/PurchaseDialog/index.vue'
@@ -107,7 +106,6 @@ const availableStock = computed(() => normalizeProductStock(product.value.stock)
 // 购买弹窗相关
 const purchaseDialogVisible = ref(false)
 const checkoutInFlight = ref(false)
-const checkoutPreparing = ref(false)
 const purchaseProducts = ref([])
 const purchaseOrder = ref({})
 
@@ -120,7 +118,6 @@ const zoomImageUrl = ref('')
 const loadProductData = async () => {
   const requestId = ++productRequestId
   const productId = route.query.id
-  checkoutPreparing.value = false
   if (!checkoutInFlight.value) {
     purchaseDialogVisible.value = false
     purchaseProducts.value = []
@@ -599,8 +596,8 @@ const handleAddToCart = async () => {
 }
 
 // 立即购买
-const handleBuyNow = async () => {
-  if (checkoutPreparing.value || checkoutInFlight.value) return
+const handleBuyNow = () => {
+  if (purchaseDialogVisible.value || checkoutInFlight.value) return
   if (!ensureLoginForAction('请先登录后再购买')) return
 
   if (!product.value.id) {
@@ -620,51 +617,18 @@ const handleBuyNow = async () => {
     return
   }
 
-  const requestId = productRequestId
-  checkoutPreparing.value = true
-  try {
-    // 获取用户地址列表
-    const addressRes = await getMyAddressList()
-    if (requestId !== productRequestId) return
-    const addressData = addressRes.data || addressRes.rows || []
-
-    if (addressRes.code !== 200 || addressData.length === 0) {
-      ElMessage.warning('请先添加收货地址')
-      router.push('/user/profile')
-      return
-    }
-
-    // 选择默认地址或第一个地址
-    const defaultAddr = addressData.find(a => a.isDefault === 1 || a.defaultFlag === 1) || addressData[0]
-
-    // 仅准备购买信息；用户确认地址并提交时再创建订单，避免取消弹窗留下空订单。
-    purchaseProducts.value = [{
-      productId: product.value.id,
-      name: product.value.name,
-      mainImage: product.value.mainImage,
-      price: product.value.price,
-      quantity: quantity.value
-    }]
-    purchaseOrder.value = {
-      productId: product.value.id,
-      quantity: quantity.value,
-      addressId: defaultAddr.id,
-      receiveName: defaultAddr.receiveName,
-      receivePhone: defaultAddr.receivePhone,
-      province: defaultAddr.province,
-      city: defaultAddr.city,
-      area: defaultAddr.area,
-      street: defaultAddr.street,
-      postalCode: defaultAddr.postalCode
-    }
-    purchaseDialogVisible.value = true
-  } catch (error) {
-    if (requestId !== productRequestId) return
-    console.error('购买失败:', error)
-    ElMessage.error('购买失败，请稍后重试')
-  } finally {
-    if (requestId === productRequestId) checkoutPreparing.value = false
+  purchaseProducts.value = [{
+    productId: product.value.id,
+    name: product.value.name,
+    mainImage: product.value.mainImage,
+    price: product.value.price,
+    quantity: quantity.value
+  }]
+  purchaseOrder.value = {
+    productId: product.value.id,
+    quantity: quantity.value
   }
+  purchaseDialogVisible.value = true
 }
 
 const createPurchaseOrder = async (orderData) => {
@@ -957,8 +921,8 @@ watch(() => route.query.id, (newId, oldId) => {
                 <span v-else>添加中...</span>
               </button>
               <button type="button" class="btn buy-now" @click="handleBuyNow"
-                :disabled="availableStock === 0 || checkoutInFlight || checkoutPreparing">
-                {{ checkoutPreparing ? '正在准备…' : '立即购买' }}
+                :disabled="availableStock === 0 || checkoutInFlight">
+                立即购买
               </button>
               <button type="button" class="btn favorite" :aria-label="isFavorite ? '取消收藏商品' : '收藏商品'"
                 :aria-pressed="isFavorite" :aria-busy="favoriteUpdating" :disabled="favoriteUpdating"

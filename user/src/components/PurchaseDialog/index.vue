@@ -8,9 +8,8 @@
     :close-on-click-modal="false"
     :close-on-press-escape="false"
     :before-close="handleDialogClose"
-    @closed="handleDialogClosed"
   >
-    <div class="purchase-container" v-loading="loading">
+    <div class="purchase-container">
       <div class="purchase-content">
         <!-- 左侧订单信息 -->
         <div class="order-section">
@@ -20,6 +19,48 @@
           </div>
           
           <div class="order-info">
+            <!-- 收货信息 -->
+            <div class="address-section">
+              <div class="sub-title">
+                收货信息
+                <el-button v-if="addressList.length > 1 && !loading && !addressLoadError" type="primary" link size="small"
+                  :disabled="processing" @click="showAddressSelector = true" style="margin-left: 10px;">
+                  更换地址
+                </el-button>
+              </div>
+              <p v-if="loading" class="address-loading" role="status">正在加载收货地址…</p>
+              <el-alert v-else-if="addressLoadError" :title="addressLoadError" type="error" :closable="false" show-icon>
+                <template #default>
+                  <el-button link type="primary" :disabled="processing" @click="loadAddressList">重试加载地址</el-button>
+                </template>
+              </el-alert>
+              <div class="address-info" v-else-if="orderData.addressId">
+                <div class="info-row">
+                  <span class="label">收货人：</span>
+                  <span class="value">{{ orderData.receiveName }}</span>
+                </div>
+                <div class="info-row">
+                  <span class="label">联系电话：</span>
+                  <span class="value">{{ orderData.receivePhone }}</span>
+                </div>
+                <div class="info-row">
+                  <span class="label">收货地址：</span>
+                  <span class="value">{{ fullAddress }}</span>
+                </div>
+              </div>
+              <div class="no-address" v-else>
+                <el-alert
+                  title="暂无收货地址，添加后即可下单"
+                  type="warning"
+                  :closable="false"
+                  show-icon
+                />
+                <el-button type="primary" size="small" :disabled="processing" @click="addressEditor?.openAddAddressDialog()">
+                  新增收货地址
+                </el-button>
+              </div>
+            </div>
+
             <!-- 订单基本信息 -->
             <div class="info-group">
               <div class="info-item">
@@ -78,46 +119,6 @@
                 <span class="value total-price">¥{{ formatPrice(orderData.payment ?? totalPayment) }}</span>
               </div>
             </div>
-
-            <!-- 收货信息 -->
-            <div class="address-section">
-              <div class="sub-title">
-                收货信息
-                <el-button v-if="addressList.length > 1" type="primary" link size="small" @click="showAddressSelector = true" style="margin-left: 10px;">
-                  更换地址
-                </el-button>
-              </div>
-              <el-alert v-if="addressLoadError" :title="addressLoadError" type="error" :closable="false" show-icon>
-                <template #default>
-                  <el-button link type="primary" :loading="loading" @click="loadAddressList">重试加载地址</el-button>
-                </template>
-              </el-alert>
-              <div class="address-info" v-else-if="orderData.receiveName">
-                <div class="info-row">
-                  <span class="label">收货人：</span>
-                  <span class="value">{{ orderData.receiveName }}</span>
-                </div>
-                <div class="info-row">
-                  <span class="label">联系电话：</span>
-                  <span class="value">{{ orderData.receivePhone }}</span>
-                </div>
-                <div class="info-row">
-                  <span class="label">收货地址：</span>
-                  <span class="value">{{ fullAddress }}</span>
-                </div>
-              </div>
-              <div class="no-address" v-else>
-                <el-alert
-                  title="请先选择收货地址"
-                  type="warning"
-                  :closable="false"
-                  show-icon
-                />
-                <el-button type="primary" size="small" :disabled="loading || processing" @click="showAddressSelector = true" style="margin-top: 10px;">
-                  选择地址
-                </el-button>
-              </div>
-            </div>
           </div>
         </div>
 
@@ -170,7 +171,7 @@
         <el-button 
           type="primary" 
           @click="handleConfirmPayment"
-          :disabled="loading || Boolean(addressLoadError) || processing || !selectedPaymentType || !orderData.receiveName || !orderData.addressId"
+          :disabled="!canConfirmPayment"
           :loading="processing"
         >
           确认支付
@@ -184,7 +185,7 @@
     v-model="showAddressSelector"
     class="purchase-address-dialog"
     title="选择收货地址"
-    width="min(500px, calc(100vw - 24px))"
+    width="min(500px, calc(100vw - 24px))" align-center
     :close-on-click-modal="true"
   >
     <div class="address-selector">
@@ -194,7 +195,7 @@
         :key="addr.id"
         :class="['address-item', { active: selectedAddressId === addr.id }]"
         :aria-pressed="selectedAddressId === addr.id"
-        :aria-label="`选择${addr.receiveName}，${addr.receivePhone}，${addr.province}${addr.city}${addr.area}${addr.street}`"
+        :aria-label="`选择${addr.receiveName}，${addr.receivePhone}，${formatFullAddress(addr)}`"
         :disabled="processing"
         @click="handleSelectAddress(addr)"
       >
@@ -205,18 +206,17 @@
             <el-tag v-if="addr.defaultFlag === 1" type="primary" size="small" style="margin-left: 8px;">默认</el-tag>
           </div>
           <div class="address-detail">
-            {{ addr.province }}{{ addr.city }}{{ addr.area }}{{ addr.street }}
+            {{ formatFullAddress(addr) }}
           </div>
         </div>
         <div class="address-check" v-if="selectedAddressId === addr.id">
           <el-icon><CircleCheckFilled /></el-icon>
         </div>
       </button>
-      <div v-if="!loading && !addressLoadError && addressList.length === 0" class="no-address-tip">
-        暂无收货地址，请先在个人中心添加
-      </div>
     </div>
   </el-dialog>
+
+  <AddressEditorDialog v-if="dialogVisible" ref="addressEditor" @saved="loadAddressList" />
 
   <!-- 支付确认弹窗 -->
   <el-dialog
@@ -256,6 +256,8 @@ import {
 import { getProductImageUrl, handleImageError } from '@/utils/image'
 import { getMyAddressList } from '@/api/system/address'
 import { formatProductPrice } from '@/utils/productDetail.mjs'
+import { formatFullAddress } from '@/utils/profile.mjs'
+import AddressEditorDialog from '@/components/AddressEditorDialog/index.vue'
 
 // Props
 const props = defineProps({
@@ -292,6 +294,8 @@ const selectedPaymentType = ref(null)
 const addressList = ref([])
 const selectedAddressId = ref(null)
 const addressLoadError = ref('')
+const addressEditor = ref(null)
+let addressRequestId = 0
 
 // 订单数据
 const orderData = ref({
@@ -360,16 +364,20 @@ const totalPayment = computed(() => {
   return totalProductPrice.value + (orderData.value.postage || 0)
 })
 
-const fullAddress = computed(() => {
-  const { province, city, area, street } = orderData.value
-  return [province, city, area, street].filter(Boolean).join('')
-})
+const fullAddress = computed(() => formatFullAddress(orderData.value))
+
+const canConfirmPayment = computed(() => !loading.value && !addressLoadError.value && !props.processing
+  && Boolean(selectedPaymentType.value && orderData.value.receiveName && orderData.value.addressId))
 
 // 监听props变化
 watch(() => props.modelValue, (val) => {
   dialogVisible.value = val
   if (val) {
     initData()
+  } else {
+    addressRequestId++
+    showAddressSelector.value = false
+    confirmDialogVisible.value = false
   }
 })
 
@@ -390,9 +398,11 @@ watch(() => props.order, (val) => {
 }, { deep: true, immediate: true })
 
 // 方法
-const initData = async () => {
+const initData = () => {
   selectedPaymentType.value = null
   confirmDialogVisible.value = false
+  showAddressSelector.value = false
+  addressList.value = []
   productList.value = [...props.products]
   orderData.value = {
     id: null,
@@ -415,8 +425,7 @@ const initData = async () => {
     ...props.order
   }
   selectedAddressId.value = props.order?.addressId || null
-  // 加载地址列表
-  await loadAddressList()
+  loadAddressList()
 }
 
 const formatPrice = formatProductPrice
@@ -445,31 +454,32 @@ const selectPaymentMethod = (method) => {
 
 // 加载用户地址列表
 const loadAddressList = async () => {
+  const requestId = ++addressRequestId
   loading.value = true
   addressLoadError.value = ''
   try {
     const res = await getMyAddressList()
-    if (res.code === 200) {
-      addressList.value = Array.isArray(res.data) ? res.data : Array.isArray(res.rows) ? res.rows : []
-      const selectedAddress = addressList.value.find(address => String(address.id) === String(selectedAddressId.value))
-        || addressList.value.find(address => address.defaultFlag === 1 || address.isDefault === 1)
-        || addressList.value[0]
-      if (selectedAddress) handleSelectAddress(selectedAddress, false)
-      else {
-        selectedAddressId.value = null
-        orderData.value.addressId = null
-        orderData.value.receiveName = ''
-      }
-    } else {
-      addressList.value = []
-      addressLoadError.value = res.msg || '收货地址加载失败，请重试'
+    if (requestId !== addressRequestId) return
+    const addresses = Array.isArray(res.data) ? res.data : res.rows
+    if (res.code !== 200 || !Array.isArray(addresses)) throw new Error('收货地址加载失败')
+
+    addressList.value = addresses.filter(address => address?.id)
+    const selectedAddress = addressList.value.find(address => String(address.id) === String(selectedAddressId.value))
+      || addressList.value.find(address => Number(address.defaultFlag) === 1 || Number(address.isDefault) === 1)
+      || addressList.value[0]
+    if (selectedAddress) handleSelectAddress(selectedAddress, false)
+    else {
+      selectedAddressId.value = null
+      orderData.value.addressId = null
+      orderData.value.receiveName = ''
     }
-  } catch (e) {
-    console.error('加载地址列表失败', e)
-    addressList.value = []
-    addressLoadError.value = '收货地址加载失败，请检查网络后重试'
+  } catch {
+    if (requestId === addressRequestId) {
+      addressList.value = []
+      addressLoadError.value = '收货地址加载失败，请重试'
+    }
   } finally {
-    loading.value = false
+    if (requestId === addressRequestId) loading.value = false
   }
 }
 
@@ -502,25 +512,9 @@ const handleDialogClose = (done) => {
   done()
 }
 
-const handleDialogClosed = () => {
-  selectedPaymentType.value = null
-  loading.value = false
-  addressLoadError.value = ''
-}
-
 const handleConfirmPayment = () => {
-  if (props.processing || loading.value || addressLoadError.value) return
-  if (!selectedPaymentType.value) {
-    ElMessage.warning('请选择支付方式')
-    return
-  }
-  
-  if (!orderData.value.receiveName || !orderData.value.addressId) {
-    ElMessage.warning('请先选择收货地址')
-    showAddressSelector.value = true
-    return
-  }
-  
+  if (!canConfirmPayment.value) return
+
   // 更新订单的支付类型
   orderData.value.paymentType = selectedPaymentType.value
   orderData.value.paymentTypeDesc = getPaymentLabel(selectedPaymentType.value)
@@ -531,7 +525,7 @@ const handleConfirmPayment = () => {
 
 // 稍后支付 - 订单状态为待付款
 const handlePayLater = async () => {
-  if (props.processing) return
+  if (!canConfirmPayment.value) return
   // emit 不会等待父页面的异步订单请求；保留主弹窗，让父页面反馈成功后关闭。
   confirmDialogVisible.value = false
   emit('payLater', {
@@ -545,7 +539,7 @@ const handlePayLater = async () => {
 
 // 立即支付 - 订单状态也是待付款（实际支付后会更新状态）
 const handlePayNow = async () => {
-  if (props.processing) return
+  if (!canConfirmPayment.value) return
   confirmDialogVisible.value = false
   emit('payNow', {
     ...orderData.value,
@@ -572,20 +566,17 @@ defineExpose({
   min-height: 400px;
 }
 
-:deep(.purchase-main-dialog) {
+:global(.el-dialog.purchase-main-dialog),
+:global(.el-dialog.purchase-address-dialog) {
   max-height: calc(100dvh - 24px);
   display: flex;
   flex-direction: column;
 }
 
-:deep(.purchase-main-dialog .el-dialog__body) {
+:global(.purchase-main-dialog .el-dialog__body),
+:global(.purchase-address-dialog .el-dialog__body) {
   min-height: 0;
   overflow-y: auto;
-}
-
-:deep(.purchase-address-dialog),
-:deep(.purchase-confirm-dialog) {
-  max-width: calc(100vw - 24px);
 }
 
 .purchase-content {
@@ -793,6 +784,18 @@ defineExpose({
   border-radius: 6px;
 }
 
+.address-section {
+  padding-bottom: 16px;
+  margin-bottom: 16px;
+  border-bottom: 1px solid var(--shop-line);
+}
+
+.address-loading {
+  margin: 0;
+  font-size: 13px;
+  color: var(--shop-muted);
+}
+
 .address-section .info-row {
   display: flex;
   align-items: flex-start;
@@ -821,6 +824,10 @@ defineExpose({
   padding: 16px;
   border-radius: 6px;
   text-align: center;
+}
+
+.no-address > .el-button {
+  margin-top: 10px;
 }
 
 /* 支付方式 */
@@ -1017,12 +1024,6 @@ defineExpose({
   font-size: 24px;
 }
 
-.no-address-tip {
-  text-align: center;
-  color: #999;
-  padding: 40px 0;
-}
-
 /* 支付方式禁用状态 */
 .payment-method.disabled {
   opacity: 0.6;
@@ -1054,10 +1055,6 @@ defineExpose({
 }
 
 @media (max-width: 480px) {
-  .purchase-main-dialog {
-    margin: 12px auto !important;
-  }
-
   .info-group {
     grid-template-columns: 1fr;
   }

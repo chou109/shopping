@@ -9,7 +9,6 @@ import {
   Minus
 } from '@element-plus/icons-vue'
 import { createBlindBoxOrder, payOrder, checkBlindBoxPurchase } from '@/api/system/orderInfo'
-import { getMyAddressList } from '@/api/system/address'
 import { getToken } from '@/utils/auth'
 import { handleImageError } from '@/utils/image'
 import PurchaseDialog from '@/components/PurchaseDialog/index.vue'
@@ -158,7 +157,7 @@ const changeMainImage = (index) => {
 // 数量变化处理
 // 立即购买
 const handleBuyNow = async () => {
-  if (checkoutPreparing.value || checkoutInFlight.value) return
+  if (checkoutPreparing.value || purchaseDialogVisible.value || checkoutInFlight.value) return
   if (!ensureLoginForAction()) return
 
   if (!product.value.id) {
@@ -174,26 +173,6 @@ const handleBuyNow = async () => {
       ElMessage.warning(checkRes.msg || '每个用户只能购买一次盲盒')
       return
     }
-    
-    // 获取用户地址列表
-    const addressRes = await getMyAddressList()
-    const addressData = addressRes.data || addressRes.rows || []
-
-    if (addressRes.code !== 200 || addressData.length === 0) {
-      ElMessage.warning('请先添加收货地址')
-      router.push('/user/profile')
-      return
-    }
-
-    // 选择默认地址或第一个地址
-    const defaultAddr = addressData.find(a => a.isDefault === 1 || a.defaultFlag === 1) || addressData[0]
-    
-    // 确保地址有效
-    if (!defaultAddr || !defaultAddr.id) {
-      ElMessage.warning('请先选择收货地址')
-      router.push('/user/profile')
-      return
-    }
 
     // 准备购买数据，但不生成订单
     purchaseOrder.value = {
@@ -207,8 +186,7 @@ const handleBuyNow = async () => {
         mainImage: imageUrls[0],
         price: product.value.price,
         quantity: quantity.value
-      },
-      addressId: defaultAddr.id // 保存地址ID用于后续订单生成
+      }
     }
     
     // 设置购买弹窗数据
@@ -234,7 +212,7 @@ const handlePayLater = async (orderData) => {
   if (checkoutInFlight.value) return
   checkoutInFlight.value = true
   try {
-    const response = await createBlindBoxOrder(orderData.addressId || purchaseOrder.value.addressId)
+    const response = await createBlindBoxOrder(orderData.addressId)
     if (response.code !== 200) throw new Error(response.msg || '创建盲盒订单失败')
     ElMessage.success('奖品已抽取并生成待支付订单')
     purchaseDialogVisible.value = false
@@ -251,7 +229,7 @@ const handlePayNow = async (orderData) => {
   if (checkoutInFlight.value) return
   checkoutInFlight.value = true
   try {
-    const createResponse = await createBlindBoxOrder(orderData.addressId || purchaseOrder.value.addressId)
+    const createResponse = await createBlindBoxOrder(orderData.addressId)
     if (createResponse.code !== 200) throw new Error(createResponse.msg || '创建盲盒订单失败')
     const order = createResponse.data
     if (order?.orderNo) purchaseOrder.value.orderNo = order.orderNo

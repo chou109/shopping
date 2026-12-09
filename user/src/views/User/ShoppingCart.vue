@@ -10,7 +10,7 @@
     </div>
 
     <!-- 购物车内容 -->
-    <div class="cart-content" v-loading="loading || checkoutPreparing">
+    <div class="cart-content" v-loading="loading">
       <div v-if="loadError" class="cart-load-error" role="alert">
         <span>{{ loadError }}</span>
         <el-button link type="primary" :disabled="loading" @click="loadCartData">重试</el-button>
@@ -132,8 +132,7 @@
 
             <div class="checkout-actions">
               <el-button type="primary" size="large" class="checkout-btn"
-                :disabled="selectedCount === 0 || hasMultipleSelectedShops || checkoutPreparing || checkoutInFlight || cartMutationInFlight"
-                :loading="checkoutPreparing"
+                :disabled="selectedCount === 0 || hasMultipleSelectedShops || loading || cartInteractionLocked || cartMutationInFlight"
                 @click="handleCheckout">
                 去结算 ({{ selectedCount }}件)
               </el-button>
@@ -174,7 +173,6 @@ import { Lock } from '@element-plus/icons-vue'
 import { BLIND_BOX_IMAGE, getProductImageUrl, handleImageError } from '@/utils/image'
 import { listCart, updateCart, delCart, batchDelCart, clearCart, batchSelectCart } from '@/api/system/cart'
 import { createOrderFromCart, payOrder } from '@/api/system/orderInfo'
-import { getMyAddressList } from '@/api/system/address'
 import { addFavorite, checkFavorite } from '@/api/system/favorite'
 import { isBlindBoxProduct } from '@/utils/product'
 import { moveCartItemToFavorite } from '@/utils/cartFavorite.mjs'
@@ -199,11 +197,10 @@ const cartItems = ref([])
 
 // 购买弹窗相关
 const purchaseDialogVisible = ref(false)
-const checkoutPreparing = ref(false)
 const checkoutInFlight = ref(false)
 const purchaseProducts = ref([])
 const purchaseOrder = ref({})
-const cartInteractionLocked = computed(() => checkoutPreparing.value || purchaseDialogVisible.value || checkoutInFlight.value)
+const cartInteractionLocked = computed(() => purchaseDialogVisible.value || checkoutInFlight.value)
 const cartMutationInFlight = computed(() => selectionBatchSaving.value || selectionSavingIds.value.size > 0
   || quantitySavingIds.value.size > 0 || batchDeleting.value || clearingCart.value
   || deletingCartIds.value.size > 0 || favoriteSavingIds.value.size > 0)
@@ -466,7 +463,7 @@ const handleClearCart = async () => {
 
 // 去结算
 const handleCheckout = async () => {
-  if (checkoutPreparing.value || checkoutInFlight.value) return
+  if (loading.value || cartInteractionLocked.value) return
   if (cartMutationInFlight.value) {
     ElMessage.warning('请等待购物车更新完成后再结算')
     return
@@ -490,43 +487,21 @@ const handleCheckout = async () => {
     return
   }
 
-  checkoutPreparing.value = true
-  try {
-    const addressRes = await getMyAddressList()
-    const addressData = addressRes.data || addressRes.rows || []
-    if (addressRes.code !== 200 || addressData.length === 0) {
-      ElMessage.warning('请先添加收货地址')
-      router.push('/user/profile')
-      return
-    }
-    const address = addressData.find(item => item.isDefault === 1 || item.defaultFlag === 1) || addressData[0]
-    purchaseProducts.value = selected.map(item => ({
-      name: item.productName,
-      mainImage: item.productMainImage,
-      price: item.productUnitPrice,
-      quantity: item.quantity
-    }))
-    purchaseOrder.value = {
-      totalAmount: actualTotalPrice.value,
-      payment: actualTotalPrice.value,
-      addressId: address.id,
-      receiveName: address.receiveName,
-      receivePhone: address.receivePhone,
-      province: address.province,
-      city: address.city,
-      area: address.area,
-      street: address.street
-    }
-    purchaseDialogVisible.value = true
-  } catch (error) {
-    ElMessage.error(error.message || '结算失败，请稍后重试')
-  } finally {
-    checkoutPreparing.value = false
+  purchaseProducts.value = selected.map(item => ({
+    name: item.productName,
+    mainImage: item.productMainImage,
+    price: item.productUnitPrice,
+    quantity: item.quantity
+  }))
+  purchaseOrder.value = {
+    totalAmount: actualTotalPrice.value,
+    payment: actualTotalPrice.value
   }
+  purchaseDialogVisible.value = true
 }
 
 const createCartOrder = async (addressId) => {
-  const response = await createOrderFromCart(addressId || purchaseOrder.value.addressId)
+  const response = await createOrderFromCart(addressId)
   if (response.code !== 200) throw new Error(response.msg || '创建订单失败')
   return response.data
 }
