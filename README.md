@@ -344,6 +344,8 @@ java -jar Neuedu-admin/target/neuedu-admin.jar
 # API文档地址：http://localhost:9091/swagger-ui/index.html
 ```
 
+本机演示时，可在后端启动命令后追加 `--server.address=127.0.0.1 --shopping.recharge.simulation-enabled=true`，启用个人中心的「模拟充值」。充值金额会计入本地账号余额，记录会标记为模拟充值。
+
 ### 3、用户端前端部署
 
 ```bash

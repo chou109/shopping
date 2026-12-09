@@ -42,6 +42,8 @@ public class RechargeConstants {
         public static final int BALANCE = 3;
         /** 银行卡 */
         public static final int BANK_CARD = 4;
+        /** 模拟充值 */
+        public static final int SIMULATED = 5;
 
         public static String getTypeDesc(Integer type) {
             if (type == null) return "未知";
@@ -50,6 +52,7 @@ public class RechargeConstants {
                 case WECHAT: return "微信支付";
                 case BALANCE: return "余额支付";
                 case BANK_CARD: return "银行卡";
+                case SIMULATED: return "模拟充值";
                 default: return "未知";
             }
         }

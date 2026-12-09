@@ -95,7 +95,7 @@ const router = useRouter()
 
 // 用户信息
 const userInfo = ref({
-  userId: null, userName: '', name: '', nickName: '', avatar: '', email: '', phonenumber: '', sex: ''
+  userId: null, userName: '', name: '', nickName: '', email: '', phonenumber: '', sex: ''
 })
 
 // 头像点击跳转到个人中心
@@ -106,12 +106,7 @@ const goToProfile = () => {
   }
 }
 
-const avatarUrl = computed(() => {
-  if (userInfo.value.avatar) {
-    return getProductImageUrl(userInfo.value.avatar)
-  }
-  return DEFAULT_AVATAR_IMAGE
-})
+const avatarUrl = computed(() => store.state.user.avatar || DEFAULT_AVATAR_IMAGE)
 
 const loadUserInfo = async () => {
   try {
@@ -123,13 +118,12 @@ const loadUserInfo = async () => {
         userName: userData.userName,
         name: userData.nickName || userData.userName,
         nickName: userData.nickName,
-        avatar: userData.avatar,
         email: userData.email,
         phonenumber: userData.phonenumber,
         sex: userData.sex
       }
       store.commit('SET_NAME', userData.userName)
-      store.commit('SET_AVATAR', userData.avatar)
+      store.commit('SET_AVATAR', getProductImageUrl(userData.avatar, DEFAULT_AVATAR_IMAGE))
       store.commit('SET_USERID', userData.userId)
       store.commit('SET_REALNAME', userData.nickName)
     }

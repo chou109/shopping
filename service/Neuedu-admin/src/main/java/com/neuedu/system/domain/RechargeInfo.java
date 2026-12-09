@@ -72,9 +72,9 @@ public class RechargeInfo extends BaseEntity
     @Excel(name = "充值状态", readConverterExp = "1=待支付,2=支付成功,3=支付失败,4=已退款")
     private Integer status;
 
-    /** 支付方式（1-支付宝 2-微信 3-余额 4-银行卡） */
+    /** 支付方式（1-支付宝 2-微信 3-余额 4-银行卡 5-模拟充值） */
     @Schema(title = "支付方式")
-    @Excel(name = "支付方式", readConverterExp = "1=支付宝,2=微信,3=余额,4=银行卡")
+    @Excel(name = "支付方式", readConverterExp = "1=支付宝,2=微信,3=余额,4=银行卡,5=模拟充值")
     private Integer paymentType;
 
     /** 支付时间 */

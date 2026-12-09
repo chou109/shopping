@@ -1,6 +1,8 @@
 package com.neuedu.system.controller;
 
+import java.math.BigDecimal;
 import java.util.List;
+import java.util.UUID;
 import java.time.DateTimeException;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
@@ -8,6 +10,7 @@ import lombok.RequiredArgsConstructor;
 import javax.servlet.http.HttpServletResponse;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.web.bind.annotation.*;
 import com.neuedu.common.annotation.Log;
 import com.neuedu.common.core.controller.BaseController;
@@ -35,6 +38,12 @@ import io.swagger.v3.oas.annotations.Operation;
 public class RechargeInfoController extends BaseController
 {
     private final IRechargeInfoService rechargeInfoService;
+
+    @Value("${shopping.recharge.simulation-enabled:false}")
+    private boolean simulationEnabled;
+
+    @Value("${server.address:}")
+    private String serverAddress;
 
     /**
      * 查询【请填写功能名称】列表
@@ -109,6 +118,9 @@ public class RechargeInfoController extends BaseController
                 || rechargeInfo.getBalance().compareTo(new java.math.BigDecimal("30000")) > 0) {
             return error("充值金额必须在1-30000元之间");
         }
+        if (Integer.valueOf(RechargeConstants.PaymentType.SIMULATED).equals(rechargeInfo.getPaymentType())) {
+            return error("请通过模拟充值入口操作");
+        }
         rechargeInfo.setUserId(SecurityUtils.getUserId());
         rechargeInfo.setStatus(RechargeConstants.RechargeStatus.WAIT_PAY);
         Long rechargeId = rechargeInfoService.createRechargeOrder(rechargeInfo);
@@ -116,6 +128,29 @@ public class RechargeInfoController extends BaseController
             return success(rechargeInfoService.selectRechargeInfoById(rechargeId));
         }
         return error("充值订单创建失败");
+    }
+
+    @PreAuthorize("@ss.hasRole('common') and !@ss.hasRole('admin')")
+    @GetMapping("/simulation")
+    public AjaxResult simulationStatus()
+    {
+        return success(isSimulationAvailable());
+    }
+
+    @PreAuthorize("@ss.hasRole('common') and !@ss.hasRole('admin')")
+    @PostMapping("/simulation/{requestId}")
+    public AjaxResult simulateRecharge(@PathVariable UUID requestId, @RequestParam BigDecimal amount)
+    {
+        if (!isSimulationAvailable())
+        {
+            return error("当前环境未开启模拟充值");
+        }
+        return success(rechargeInfoService.simulateRecharge(getUserId(), requestId, amount));
+    }
+
+    private boolean isSimulationAvailable()
+    {
+        return simulationEnabled && ("127.0.0.1".equals(serverAddress) || "::1".equals(serverAddress));
     }
 
     /**

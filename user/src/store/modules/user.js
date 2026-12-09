@@ -1,7 +1,6 @@
 import { login, logout, getInfo } from '@/api/login'
 import { getToken, setToken, removeToken } from '@/utils/auth'
-import { getBaseUrl } from '@/utils/env'
-import defAva from '@/assets/images/profile.jpg'
+import { DEFAULT_AVATAR_IMAGE, getProductImageUrl } from '@/utils/image'
 
 function clearUserState(commit) {
   commit('SET_TOKEN', '')
@@ -72,8 +71,6 @@ const user = {
       return new Promise((resolve, reject) => {
         getInfo(state.token).then(res => {
           const user = res.user
-          const avatar = (user.avatar == "" || user.avatar == null) ? defAva : import.meta.env.VITE_APP_BASE_API + user.avatar;
-          // const avatar = user.avatar == "" ? require("@/assets/images/profile.jpg") : getBaseUrl() + user.avatar;
           if (res.roles && res.roles.length > 0) { // 验证返回的roles是否是一个非空数组
             commit('SET_ROLES', res.roles)
             commit('SET_PERMISSIONS', res.permissions)
@@ -82,7 +79,7 @@ const user = {
           }
           commit('SET_NAME', user.userName)
 
-          commit('SET_AVATAR', avatar)
+          commit('SET_AVATAR', getProductImageUrl(user.avatar, DEFAULT_AVATAR_IMAGE))
           commit('SET_USERID', user.userId)
           commit('SET_REALNAME', user.nickName)
           resolve(res)

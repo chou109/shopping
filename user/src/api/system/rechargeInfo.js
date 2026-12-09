@@ -26,6 +26,19 @@ export function createRechargeOrder(data) {
   })
 }
 
+export function getRechargeSimulationStatus() {
+  return request({ url: '/system/rechargeInfo/simulation', method: 'get' })
+}
+
+export function simulateRecharge(requestId, amount) {
+  return request({
+    url: `/system/rechargeInfo/simulation/${requestId}`,
+    method: 'post',
+    params: { amount },
+    headers: { repeatSubmit: false }
+  })
+}
+
 // 根据用户ID查询充值记录
 export function getRechargeByUserId(userId) {
   return request({

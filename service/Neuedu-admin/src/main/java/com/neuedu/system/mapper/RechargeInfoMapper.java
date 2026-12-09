@@ -49,6 +49,11 @@ public interface RechargeInfoMapper extends BaseMapper<RechargeInfo>
      */
     public RechargeInfo selectRechargeInfoByOrderNo(String orderNo);
 
+    Long lockConsumerForRecharge(@Param("userId") Long userId);
+
+    RechargeInfo selectSimulatedRecharge(@Param("userId") Long userId, @Param("orderNo") String orderNo,
+            @Param("paymentType") int paymentType);
+
     /**
      * 根据支付流水号查询
      *

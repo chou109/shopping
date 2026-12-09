@@ -134,6 +134,7 @@ export function uploadAvatar(data) {
   return request({
     url: '/system/user/profile/avatar',
     method: 'post',
+    headers: { 'Content-Type': 'multipart/form-data', repeatSubmit: false },
     data: data
   })
 }

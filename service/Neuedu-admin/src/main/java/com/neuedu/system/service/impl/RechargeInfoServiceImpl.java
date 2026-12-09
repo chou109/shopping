@@ -8,6 +8,8 @@ import lombok.RequiredArgsConstructor;
 import java.math.BigDecimal;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
+import java.util.UUID;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.neuedu.common.utils.DateUtils;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -132,6 +134,50 @@ public class RechargeInfoServiceImpl extends ServiceImpl<RechargeInfoMapper, Rec
             return rechargeInfo.getId();
         }
         return null;
+    }
+
+    @Override
+    @Transactional
+    public BigDecimal simulateRecharge(Long userId, UUID requestId, BigDecimal amount)
+    {
+        if (amount == null || amount.compareTo(BigDecimal.ONE) < 0
+                || amount.compareTo(new BigDecimal("30000")) > 0 || amount.stripTrailingZeros().scale() > 2)
+        {
+            throw new ServiceException("请输入 1 至 30000 元的金额，最多两位小数");
+        }
+
+        // 该订单号按账号和请求生成，账号行锁让同一请求的并发重试只入账一次。
+        if (rechargeInfoMapper.lockConsumerForRecharge(userId) == null)
+        {
+            throw new ServiceException("仅启用的消费者账号可以模拟充值");
+        }
+        String orderNo = "SIM-" + userId + "-" + requestId.toString().replace("-", "");
+        RechargeInfo existing = rechargeInfoMapper.selectSimulatedRecharge(userId, orderNo,
+                RechargeConstants.PaymentType.SIMULATED);
+        if (existing != null)
+        {
+            if (!Objects.equals(existing.getStatus(), RechargeConstants.RechargeStatus.SUCCESS)
+                    || amount.compareTo(existing.getBalance()) != 0)
+            {
+                throw new ServiceException("此充值请求已处理，请发起新的充值");
+            }
+            return sysUserService.getUserBalance(userId);
+        }
+
+        RechargeInfo record = new RechargeInfo();
+        record.setUserId(userId);
+        record.setBalance(amount);
+        record.setOrderNo(orderNo);
+        record.setPaymentNo(orderNo);
+        record.setStatus(RechargeConstants.RechargeStatus.SUCCESS);
+        record.setPaymentType(RechargeConstants.PaymentType.SIMULATED);
+        record.setPaymentTime(DateUtils.getNowDate());
+        record.setRemark("本机模拟充值");
+        if (insertRechargeInfo(record) != 1 || !sysUserService.updateUserBalance(userId, amount))
+        {
+            throw new ServiceException("模拟充值失败，请重试");
+        }
+        return sysUserService.getUserBalance(userId);
     }
 
     /**

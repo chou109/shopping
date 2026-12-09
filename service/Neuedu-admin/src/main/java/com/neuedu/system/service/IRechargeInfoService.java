@@ -3,6 +3,7 @@ package com.neuedu.system.service;
 import java.math.BigDecimal;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 import com.neuedu.system.domain.RechargeInfo;
 import com.baomidou.mybatisplus.extension.service.IService;
 
@@ -100,6 +101,8 @@ public interface IRechargeInfoService extends IService<RechargeInfo>
      * @return 充值记录ID
      */
     public Long createRechargeOrder(RechargeInfo rechargeInfo);
+
+    BigDecimal simulateRecharge(Long userId, UUID requestId, BigDecimal amount);
 
     /**
      * 新增【请填写功能名称】

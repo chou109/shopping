@@ -39,9 +39,8 @@
             <div class="balance-section">
               <div class="balance-label">账户余额</div>
               <div class="balance-amount">¥{{ formatPrice(userInfo.balance || 0) }}</div>
-              <el-button type="danger" round size="small" disabled class="recharge-btn">
-                充值暂未开通
-              </el-button>
+              <el-button v-if="rechargeAvailable" plain size="small" @click="openRechargeDialog">模拟充值</el-button>
+              <p v-else-if="rechargeAvailable === false" class="recharge-status">在线充值暂未开通。</p>
             </div>
 
             <div class="quick-actions">
@@ -200,34 +199,41 @@
       </el-row>
     </div>
 
+    <el-dialog v-model="rechargeDialogVisible" title="模拟充值" width="min(400px, calc(100% - 32px))"
+      :before-close="handleRechargeClose">
+      <el-form @submit.prevent="submitRecharge" label-position="top">
+        <el-form-item label="充值金额（元）">
+          <el-input-number v-model="rechargeAmount" :min="1" :max="30000" :precision="2" :step="0.01"
+            :controls="false" :disabled="rechargeLoading" inputmode="decimal" aria-label="充值金额（元）" />
+        </el-form-item>
+        <p class="recharge-description">充值金额将计入本机演示余额，无需实际付款。</p>
+        <p v-if="rechargeError" class="profile-action-error" role="alert">{{ rechargeError }}</p>
+        <div class="recharge-actions">
+          <el-button :disabled="rechargeLoading" @click="rechargeDialogVisible = false">取消</el-button>
+          <el-button type="primary" native-type="submit" :loading="rechargeLoading" :disabled="!validRechargeAmount">
+            确认充值
+          </el-button>
+        </div>
+      </el-form>
+    </el-dialog>
+
     <!-- 头像上传对话框 -->
-    <el-dialog title="更换头像" v-model="avatarDialogVisible" width="400px" :before-close="handleAvatarClose" @close="clearAvatarPreview">
+    <el-dialog v-model="avatarDialogVisible" title="更换头像" width="min(400px, calc(100% - 32px))"
+      :before-close="handleAvatarClose" @close="clearAvatarSelection">
       <div class="avatar-dialog">
-        <div class="avatar-preview" v-if="avatarPreviewUrl">
-          <img :src="avatarPreviewUrl" alt="头像预览" />
+        <div class="avatar-preview">
+          <img :src="avatarPreviewUrl || avatarUrl" alt="头像预览" />
         </div>
-        <el-upload ref="avatarUploadRef" class="avatar-uploader" :action="uploadAction" name="avatarfile"
-          :auto-upload="false" :show-file-list="false"
-          :before-upload="beforeAvatarUpload" :on-success="handleAvatarSuccess" :on-error="handleAvatarError"
-          :headers="uploadHeaders">
-          <el-icon v-if="!avatarPreviewUrl" class="avatar-uploader-icon">
-            <Plus />
-          </el-icon>
-          <div v-else class="upload-again">
-            <el-icon>
-              <Refresh />
-            </el-icon>
-            <span>重新选择</span>
-          </div>
-        </el-upload>
-        <div class="upload-tips">
-          <p>支持 JPG、PNG 格式，大小不超过 2MB</p>
-          <p>建议尺寸：200×200 像素</p>
-        </div>
+        <input ref="avatarInputRef" type="file" accept="image/jpeg,image/png" hidden @change="chooseAvatar" />
+        <el-button plain :disabled="avatarLoading" @click="avatarInputRef?.click()">
+          {{ uploadFile ? '重新选择' : '选择图片' }}
+        </el-button>
+        <p class="upload-tips">支持 JPG、PNG，大小不超过 2 MB。</p>
+        <p v-if="avatarError" class="profile-action-error" role="alert">{{ avatarError }}</p>
       </div>
       <template #footer>
-        <el-button @click="handleAvatarCancel">取消</el-button>
-        <el-button type="primary" @click="submitAvatar" :loading="avatarLoading">确定</el-button>
+        <el-button :disabled="avatarLoading" @click="avatarDialogVisible = false">取消</el-button>
+        <el-button type="primary" :disabled="!uploadFile" :loading="avatarLoading" @click="submitAvatar">保存头像</el-button>
       </template>
     </el-dialog>
 
@@ -347,9 +353,9 @@ import { ref, reactive, onMounted, onBeforeUnmount, computed } from 'vue'
 import { useStore } from 'vuex'
 import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
-import { Camera, Plus, Refresh, List, ShoppingCart } from '@element-plus/icons-vue'
-import { getUserProfile, updateUserProfile, updateUserPwd } from '@/api/system/user'
-import { getToken } from '@/utils/auth'
+import { Camera, Plus, List, ShoppingCart } from '@element-plus/icons-vue'
+import { getUserProfile, updateUserProfile, updateUserPwd, uploadAvatar } from '@/api/system/user'
+import { getRechargeSimulationStatus, simulateRecharge } from '@/api/system/rechargeInfo'
 import { DEFAULT_AVATAR_IMAGE, getProductImageUrl } from '@/utils/image'
 import { getFavoriteStats } from '@/api/system/favorite'
 import { getFootprintCount, getOrderCount } from '@/api/system/stats'
@@ -366,6 +372,14 @@ const avatarLoading = ref(false)
 const basicLoading = ref(false)
 const passwordLoading = ref(false)
 const currentUserId = ref('')
+const rechargeAvailable = ref(null)
+const rechargeDialogVisible = ref(false)
+const rechargeLoading = ref(false)
+const rechargeAmount = ref(50)
+const rechargeError = ref('')
+const validRechargeAmount = computed(() => Number.isFinite(rechargeAmount.value)
+  && rechargeAmount.value >= 1 && rechargeAmount.value <= 30000)
+let pendingRecharge = null
 
 // 用户信息
 const userInfo = ref({})
@@ -376,12 +390,7 @@ const userStats = ref({
 })
 
 // 头像URL计算属性
-const avatarUrl = computed(() => {
-  if (userInfo.value.avatar) {
-    return getProductImageUrl(userInfo.value.avatar)
-  }
-  return DEFAULT_AVATAR_IMAGE
-})
+const avatarUrl = computed(() => getProductImageUrl(userInfo.value.avatar, DEFAULT_AVATAR_IMAGE))
 
 // 表单引用
 const basicFormRef = ref()
@@ -405,23 +414,16 @@ const passwordForm = reactive({
 
 // 头像预览
 const avatarPreviewUrl = ref('')
+const avatarError = ref('')
 const uploadFile = ref(null)
-const avatarUploadRef = ref()
-let avatarObjectUrl = ''
+const avatarInputRef = ref()
 
-const clearAvatarPreview = () => {
-  if (avatarObjectUrl) {
-    URL.revokeObjectURL(avatarObjectUrl)
-    avatarObjectUrl = ''
-  }
+const clearAvatarSelection = () => {
+  if (avatarPreviewUrl.value) URL.revokeObjectURL(avatarPreviewUrl.value)
   avatarPreviewUrl.value = ''
+  avatarError.value = ''
+  uploadFile.value = null
 }
-
-// 上传配置
-const uploadAction = computed(() => `${import.meta.env.VITE_APP_BASE_API}/system/user/profile/avatar`)
-const uploadHeaders = computed(() => ({
-  Authorization: 'Bearer ' + getToken()
-}))
 
 const formatUserType = (type) => type || '用户'
 const formatPrice = (price) => {
@@ -432,6 +434,46 @@ const formatDate = (value) => {
   if (!value) return '未知'
   const date = new Date(value)
   return Number.isNaN(date.getTime()) ? '未知' : date.toLocaleString('zh-CN')
+}
+
+const loadRechargeAvailability = async () => {
+  try {
+    const response = await getRechargeSimulationStatus()
+    rechargeAvailable.value = response.data === true
+  } catch {
+    rechargeAvailable.value = false
+  }
+}
+
+const openRechargeDialog = () => {
+  rechargeAmount.value = pendingRecharge?.amount ?? 50
+  rechargeError.value = ''
+  rechargeDialogVisible.value = true
+}
+
+const handleRechargeClose = (done) => {
+  if (!rechargeLoading.value) done()
+}
+
+const submitRecharge = async () => {
+  if (!validRechargeAmount.value || rechargeLoading.value) return
+  rechargeLoading.value = true
+  rechargeError.value = ''
+  try {
+    const amount = rechargeAmount.value
+    if (pendingRecharge?.amount !== amount) {
+      pendingRecharge = { amount, id: crypto.randomUUID() }
+    }
+    const { data: balance } = await simulateRecharge(pendingRecharge.id, amount)
+    userInfo.value = { ...userInfo.value, balance }
+    pendingRecharge = null
+    rechargeDialogVisible.value = false
+    ElMessage.success('模拟充值已到账')
+  } catch {
+    rechargeError.value = '充值未确认，请查看提示后重试。'
+  } finally {
+    rechargeLoading.value = false
+  }
 }
 
 const loadUserInfo = async () => {
@@ -543,66 +585,52 @@ const handlePasswordSubmit = async () => {
 }
 
 const openAvatarDialog = () => {
-  clearAvatarPreview()
-  uploadFile.value = null
+  clearAvatarSelection()
   avatarDialogVisible.value = true
 }
 
 const handleAvatarClose = (done) => {
-  if (avatarLoading.value) return
-  clearAvatarPreview()
-  uploadFile.value = null
-  done()
+  if (!avatarLoading.value) done()
 }
 
-const handleAvatarCancel = () => {
-  if (avatarLoading.value) return
-  clearAvatarPreview()
-  uploadFile.value = null
-  avatarDialogVisible.value = false
-}
-
-const beforeAvatarUpload = (file) => {
-  const isImage = ['image/jpeg', 'image/png'].includes(file.type)
-  const isSmallEnough = file.size / 1024 / 1024 <= 2
-  if (!isImage) ElMessage.error('头像只支持 JPG 或 PNG 格式')
-  if (!isSmallEnough) ElMessage.error('头像大小不能超过 2MB')
-  if (isImage && isSmallEnough) {
-    uploadFile.value = file
-    clearAvatarPreview()
-    avatarObjectUrl = URL.createObjectURL(file)
-    avatarPreviewUrl.value = avatarObjectUrl
-  }
-  return isImage && isSmallEnough
-}
-
-const handleAvatarSuccess = (response) => {
-  avatarLoading.value = false
-  if (response?.code !== 200 || !response.imgUrl) {
-    handleAvatarError(new Error(response?.msg || '头像上传失败'))
+const chooseAvatar = (event) => {
+  const file = event.target.files?.[0]
+  event.target.value = ''
+  if (!file) return
+  clearAvatarSelection()
+  if (!['image/jpeg', 'image/png'].includes(file.type)) {
+    avatarError.value = '头像只支持 JPG 或 PNG 格式。'
     return
   }
-  userInfo.value = { ...userInfo.value, avatar: response.imgUrl }
-  store.commit('SET_AVATAR', getProductImageUrl(response.imgUrl))
-  avatarDialogVisible.value = false
-  clearAvatarPreview()
-  uploadFile.value = null
-  ElMessage.success('头像已更新')
-}
-
-const handleAvatarError = (error) => {
-  avatarLoading.value = false
-  console.error('上传头像失败:', error)
-  ElMessage.error('头像上传失败，请稍后重试')
+  if (file.size === 0 || file.size > 2 * 1024 * 1024) {
+    avatarError.value = file.size === 0 ? '图片文件为空，请重新选择。' : '头像大小不能超过 2 MB。'
+    return
+  }
+  uploadFile.value = file
+  avatarPreviewUrl.value = URL.createObjectURL(file)
 }
 
 const submitAvatar = async () => {
-  if (!uploadFile.value) {
-    ElMessage.warning('请先选择头像图片')
-    return
-  }
+  if (!uploadFile.value || avatarLoading.value) return
   avatarLoading.value = true
-  avatarUploadRef.value?.submit()
+  avatarError.value = ''
+  try {
+    const form = new FormData()
+    form.append('avatarfile', uploadFile.value)
+    const { imgUrl } = await uploadAvatar(form)
+    if (!imgUrl) {
+      avatarError.value = '未收到头像地址，请重试。'
+      return
+    }
+    userInfo.value = { ...userInfo.value, avatar: imgUrl }
+    store.commit('SET_AVATAR', getProductImageUrl(imgUrl, DEFAULT_AVATAR_IMAGE))
+    avatarDialogVisible.value = false
+    ElMessage.success('头像已更新')
+  } catch {
+    avatarError.value = '头像上传失败，请重试。'
+  } finally {
+    avatarLoading.value = false
+  }
 }
 
 // 表单验证规则
@@ -680,9 +708,10 @@ const {
 
 onMounted(() => {
   loadUserInfo()
+  loadRechargeAvailability()
 })
 
-onBeforeUnmount(clearAvatarPreview)
+onBeforeUnmount(clearAvatarSelection)
 </script>
 
 <style scoped lang="scss">
