@@ -9,18 +9,29 @@ export function login(username, password, code, uuid, clientType) {
     uuid
   }
   return request({
-    url: '/login',
+    url: '/auth/login',
     method: 'post',
-    headers: { 'X-Client-Type': clientType, isToken: false },
+    headers: { 'X-Client-Type': clientType, isToken: false, repeatSubmit: false },
     data: data
   })
 }
 
-// 获取用户详细信息
+// 兑换登录交接凭据
+export function exchangeLogin(state) {
+  return request({
+    url: '/auth/session',
+    method: 'post',
+    data: { state },
+    headers: { isToken: false, repeatSubmit: false },
+    silentAuthFailure: true
+  })
+}
+
 export function getInfo() {
   return request({
     url: '/getInfo',
-    method: 'get'
+    method: 'get',
+    silentAuthFailure: true
   })
 }
 
@@ -45,6 +56,7 @@ export function register(data) {
   return request({
     url: '/register',
     method: 'post',
+    headers: { isToken: false, repeatSubmit: false },
     data: data
   })
 }

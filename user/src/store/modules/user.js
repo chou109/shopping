@@ -1,5 +1,5 @@
-import { login, logout, getInfo } from '@/api/login'
-import { getToken, setToken, removeToken } from '@/utils/auth'
+import { exchangeLogin, logout, getInfo } from '@/api/login'
+import { getSessionClientType, getToken, setToken, removeToken } from '@/utils/auth'
 import { DEFAULT_AVATAR_IMAGE, getProductImageUrl } from '@/utils/image'
 
 function clearUserState(commit) {
@@ -49,27 +49,24 @@ const user = {
   },
 
   actions: {
-    // 登录
-    Login({ commit }, userInfo) {
-      const username = userInfo.username.trim()
-      const password = userInfo.password
-      const code = userInfo.code
-      const uuid = userInfo.uuid
-      return new Promise((resolve, reject) => {
-        login(username, password, code, uuid, userInfo.clientType).then(res => {
-          setToken(res.token, userInfo.clientType)
-          commit('SET_TOKEN', res.token)
-          resolve()
-        }).catch(error => {
-          reject(error)
-        })
-      })
+    async AcceptLogin({ commit, dispatch }, state) {
+      const { token } = await exchangeLogin(state)
+      if (!token) throw new Error('登录凭据已失效')
+      setToken(token)
+      commit('SET_TOKEN', token)
+      try {
+        await dispatch('GetInfo')
+      } catch (error) {
+        clearUserState(commit)
+        throw error
+      }
     },
 
     // 获取用户信息
-    GetInfo({ commit, state }) {
+    GetInfo({ commit }) {
       return new Promise((resolve, reject) => {
-        getInfo(state.token).then(res => {
+        getInfo().then(res => {
+          if (res.clientType !== getSessionClientType()) throw new Error('账号与当前入口不匹配')
           const user = res.user
           if (res.roles && res.roles.length > 0) { // 验证返回的roles是否是一个非空数组
             commit('SET_ROLES', res.roles)

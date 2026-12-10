@@ -1,6 +1,14 @@
 import request from '@/utils/request'
 
 export const getMerchantShop = () => request({ url: '/merchant/shop' })
+export const getMerchantShopCatalog = () => request({ url: '/merchant/shop/catalog' })
+export const saveMerchantShopProfile = data => request({ url: '/merchant/shop/profile', method: 'put', data })
+const categoryUrl = '/merchant/shop/categories'
+export const getMerchantShopCategories = () => request({ url: categoryUrl })
+export const saveMerchantShopCategory = (id, data) => request({
+  url: id ? `${categoryUrl}/${id}` : categoryUrl, method: id ? 'put' : 'post', data
+})
+export const deleteMerchantShopCategory = id => request({ url: `${categoryUrl}/${id}`, method: 'delete' })
 export const listMerchantProducts = params => request({ url: '/merchant/products', params })
 export const getMerchantProduct = id => request({ url: `/merchant/products/${id}` })
 export const saveMerchantProduct = (id, data) => request({
@@ -13,16 +21,19 @@ export const adjustMerchantStock = (id, quantity) => request({
   url: `/merchant/products/${id}/stock`, method: 'put', params: { quantity }
 })
 export const archiveMerchantProduct = id => request({ url: `/merchant/products/${id}`, method: 'delete' })
-export function uploadMerchantProductImage(file) {
+function uploadMerchantImage(url, file) {
   const data = new FormData()
   data.append('file', file)
   return request({
-    url: '/merchant/products/images', method: 'post', data, headers: { repeatSubmit: false }
+    url, method: 'post', data, headers: { repeatSubmit: false }
   })
 }
+export const uploadMerchantProductImage = file => uploadMerchantImage('/merchant/products/images', file)
+export const uploadMerchantShopImage = file => uploadMerchantImage('/merchant/shop/images', file)
 
 export const listMerchantOrders = params => request({ url: '/merchant/orders', params })
 export const getMerchantOrder = orderNo => request({ url: `/merchant/orders/${encodeURIComponent(orderNo)}` })
+export const getMerchantShippingCarriers = () => request({ url: '/merchant/shipping-carriers' })
 export const shipMerchantOrder = (orderNo, data) => request({
   url: `/merchant/orders/${encodeURIComponent(orderNo)}/ship`, method: 'put', data
 })

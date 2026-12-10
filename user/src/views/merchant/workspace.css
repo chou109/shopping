@@ -25,6 +25,9 @@
 .merchant-pagination { margin-top: 14px; flex-wrap: wrap; }
 .merchant-image-grid { display: flex; flex-wrap: wrap; gap: 8px; }
 .merchant-field-help { margin: 8px 0 0; font-size: 13px; color: var(--shop-muted); }
+.merchant-display-options { min-width: 0; padding: 10px 12px; border: 1px solid var(--shop-line); border-radius: 8px; }
+.merchant-display-options legend { padding: 0 5px; font-size: 14px; font-weight: 600; }
+.merchant-panel .el-descriptions { overflow-wrap: anywhere; }
 @media (max-width: 620px) {
   .merchant-content { width: calc(100% - 24px); padding-top: 16px; }
   .merchant-header { padding-inline: 12px; }

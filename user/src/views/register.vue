@@ -1,7 +1,7 @@
 <template>
   <main class="auth-page">
     <form class="auth-card" @submit.prevent="handleRegister">
-      <RouterLink to="/index" class="auth-brand"><img src="@/assets/logo/logo.png" alt="" />ESHOP 商城</RouterLink>
+      <a :href="storefront" class="auth-brand"><img src="@/assets/logo/logo.png" alt="" />ESHOP</a>
       <h1 class="auth-title">注册商城账号</h1>
 
       <!-- 用户名 -->
@@ -108,6 +108,9 @@ import { useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { User, Lock, Key, View, Hide } from '@element-plus/icons-vue'
 import { getCodeImg, register } from '@/api/login'
+import { storefrontUrl } from '@/utils/workspaceNavigation'
+
+const storefront = storefrontUrl()
 
 const router = useRouter()
 

@@ -23,6 +23,9 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
         <result property="stock"    column="stock"    />
         <result property="hotFlag"    column="hot_flag"    />
         <result property="shopId"    column="shop_id"    />
+        <result property="shopCategoryId" column="shop_category_id" />
+        <result property="shopSort" column="shop_sort" />
+        <result property="shopHomeFeatured" column="shop_home_featured" />
         <result property="isBlindBox" column="is_blind_box" />
         <result property="recommendationRank" column="recommendation_rank" />
         <result property="descriptionText" column="description_text" />
@@ -124,6 +127,22 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
         <include refid="selectProductVo"/>
         <include refid="baseWhereClause"/>
         order by p.create_time desc
+    </select>
+
+    <select id="selectShopCatalogProducts" parameterType="Product" resultMap="ProductResult">
+        select catalog_product.*, display.shop_category_id,
+               coalesce(display.sort_order, 100) as shop_sort, coalesce(display.home_featured, 0) as shop_home_featured
+        from (
+            <include refid="selectProductVo"/>
+            <include refid="baseWhereClause"/>
+            and p.shop_id = #{shopId}
+        ) catalog_product
+        left join shop_product_display display
+            on display.product_id = catalog_product.id and display.shop_id = catalog_product.shop_id
+        <where>
+            <if test="shopCategoryId != null">display.shop_category_id = #{shopCategoryId}</if>
+        </where>
+        order by shop_sort, catalog_product.create_time desc, catalog_product.id desc
     </select>
 
     <select id="selectPublicProductList" parameterType="Product" resultMap="ProductResult">

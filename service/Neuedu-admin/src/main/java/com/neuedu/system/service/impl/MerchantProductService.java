@@ -1,12 +1,13 @@
 package com.neuedu.system.service.impl;
 
-import com.neuedu.common.config.RuoYiConfig;
 import com.neuedu.common.exception.ServiceException;
-import com.neuedu.common.utils.DateUtils;
 import com.neuedu.common.utils.SecurityUtils;
 import com.neuedu.system.domain.Category;
 import com.neuedu.system.domain.Product;
 import com.neuedu.system.domain.Shop;
+import com.neuedu.system.domain.ShopStorefront.ProductDisplay;
+import com.neuedu.system.mapper.ProductMapper;
+import com.neuedu.system.mapper.ShopCatalogMapper;
 import com.neuedu.system.service.ICategoryService;
 import com.neuedu.system.service.IProductService;
 import lombok.Data;
@@ -16,18 +17,9 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
 
-import javax.imageio.ImageIO;
-import javax.imageio.ImageReader;
-import javax.imageio.stream.ImageInputStream;
-import java.io.IOException;
 import java.math.BigDecimal;
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.nio.file.Paths;
 import java.util.Arrays;
-import java.util.Iterator;
 import java.util.List;
-import java.util.UUID;
 
 @Service
 @RequiredArgsConstructor
@@ -38,9 +30,11 @@ public class MerchantProductService {
     private final MerchantShopAccess shopAccess;
     private final IProductService products;
     private final ICategoryService categories;
+    private final ProductMapper productMapper;
+    private final ShopCatalogMapper catalog;
 
     public List<Product> list(Product query) {
-        return products.selectProductList(query);
+        return productMapper.selectShopCatalogProducts(query);
     }
 
     public Product getProduct(Long id, Long shopId) {
@@ -51,10 +45,29 @@ public class MerchantProductService {
         return product;
     }
 
+    public Product detail(Long id) {
+        Long shopId = shopAccess.requireShop().getId();
+        Product product = getProduct(id, shopId);
+        ProductDisplay display = catalog.selectProductDisplay(shopId, id);
+        if (display != null) {
+            product.setShopCategoryId(display.getCategoryId());
+            product.setShopSort(display.getSortOrder());
+            product.setShopHomeFeatured(display.isHomeFeatured());
+        }
+        return product;
+    }
+
     @Transactional
     public Long save(Long id, Draft draft) {
         Long shopId = shopAccess.lockSellingShop().getId();
         Product existing = id == null ? null : getProduct(id, shopId);
+        ProductDisplay display = draft.getDisplay();
+        if (display != null) {
+            MerchantShopCatalogService.validateSortOrder(display.getSortOrder());
+            if (display.getCategoryId() != null && catalog.selectCategory(shopId, display.getCategoryId()) == null) {
+                throw new ServiceException("请选择本店存在的分类");
+            }
+        }
         Product change = new Product();
         change.setName(text(draft.getName(), 60, "商品名称"));
         if (change.getName().isEmpty()) throw new ServiceException("请输入商品名称");
@@ -85,12 +98,13 @@ public class MerchantProductService {
             change.setStock(stock);
             change.setStatus(0);
             if (products.insertProduct(change) != 1) throw new ServiceException("创建商品失败");
-            return change.getId();
+        } else {
+            change.setId(id);
+            change.setUpdateUser(SecurityUtils.getUserId());
+            products.updateProduct(change);
         }
-        change.setId(id);
-        change.setUpdateUser(SecurityUtils.getUserId());
-        products.updateProduct(change);
-        return id;
+        if (display != null) catalog.saveProductDisplay(shopId, change.getId(), display);
+        return change.getId();
     }
 
     @Transactional
@@ -128,45 +142,12 @@ public class MerchantProductService {
         return products.deleteProductByIds(ids);
     }
 
-    public String upload(MultipartFile file) throws IOException {
+    public String upload(MultipartFile file) {
         Shop shop = shopAccess.requireShop();
         if (!Integer.valueOf(1).equals(shop.getStatus())) {
             throw new ServiceException("店铺未营业，暂时无法上传商品图");
         }
-        if (file.isEmpty() || file.getSize() > 5L * 1024 * 1024) {
-            throw new ServiceException("请选择 5 MB 以内的 JPG 或 PNG 图片");
-        }
-        try (ImageInputStream input = ImageIO.createImageInputStream(file.getInputStream())) {
-            Iterator<ImageReader> readers = ImageIO.getImageReaders(input);
-            if (!readers.hasNext()) throw new ServiceException("图片无法读取");
-            ImageReader reader = readers.next();
-            try {
-                reader.setInput(input);
-                String format = reader.getFormatName().toLowerCase(java.util.Locale.ROOT);
-                if (!"jpeg".equals(format) && !"png".equals(format)) {
-                    throw new ServiceException("仅支持 JPG 或 PNG 图片");
-                }
-                if ((long) reader.getWidth(0) * reader.getHeight(0) > 16_000_000L) {
-                    throw new ServiceException("图片尺寸过大");
-                }
-                String path = "merchant/" + shop.getId() + "/" + DateUtils.datePath() + "/" + UUID.randomUUID() + ("jpeg".equals(format) ? ".jpg" : ".png");
-                Path target = Paths.get(RuoYiConfig.getUploadPath(), path);
-                Files.createDirectories(target.getParent());
-                try {
-                    if (!ImageIO.write(reader.read(0), format, target.toFile())) {
-                        throw new IOException("Image writer unavailable");
-                    }
-                } catch (IOException e) {
-                    Files.deleteIfExists(target);
-                    throw new ServiceException("图片保存失败，请更换图片重试");
-                }
-                return "/profile/upload/" + path;
-            } finally {
-                reader.dispose();
-            }
-        } catch (IOException e) {
-            throw new ServiceException("图片读取或保存失败，请重试");
-        }
+        return MerchantImages.upload(file, "merchant/" + shop.getId());
     }
 
     private String text(String value, int maxLength, String label) {
@@ -182,7 +163,7 @@ public class MerchantProductService {
         String[] images = paths.split(",", -1);
         if (images.length > maxImages) throw new ServiceException("图片数量超出限制");
         for (String image : images) {
-            if (!oldPaths.contains(image) && !image.matches("/profile/upload/merchant/" + shopId + "/\\d{4}/\\d{2}/\\d{2}/[a-f0-9-]{36}\\.(jpg|png)")) {
+            if (!oldPaths.contains(image) && !MerchantImages.isUploadedImage(image, "merchant/" + shopId)) {
                 throw new ServiceException("新增商品图请通过上传选择");
             }
         }
@@ -200,5 +181,6 @@ public class MerchantProductService {
         private String specifications;
         private BigDecimal price;
         private Long stock;
+        private ProductDisplay display;
     }
 }

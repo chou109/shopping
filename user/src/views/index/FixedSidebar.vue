@@ -69,8 +69,9 @@
 </template>
 
 <script setup>
-import { ref, onMounted, onUnmounted, computed } from 'vue'
+import { ref, onMounted, onUnmounted, computed, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { useStore } from 'vuex'
 import {
   House,
   ShoppingCart,
@@ -80,16 +81,15 @@ import {
   ChatDotRound
 } from '@element-plus/icons-vue'
 import { getUnreadCount } from '@/api/system/customerMessage'
-import { getToken } from '@/utils/auth'
 
 const route = useRoute()
 const router = useRouter()
+const store = useStore()
 
 // 响应式数据
 const isHidden = ref(false)
 const scrollY = ref(0)
 const messageCount = ref(0) // 未读消息数量
-let refreshInterval = null
 
 // 计算当前路由路径
 const currentRoute = computed(() => route.path)
@@ -183,41 +183,37 @@ const handleScroll = () => {
   scrollY.value = currentScrollY
 }
 
-// 获取未读消息数量
-const getMessageCount = async () => {
-  // 未登录时不调用API
-  if (!getToken()) {
-    messageCount.value = 0
-    return
-  }
-  try {
-    const response = await getUnreadCount()
-    if (response.code === 200) {
-      messageCount.value = response.data || 0
+watch(() => store.getters.roles.includes('common') ? store.getters.userId : null, (id, _previous, onCleanup) => {
+  messageCount.value = 0
+  if (!id) return
+  let active = true
+  async function refresh() {
+    try {
+      const response = await getUnreadCount()
+      if (active) messageCount.value = response.data || 0
+    } catch {
+      if (active) messageCount.value = 0
     }
-  } catch (error) {
-    console.error('获取未读消息数量失败:', error)
-    messageCount.value = 0
   }
-}
+  refresh()
+  const timer = setInterval(refresh, 30000)
+  onCleanup(() => {
+    active = false
+    clearInterval(timer)
+  })
+}, { immediate: true })
 
 // 生命周期
 onMounted(() => {
   window.addEventListener('scroll', handleScroll, { passive: true })
-  getMessageCount()
 
   // 初始化滚动位置
   scrollY.value = window.scrollY || document.documentElement.scrollTop
 
-  // 定时刷新未读消息数量
-  refreshInterval = setInterval(() => {
-    getMessageCount()
-  }, 30000)
 })
 
 onUnmounted(() => {
   window.removeEventListener('scroll', handleScroll)
-  if (refreshInterval) clearInterval(refreshInterval)
 })
 </script>
 

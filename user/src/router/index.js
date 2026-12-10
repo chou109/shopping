@@ -1,20 +1,16 @@
 // router/index.js
 import { createWebHistory, createRouter } from 'vue-router'
-import Layout from '@/layout'
+import { isAuthWorkspace, isStorefront } from '@/utils/workspaceNavigation'
 
-// 公共路由
-export const constantRoutes = [
-  {
-    path: '/redirect',
-    component: Layout,
-    hidden: true,
-    children: [
-      {
-        path: '/redirect/:path(.*)',
-        component: () => import('@/views/redirect/index.vue')
-      }
-    ]
-  },
+const Layout = () => import('@/layout')
+const loginEntry = { authEntry: true, hideQuickNav: true }
+const entryRoutes = [
+  { path: '/login', component: {}, meta: loginEntry },
+  { path: '/register', component: {}, meta: loginEntry },
+  { path: '/session', component: {}, meta: { sessionEntry: true, hideQuickNav: true } }
+]
+const authRoutes = [
+  { path: '/', redirect: '/login' },
   {
     path: '/login',
     component: () => import('@/views/login'),
@@ -26,9 +22,11 @@ export const constantRoutes = [
     component: () => import('@/views/register'),
     hidden: true,
     meta: { hideQuickNav: true }
-  },
+  }
+]
+const errorRoutes = [
   {
-    path: "/:pathMatch(.*)*",
+    path: '/:pathMatch(.*)*',
     component: () => import('@/views/error/404'),
     hidden: true,
     meta: { hideQuickNav: true }
@@ -38,6 +36,32 @@ export const constantRoutes = [
     component: () => import('@/views/error/401'),
     hidden: true,
     meta: { hideQuickNav: true }
+  }
+]
+const merchantRoutes = [
+  { path: '/', redirect: '/merchant/products' },
+  {
+    path: '/merchant',
+    component: () => import('@/views/merchant/Workspace.vue'),
+    redirect: '/merchant/products',
+    meta: { requiresAuth: true, hideQuickNav: true },
+    children: [
+      { path: 'products', component: () => import('@/views/merchant/Products.vue'), name: 'MerchantProducts' },
+      { path: 'shop', component: () => import('@/views/merchant/ShopSettings.vue'), name: 'MerchantShop' },
+      { path: 'orders', component: () => import('@/views/merchant/Fulfillment.vue'), name: 'MerchantOrders' },
+      { path: 'refunds', component: () => import('@/views/merchant/Fulfillment.vue'), name: 'MerchantRefunds', props: { refunds: true } },
+      { path: 'support', component: () => import('@/views/merchant/Support.vue'), name: 'MerchantSupport' }
+    ]
+  }
+]
+const storefrontRoutes = [
+  {
+    path: '/redirect',
+    component: Layout,
+    hidden: true,
+    children: [
+      { path: '/redirect/:path(.*)', component: () => import('@/views/redirect/index.vue') }
+    ]
   },
   {
     path: '',
@@ -50,18 +74,6 @@ export const constantRoutes = [
         name: 'Index',
         meta: { title: '首页', icon: 'dashboard', affix: true }
       }
-    ]
-  },
-  {
-    path: '/merchant',
-    component: () => import('@/views/merchant/Workspace.vue'),
-    redirect: '/merchant/products',
-    meta: { requiresAuth: true, merchant: true, hideQuickNav: true },
-    children: [
-      { path: 'products', component: () => import('@/views/merchant/Products.vue'), name: 'MerchantProducts' },
-      { path: 'orders', component: () => import('@/views/merchant/Fulfillment.vue'), name: 'MerchantOrders' },
-      { path: 'refunds', component: () => import('@/views/merchant/Fulfillment.vue'), name: 'MerchantRefunds', props: { refunds: true } },
-      { path: 'support', component: () => import('@/views/merchant/Support.vue'), name: 'MerchantSupport' }
     ]
   },
   // 逛逛页面
@@ -192,6 +204,10 @@ export const constantRoutes = [
       }
     ]
   }
+]
+export const constantRoutes = [
+  ...errorRoutes,
+  ...(isAuthWorkspace ? authRoutes : [...entryRoutes, ...(isStorefront ? storefrontRoutes : merchantRoutes)])
 ]
 
 // The route transition can finish before an asynchronous list has rendered.

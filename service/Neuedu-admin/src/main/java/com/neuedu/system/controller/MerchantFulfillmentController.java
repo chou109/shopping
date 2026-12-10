@@ -18,6 +18,7 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.Map;
+import java.util.Collections;
 
 @RestController
 @RequestMapping("/merchant")
@@ -45,10 +46,15 @@ public class MerchantFulfillmentController extends BaseController {
         return success(fulfillment.detail(orderNo));
     }
 
+    @GetMapping("/shipping-carriers")
+    public AjaxResult carriers() {
+        return success(fulfillment.shippingCarriers());
+    }
+
     @PutMapping("/orders/{orderNo}/ship")
     @Log(title = "商家发货", businessType = BusinessType.UPDATE, isSaveResponseData = false)
     public AjaxResult ship(@PathVariable String orderNo, @RequestBody Shipping shipping) {
-        return toAjax(fulfillment.ship(orderNo, shipping.getCompany(), shipping.getTrackingNo()));
+        return success(Collections.singletonMap("trackingNo", fulfillment.ship(orderNo, shipping.getCompany())));
     }
 
     @GetMapping("/refunds")
@@ -77,6 +83,5 @@ public class MerchantFulfillmentController extends BaseController {
     @Data
     public static class Shipping {
         private String company;
-        private String trackingNo;
     }
 }

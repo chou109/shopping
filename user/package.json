@@ -10,8 +10,12 @@
   },
   "scripts": {
     "dev": "vite",
+    "dev:merchant": "vite --mode merchant",
+    "dev:auth": "vite --mode auth",
     "build": "vite build",
     "build:prod": "vite build",
+    "build:merchant": "vite build --mode merchant",
+    "build:auth": "vite build --mode auth",
     "build:stage": "vite build --mode staging",
     "preview": "vite preview",
     "test": "node --test"

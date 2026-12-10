@@ -30,6 +30,15 @@ import org.springframework.format.annotation.DateTimeFormat;
 @TableName("product")
 public class Product extends BaseEntity
 {
+    @TableField(exist = false)
+    private Long shopCategoryId;
+
+    @TableField(exist = false)
+    private Integer shopSort;
+
+    @TableField(exist = false)
+    private Boolean shopHomeFeatured;
+
     private static final long serialVersionUID = 1L;
 
     /** 乐观锁版本号 */

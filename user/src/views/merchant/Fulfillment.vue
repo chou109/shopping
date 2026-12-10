@@ -44,18 +44,29 @@
         <el-descriptions-item label="商品">
           <div v-for="line in detail.orderDetails" :key="line.id">{{ line.productName }} × {{ line.quantity }}</div>
         </el-descriptions-item>
-        <el-descriptions-item v-if="detail.trackingNo" label="物流">{{ detail.shippingCompany }} {{ detail.trackingNo }}</el-descriptions-item>
+        <el-descriptions-item v-if="detail.trackingNo" label="物流公司">{{ detail.shippingCompany }}</el-descriptions-item>
+        <el-descriptions-item v-if="detail.trackingNo" :label="detail.trackingNo.startsWith('SIM-') ? '模拟运单号' : '物流单号'">
+          <span class="merchant-tracking-number">{{ detail.trackingNo }}</span>
+        </el-descriptions-item>
         <el-descriptions-item v-if="detail.refund" label="售后">{{ detail.refund.refundStatusDesc }} {{ detail.refund.auditOpinion }}</el-descriptions-item>
       </el-descriptions>
     </el-dialog>
 
-    <el-dialog v-model="shipmentVisible" class="shop-workflow-dialog" title="录入物流并发货" width="520px"
-      align-center append-to-body :close-on-click-modal="false">
-      <el-form label-position="top" @submit.prevent="submitShipment">
-        <el-form-item label="物流公司"><el-input v-model="shipment.company" aria-label="物流公司" maxlength="60" /></el-form-item>
-        <el-form-item label="物流单号"><el-input v-model="shipment.trackingNo" aria-label="物流单号" maxlength="80" /></el-form-item>
+    <el-dialog v-model="shipmentVisible" class="shop-workflow-dialog" title="模拟发货" width="460px"
+      align-center append-to-body :close-on-click-modal="false" :close-on-press-escape="!busy" :show-close="!busy">
+      <el-form id="merchant-shipment-form" label-position="top" @submit.prevent="submitShipment">
+        <el-form-item label="物流公司">
+          <el-select v-model="carrier" aria-label="物流公司" placeholder="请选择物流公司" :loading="carrierLoading" :disabled="busy">
+            <el-option v-for="company in carriers" :key="company" :label="company" :value="company" />
+          </el-select>
+        </el-form-item>
+        <el-button v-if="carrierFailed" link type="primary" @click="loadCarriers">重试加载物流公司</el-button>
+        <p class="merchant-field-help">确认发货后自动生成模拟运单号，买家可在订单中查看。</p>
       </el-form>
-      <template #footer><el-button type="primary" :loading="busy" @click="submitShipment">确认发货</el-button></template>
+      <template #footer>
+        <el-button :disabled="busy" @click="shipmentVisible = false">取消</el-button>
+        <el-button type="primary" native-type="submit" form="merchant-shipment-form" :loading="busy" :disabled="!carrier">确认发货</el-button>
+      </template>
     </el-dialog>
 
     <el-dialog v-model="reviewVisible" class="shop-workflow-dialog" title="审核退款" width="520px"
@@ -91,7 +102,8 @@ import { useRoute } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { formatOrderPrice as formatPrice } from '@/utils/orderDisplay.mjs'
 import {
-  getMerchantOrder, listMerchantOrders, listMerchantRefunds, reviewMerchantRefund, sendMerchantReturnInstructions, shipMerchantOrder
+  getMerchantOrder, getMerchantShippingCarriers, listMerchantOrders, listMerchantRefunds, reviewMerchantRefund,
+  sendMerchantReturnInstructions, shipMerchantOrder
 } from '@/api/system/merchant'
 import { useMerchantList } from './useMerchantList'
 
@@ -119,7 +131,10 @@ const reviewVisible = ref(false)
 const busy = ref(false)
 const selectedOrder = ref(null)
 const selectedRefund = ref(null)
-const shipment = reactive({ company: '', trackingNo: '' })
+const carrier = ref('')
+const carriers = ref([])
+const carrierLoading = ref(false)
+const carrierFailed = ref(false)
 const review = reactive({ status: null, opinion: '', returned: false })
 const returnInstructions = ref('')
 const canShip = item => item.status === 20 && ![1, 2].includes(item.refund?.refundStatus)
@@ -136,8 +151,22 @@ async function openOrder(number) {
 
 function editShipment(item) {
   selectedOrder.value = item
-  Object.assign(shipment, { company: '', trackingNo: '' })
+  carrier.value = ''
   shipmentVisible.value = true
+  if (!carriers.value.length) loadCarriers()
+}
+
+async function loadCarriers() {
+  if (carrierLoading.value) return
+  carrierLoading.value = true
+  carrierFailed.value = false
+  try {
+    carriers.value = (await getMerchantShippingCarriers()).data
+  } catch {
+    carrierFailed.value = true
+  } finally {
+    carrierLoading.value = false
+  }
 }
 
 function editReview(item) {
@@ -148,14 +177,10 @@ function editReview(item) {
 }
 
 async function submitShipment() {
-  if (busy.value) return
-  if (!shipment.company.trim() || !/^[A-Za-z0-9-]{1,80}$/.test(shipment.trackingNo.trim())) {
-    ElMessage.warning('请填写物流公司和有效的物流单号')
-    return
-  }
+  if (busy.value || !carrier.value) return
   busy.value = true
   try {
-    await shipMerchantOrder(selectedOrder.value.orderNo, shipment)
+    await shipMerchantOrder(selectedOrder.value.orderNo, { company: carrier.value })
     shipmentVisible.value = false
     ElMessage.success('订单已发货')
     await load()
@@ -193,3 +218,7 @@ async function sendInstructions() {
   finally { busy.value = false }
 }
 </script>
+
+<style scoped>
+.merchant-tracking-number { overflow-wrap: anywhere; }
+</style>

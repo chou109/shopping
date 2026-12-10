@@ -14,7 +14,6 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 
-import java.io.IOException;
 import java.util.Collections;
 
 @RestController
@@ -32,18 +31,20 @@ public class MerchantProductController extends BaseController {
 
     @GetMapping("/products")
     public TableDataInfo list(@RequestParam(required = false) String name,
-                              @RequestParam(required = false) Integer status) {
+                              @RequestParam(required = false) Integer status,
+                              @RequestParam(required = false) Long shopCategoryId) {
         Product query = new Product();
         query.setShopId(shopAccess.requireShop().getId());
         query.setName(name);
         query.setStatus(status);
+        query.setShopCategoryId(shopCategoryId);
         startPage();
         return getDataTable(products.list(query));
     }
 
     @GetMapping("/products/{id}")
     public AjaxResult detail(@PathVariable Long id) {
-        return success(products.getProduct(id, shopAccess.requireShop().getId()));
+        return success(products.detail(id));
     }
 
     @PostMapping("/products")
@@ -78,7 +79,7 @@ public class MerchantProductController extends BaseController {
     }
 
     @PostMapping("/products/images")
-    public AjaxResult upload(@RequestParam MultipartFile file) throws IOException {
+    public AjaxResult upload(@RequestParam MultipartFile file) {
         return success(Collections.singletonMap("path", products.upload(file)));
     }
 }

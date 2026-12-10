@@ -1,24 +1,23 @@
 import Cookies from 'js-cookie'
+import { isAuthWorkspace, workspace } from './workspaceNavigation'
 
-// const TokenKey = 'Admin-Token'
-// 添加端口区分
-const port = window.location.port || '80';
-const TokenKey = `User-Token-${port}`;  // 改为：User-Token-18183
+const tokenKey = 'eshop-session'
+const legacyTokenKey = `User-Token-${window.location.port || '80'}`
+Cookies.remove(legacyTokenKey)
+Cookies.remove(`${legacyTokenKey}-Client`)
 
 export function getToken() {
-  return Cookies.get(TokenKey)
+  return isAuthWorkspace ? null : sessionStorage.getItem(tokenKey)
 }
 
 export function getSessionClientType() {
-  return Cookies.get(`${TokenKey}-Client`) === 'merchant' ? 'merchant' : 'user'
+  return workspace === 'merchant' ? 'merchant' : 'user'
 }
 
-export function setToken(token, clientType) {
-  Cookies.set(`${TokenKey}-Client`, clientType === 'merchant' ? 'merchant' : 'user')
-  Cookies.set(TokenKey, token)
+export function setToken(token) {
+  sessionStorage.setItem(tokenKey, token)
 }
 
 export function removeToken() {
-  Cookies.remove(`${TokenKey}-Client`)
-  Cookies.remove(TokenKey)
+  sessionStorage.removeItem(tokenKey)
 }

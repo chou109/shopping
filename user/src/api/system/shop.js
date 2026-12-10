@@ -1,5 +1,10 @@
 import request from '@/utils/request'
 
+export const getShopCatalog = id => request({
+  url: `/system/shop/public/${encodeURIComponent(id)}/catalog`,
+  headers: { isToken: false }
+})
+
 // 获取店铺信息（公开接口，无需权限）
 export function getShopInfo(id) {
   return request({

@@ -3,23 +3,23 @@
     <div id="app">
       <router-view />
       <!-- 右侧固定侧边栏 -->
-      <FixedSidebar v-if="!$route.meta.hideQuickNav" />
+      <FixedSidebar v-if="isStorefront && $route.matched.length && !$route.meta.hideQuickNav" />
     </div>
   </el-config-provider>
 </template>
 
 <script>
-import { defineComponent } from 'vue'
+import { defineAsyncComponent, defineComponent } from 'vue'
 import zhCn from 'element-plus/es/locale/lang/zh-cn'
-import FixedSidebar from '@/views/index/FixedSidebar.vue'
+import { isStorefront } from '@/utils/workspaceNavigation'
 
 export default defineComponent({
   name: 'App',
   components: {
-    FixedSidebar
+    FixedSidebar: defineAsyncComponent(() => import('@/views/index/FixedSidebar.vue'))
   },
   data() {
-    return { locale: zhCn }
+    return { locale: zhCn, isStorefront }
   },
   computed: {
     size() {

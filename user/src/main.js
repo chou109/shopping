@@ -14,6 +14,7 @@ import '@/assets/storefront-polish.css' // storefront visual system and responsi
 import App from './App'
 import store from './store'
 import router from './router'
+import { workspace } from '@/utils/workspaceNavigation'
 // import directive from './directive' // directive
 import permission from './directive/permission'
 
@@ -21,6 +22,7 @@ import permission from './directive/permission'
 import plugins from './plugins' // plugins
 import svgSprite from 'virtual:svg-sprite'
 
+document.title = { user: 'ESHOP 商城', merchant: 'ESHOP 商家工作台', auth: 'ESHOP 账号入口' }[workspace]
 document.body.insertAdjacentHTML('afterbegin', svgSprite)
 
 import SvgIcon from '@/components/SvgIcon'

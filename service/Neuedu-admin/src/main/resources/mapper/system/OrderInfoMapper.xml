@@ -54,6 +54,7 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
             <result property="returnInstructions" column="latest_refund_return_instructions" />
             <result property="returnCarrier" column="latest_refund_return_carrier" />
             <result property="returnTrackingNo" column="latest_refund_return_tracking_no" />
+            <result property="returnRequired" column="latest_refund_return_required" />
         </association>
         <!-- 关联用户信息 -->
         <association property="user" javaType="User">
@@ -124,6 +125,7 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
         rr.return_instructions as latest_refund_return_instructions,
         rr.return_carrier as latest_refund_return_carrier,
         rr.return_tracking_no as latest_refund_return_tracking_no,
+        (oi.ship_time is not null or oi.status in (30, 40, 50)) as latest_refund_return_required,
         <!-- 用户信息 -->
         u.user_name,
         u.nickname,

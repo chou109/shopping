@@ -18,13 +18,14 @@
         </div>
         <nav class="merchant-nav" aria-label="店铺管理">
           <RouterLink to="/merchant/products">商品管理</RouterLink>
+          <RouterLink to="/merchant/shop">店铺管理</RouterLink>
           <RouterLink to="/merchant/orders">订单发货</RouterLink>
           <RouterLink to="/merchant/refunds">退款售后</RouterLink>
           <RouterLink to="/merchant/support">店铺客服</RouterLink>
         </nav>
         <el-alert v-if="shop.status !== 1" class="merchant-status" title="店铺未营业，仍可处理存量订单和售后。" type="warning" :closable="false" />
         <RouterView v-slot="{ Component, route }">
-          <component :is="Component" :key="route.name" :shop="shop" />
+          <component :is="Component" :key="route.name" :shop="shop" @shop-updated="updateShop" />
         </RouterView>
       </template>
     </main>
@@ -65,6 +66,10 @@ async function logout() {
     await router.replace({ path: '/login', query: { role: 'merchant' } })
     loggingOut.value = false
   }
+}
+
+function updateShop(profile) {
+  shop.value = { ...shop.value, ...profile }
 }
 
 onMounted(loadShop)

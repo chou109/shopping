@@ -1,6 +1,8 @@
 .DS_Store
 node_modules/
 dist/
+dist-merchant/
+dist-auth/
 npm-debug.log*
 yarn-debug.log*
 yarn-error.log*

@@ -7,6 +7,9 @@
         <el-option label="上架" :value="1" />
         <el-option label="下架" :value="0" />
       </el-select>
+      <el-select v-if="shopCategories.length" v-model="shopCategoryFilter" aria-label="店内分类筛选" placeholder="全部店内分类" clearable @change="search">
+        <el-option v-for="category in shopCategories" :key="category.id" :label="category.name" :value="category.id" />
+      </el-select>
       <el-button native-type="submit">查询</el-button>
       <div class="merchant-toolbar-spacer"></div>
       <el-button type="primary" :disabled="!canEdit || Boolean(busy)" @click="openEditor()">新增商品</el-button>
@@ -21,13 +24,18 @@
         <article v-for="item in rows" :key="item.id" class="merchant-row">
           <div class="merchant-product">
             <img :src="getProductImageUrl(item.mainImage)" alt="" loading="lazy" />
-            <div><strong>{{ item.name }}</strong><p>{{ item.category?.name || '未分组' }} · #{{ item.id }}</p></div>
+            <div>
+              <strong>{{ item.name }}</strong>
+              <p>{{ item.category?.name || '暂无平台类目' }} · #{{ item.id }}</p>
+              <p>{{ shopCategoryName(item.shopCategoryId) }} · 顺序 {{ item.shopSort }}<template v-if="item.shopHomeFeatured"> · 首页精选</template></p>
+            </div>
           </div>
           <div>
             <strong>¥{{ formatPrice(item.price) }}</strong>
             <p>库存 {{ item.stock }} · {{ item.status === 1 ? '已上架' : '已下架' }}</p>
           </div>
           <div class="merchant-row-actions">
+            <el-button text size="small" :disabled="busy" @click="openPreview(item)">预览</el-button>
             <el-button text size="small" :disabled="Boolean(busy)" @click="openEditor(item)">{{ canEdit ? '编辑' : '查看' }}</el-button>
             <el-button v-if="canEdit" text size="small" :disabled="Boolean(busy)" @click="openStock(item)">库存</el-button>
             <el-button v-if="canEdit" text size="small" :disabled="Boolean(busy)" @click="toggleStatus(item)">{{ item.status === 1 ? '下架' : '上架' }}</el-button>
@@ -60,8 +68,8 @@
       <el-form v-if="draft" label-position="top" :disabled="!canEdit || saving" @submit.prevent="save">
         <el-form-item label="商品名称"><el-input v-model="draft.name" maxlength="60" /></el-form-item>
         <el-form-item label="简要描述"><el-input v-model="draft.subTitle" maxlength="100" /></el-form-item>
-        <el-form-item label="商品类目">
-          <el-select v-model="draft.categoryId" filterable placeholder="选择商品类目" aria-label="商品类目">
+        <el-form-item label="平台商品类目">
+          <el-select v-model="draft.categoryId" filterable placeholder="选择平台类目" aria-label="平台商品类目">
             <el-option v-for="category in categories" :key="category.id" :label="category.name" :value="category.id" />
           </el-select>
         </el-form-item>
@@ -88,25 +96,41 @@
         </el-form-item>
         <el-form-item label="详细说明"><el-input v-model="draft.detail" type="textarea" :rows="4" maxlength="4000" /></el-form-item>
         <el-form-item label="规格参数"><el-input v-model="draft.specifications" type="textarea" :rows="3" maxlength="1500" /></el-form-item>
+        <fieldset class="merchant-display-options">
+          <legend>店铺展示</legend>
+          <el-form-item label="店内分类">
+            <el-select v-model="draft.display.categoryId" aria-label="店内分类" placeholder="未分类" clearable :value-on-clear="null">
+              <el-option v-for="category in shopCategories" :key="category.id" :label="category.name" :value="category.id" />
+            </el-select>
+          </el-form-item>
+          <el-form-item label="展示顺序">
+            <el-input-number v-model="draft.display.sortOrder" aria-label="展示顺序" :min="0" :max="9999" :precision="0" />
+          </el-form-item>
+          <el-checkbox v-model="draft.display.homeFeatured">设为首页精选</el-checkbox>
+          <p class="merchant-field-help">顺序数字越小越靠前。首页使用「手动挑选」时，只展示已上架的精选商品。</p>
+        </fieldset>
       </el-form>
       <template #footer>
         <el-button @click="editing = false">关闭</el-button>
+        <el-button :disabled="saving || uploading || !draft" @click="previewDraft">预览</el-button>
         <el-button v-if="canEdit" type="primary" :loading="saving" :disabled="uploading" @click="save">保存</el-button>
       </template>
     </el-dialog>
+    <MerchantProductPreview v-model="previewVisible" :product="previewProduct" />
   </section>
 </template>
 
 <script setup>
-import { computed, ref, watch } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { getProductImageUrl } from '@/utils/image'
 import { formatOrderPrice as formatPrice } from '@/utils/orderDisplay.mjs'
 import { getEnabledCategories } from '@/api/system/category'
+import MerchantProductPreview from '@/components/MerchantProductPreview.vue'
 import {
   adjustMerchantStock, archiveMerchantProduct, changeMerchantProductStatus, getMerchantProduct,
-  listMerchantProducts, saveMerchantProduct, uploadMerchantProductImage
+  getMerchantShopCategories, listMerchantProducts, saveMerchantProduct, uploadMerchantProductImage
 } from '@/api/system/merchant'
 import { useMerchantList } from './useMerchantList'
 
@@ -115,8 +139,10 @@ const route = useRoute()
 const canEdit = computed(() => props.shop.status === 1)
 const name = ref('')
 const status = ref('')
+const shopCategoryFilter = ref()
+const shopCategories = ref([])
 const { rows, page, pageSize, total, loading, failed, load, search } = useMerchantList(listMerchantProducts, () => ({
-  name: name.value.trim(), status: status.value
+  name: name.value.trim(), status: status.value, shopCategoryId: shopCategoryFilter.value
 }))
 const editing = ref(false)
 const categories = ref([])
@@ -124,10 +150,13 @@ const draft = ref(null)
 const busy = ref(false)
 const saving = ref(false)
 const uploading = ref(false)
+const previewProduct = ref(null)
+const previewVisible = ref(false)
 const maxStock = 2147483647
 const stockVisible = ref(false)
 const stockItem = ref(null)
 const stockDelta = ref(1)
+const shopCategoryName = id => shopCategories.value.find(category => category.id === id)?.name || '店内未分类'
 const nextStock = computed(() => {
   if (!stockItem.value || !Number.isInteger(stockDelta.value)) return null
   const quantity = Number(stockItem.value.stock) + stockDelta.value
@@ -137,20 +166,40 @@ const nextStock = computed(() => {
 async function openEditor(row) {
   busy.value = true
   try {
-    const [categoryRes, productRes] = await Promise.all([
-      getEnabledCategories(), row ? getMerchantProduct(row.id) : null
+    const [categoryRes, productRes, shopCategoryRes] = await Promise.all([
+      getEnabledCategories(), row ? getMerchantProduct(row.id) : null, getMerchantShopCategories()
     ])
     categories.value = categoryRes.data || []
+    shopCategories.value = shopCategoryRes.data || []
     const item = productRes?.data || {}
     draft.value = {
       id: item.id, name: item.name || '', subTitle: item.subTitle || '', categoryId: item.categoryId,
-      price: Number(item.price || 0), stock: 0, mainImage: item.mainImage || '',
+      price: Number(item.price || 0), stock: item.stock ?? 0, mainImage: item.mainImage || '',
       images: String(item.subImages || '').split(',').filter(Boolean),
-      detail: item.descriptionText || '', specifications: item.specificationsText || ''
+      detail: item.descriptionText || '', specifications: item.specificationsText || '',
+      display: { categoryId: item.shopCategoryId ?? null, sortOrder: item.shopSort ?? 100, homeFeatured: Boolean(item.shopHomeFeatured) }
     }
     editing.value = true
   } catch { /* 请求层展示错误。 */ }
   finally { busy.value = false }
+}
+
+onMounted(async () => {
+  try { shopCategories.value = (await getMerchantShopCategories()).data || [] } catch { /* 可在商品编辑中重试。 */ }
+})
+
+async function openPreview(item) {
+  busy.value = true
+  try {
+    previewProduct.value = (await getMerchantProduct(item.id)).data
+    previewVisible.value = true
+  } catch { /* 请求层展示错误。 */ }
+  finally { busy.value = false }
+}
+
+function previewDraft() {
+  previewProduct.value = draft.value
+  previewVisible.value = true
 }
 
 watch(() => route.query.productId, value => {

@@ -1,10 +1,13 @@
 import { defineConfig, loadEnv } from 'vite'
 import path from 'path'
 import createVitePlugins from './vite/plugins'
+import { workspacePorts } from './src/utils/workspaces.mjs'
 
 // https://vitejs.dev/config/
 export default defineConfig(({ mode, command }) => {
-  const env = loadEnv(mode, process.cwd())
+  const workspace = mode === 'merchant' || mode === 'auth' ? mode : 'user'
+  const baseMode = command === 'serve' ? 'development' : 'production'
+  const env = { ...loadEnv(baseMode, process.cwd()), ...loadEnv(mode, process.cwd()) }
   const { VITE_APP_ENV } = env
   const apiTarget = env.VITE_API_TARGET || 'http://127.0.0.1:9091'
   const websocketTarget = apiTarget.replace(/^http/, 'ws')
@@ -13,6 +16,10 @@ export default defineConfig(({ mode, command }) => {
     // 默认情况下，vite 会假设你的应用是被部署在一个域名的根路径上
     // 例如 https://www.ruoyi.vip/。如果应用被部署在一个子路径上，你就需要用这个选项指定这个子路径。例如，如果你的应用被部署在 https://www.ruoyi.vip/admin/，则设置 baseUrl 为 /admin/。
     base: VITE_APP_ENV === 'production' ? '/' : '/',
+    define: {
+      __SHOP_WORKSPACE__: JSON.stringify(workspace),
+      'import.meta.env.VITE_APP_BASE_API': JSON.stringify(env.VITE_APP_BASE_API)
+    },
     plugins: createVitePlugins(env, command === 'build'),
     resolve: {
       // https://cn.vitejs.dev/config/#resolve-alias
@@ -28,10 +35,9 @@ export default defineConfig(({ mode, command }) => {
     // vite 相关配置
     server: {
       fs: { allow: [__dirname, path.resolve(__dirname, '../ui')] },
-      port: 18183,
-      host: true,
-      open: true,
-      cors: true,
+      port: workspacePorts[workspace],
+      strictPort: true,
+      host: '127.0.0.1',
       proxy: {
         // https://cn.vitejs.dev/config/#server-proxy
         '/dev-api': {
@@ -64,6 +70,7 @@ export default defineConfig(({ mode, command }) => {
     },
      // 构建配置
     build: {
+      outDir: workspace === 'user' ? 'dist' : `dist-${workspace}`,
       sourcemap: false,
       chunkSizeWarningLimit: 2000,
       rollupOptions: {

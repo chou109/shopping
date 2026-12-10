@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { fileURLToPath } from 'node:url'
 import path from 'node:path'
+import { safeReturnPath, workspaceUrl } from '../src/utils/workspaces.mjs'
 
 const require = createRequire(new URL('../package.json', import.meta.url))
 const { compileTemplate, parse } = require('@vue/compiler-sfc')
@@ -22,13 +23,24 @@ test('binds Enter on both password and captcha inputs to the Vue 3 login handler
   assert.equal(compiled.code.split('onKeyup: _withKeys(_ctx.handleLogin').length - 1, 2)
 })
 
-test('keeps user-info loading in the login error chain and clears a partial login', () => {
+test('clears the session on the destination if loading the account fails after exchange', () => {
   const source = readFileSync(filename, 'utf8')
   const storeSource = readFileSync(new URL('../src/store/modules/user.js', import.meta.url), 'utf8')
-  assert.match(source, /\.then\(\(\) => this\.\$store\.dispatch\("GetInfo"\)\)/)
-  assert.match(source, /this\.\$store\.dispatch\('FedLogOut'\)\.finally\(/)
+  assert.match(source, /continueLogin\(clientType, data\.state, this\.\$route\.query\.redirect\)/)
   assert.match(source, /验证码加载失败，请点击验证码区域重试/)
-  assert.match(storeSource, /function clearUserState\(commit\)[\s\S]*SET_NAME[\s\S]*SET_AVATAR[\s\S]*SET_USERID[\s\S]*SET_REALNAME[\s\S]*SET_ROLES[\s\S]*SET_PERMISSIONS/)
+  assert.match(storeSource, /async AcceptLogin[\s\S]*await exchangeLogin\(state\)[\s\S]*await dispatch\('GetInfo'\)[\s\S]*catch \(error\) \{\s*clearUserState\(commit\)/)
+})
+
+test('keeps login return paths on the selected local workspace', () => {
+  assert.equal(safeReturnPath('/merchant/orders?status=20'), '/merchant/orders?status=20')
+  for (const value of ['https://example.test', '//example.test', '/\\example.test', '/\n/example.test', ['/index']]) {
+    assert.equal(safeReturnPath(value), undefined)
+  }
+  const url = new URL(workspaceUrl({ origin: 'http://localhost:18185' }, 'merchant', '/session', {
+    redirect: '/merchant/orders?status=20'
+  }))
+  assert.equal(url.origin, 'http://localhost:18184')
+  assert.equal(url.searchParams.get('redirect'), '/merchant/orders?status=20')
 })
 
 test('honors the server captcha switch on consumer login and registration forms', () => {

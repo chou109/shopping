@@ -6,7 +6,7 @@ import createVitePlugins from './vite/plugins'
 export default defineConfig(({ mode, command }) => {
   const env = loadEnv(mode, process.cwd())
   const { VITE_APP_ENV } = env
-  const apiTarget = env.VITE_API_TARGET || 'http://localhost:9091'
+  const apiTarget = env.VITE_API_TARGET || 'http://127.0.0.1:9091'
   return {
     // 部署生产环境和开发环境下的URL。
     // 默认情况下，vite 会假设你的应用是被部署在一个域名的根路径上
@@ -27,7 +27,8 @@ export default defineConfig(({ mode, command }) => {
     // vite 相关配置
     server: {
       fs: { allow: [__dirname, path.resolve(__dirname, '../ui')] },
-      port: 8080,
+      port: 8081,
+      strictPort: true,
       host: true,
       open: true,
       proxy: {

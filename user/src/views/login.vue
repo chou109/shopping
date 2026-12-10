@@ -1,8 +1,9 @@
 <template>
   <main class="auth-page">
     <el-form ref="loginForm" :model="loginForm" :rules="loginRules" class="auth-card">
-      <RouterLink to="/index" class="auth-brand"><img src="@/assets/logo/logo.png" alt="" />ESHOP 商城</RouterLink>
-      <h1 class="auth-title">登录商城</h1>
+      <a :href="storefront" class="auth-brand"><img src="@/assets/logo/logo.png" alt="" />ESHOP</a>
+      <h1 class="auth-title">账号登录</h1>
+      <el-alert v-if="$route.query.expired === '1'" title="登录交接已失效，请重新登录。" type="warning" :closable="false" />
       <el-radio-group v-model="loginForm.clientType" class="login-role" aria-label="登录身份" :disabled="loading">
         <el-radio-button value="user">消费者</el-radio-button>
         <el-radio-button value="merchant">商家</el-radio-button>
@@ -49,7 +50,8 @@
 </template>
 
 <script>
-import { getCodeImg } from "@/api/login";
+import { getCodeImg, login } from "@/api/login";
+import { continueLogin, storefrontUrl } from '@/utils/workspaceNavigation'
 import Cookies from "js-cookie";
 
 export default {
@@ -57,6 +59,7 @@ export default {
   data() {
     return {
       codeUrl: "",
+      storefront: storefrontUrl(),
       captchaEnabled: true,
       loginForm: {
         username: "",
@@ -124,6 +127,7 @@ export default {
       };
     },
     handleLogin() {
+      if (this.loading) return;
       this.$refs.loginForm.validate(valid => {
         if (valid) {
           this.loading = true;
@@ -135,27 +139,12 @@ export default {
             Cookies.remove("username");
             Cookies.remove('rememberMe');
           }
-          this.$store.dispatch("Login", this.loginForm)
-            .then(() => this.$store.dispatch("GetInfo"))
-            .then(({ clientType }) => {
-              this.loading = false;
-              const redirect = this.$route.query.redirect;
-              const merchant = clientType === 'merchant';
-              if (typeof redirect === 'string' && /^\/(?![\/\\])/.test(redirect)) {
-                const destination = this.$router.resolve(redirect);
-                if (Boolean(destination.meta.merchant) === merchant && !['/login', '/register'].includes(destination.path)) {
-                  this.$router.replace(destination.fullPath);
-                  return;
-                }
-              }
-              this.$router.replace(merchant ? '/merchant/products' : '/index');
-            })
+          const { username, password, code, uuid, clientType } = this.loginForm;
+          login(username.trim(), password, code, uuid, clientType)
+            .then(({ data }) => continueLogin(clientType, data.state, this.$route.query.redirect))
             .catch(() => {
-              // 登录成功但用户资料加载失败时清除令牌，避免停留在不完整的登录状态。
-              this.$store.dispatch('FedLogOut').finally(() => {
-                this.loading = false;
-                this.getCode();
-              });
+              this.loading = false;
+              this.getCode();
             });
         }
       });

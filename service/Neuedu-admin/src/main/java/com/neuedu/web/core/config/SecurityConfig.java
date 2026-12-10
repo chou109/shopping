@@ -96,6 +96,7 @@ public class SecurityConfig {
                     // 对于登录login 验证码captchaImage 允许匿名访问
                     .antMatchers("/login", "/register", "/captchaImage")
                     .permitAll()
+                    .antMatchers(HttpMethod.POST, "/auth/login", "/auth/session").permitAll()
                     .antMatchers(HttpMethod.GET, "/", "/*.html", "/**/*.html", "/**/*.css", "/**/*.js", "/profile/**")
                     .permitAll()
                     .antMatchers("/common/download**")

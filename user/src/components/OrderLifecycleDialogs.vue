@@ -56,7 +56,9 @@
         {{ logisticsOrder.shipTime ? formatTime(logisticsOrder.shipTime) : '暂无发货记录' }}
       </el-descriptions-item>
       <el-descriptions-item v-if="logisticsOrder.trackingNo" label="物流公司">{{ logisticsOrder.shippingCompany }}</el-descriptions-item>
-      <el-descriptions-item v-if="logisticsOrder.trackingNo" label="物流单号">{{ logisticsOrder.trackingNo }}</el-descriptions-item>
+      <el-descriptions-item v-if="logisticsOrder.trackingNo" :label="logisticsOrder.trackingNo.startsWith('SIM-') ? '模拟运单号' : '物流单号'">
+        <span class="tracking-number">{{ logisticsOrder.trackingNo }}</span>
+      </el-descriptions-item>
     </el-descriptions>
     <el-alert
       v-if="!logisticsOrder?.trackingNo"
@@ -71,6 +73,10 @@
     </template>
   </el-dialog>
 </template>
+
+<style scoped>
+.tracking-number { overflow-wrap: anywhere; }
+</style>
 
 <script setup>
 import {
