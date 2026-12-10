@@ -60,7 +60,8 @@ export const constantRoutes = [
     children: [
       { path: 'products', component: () => import('@/views/merchant/Products.vue'), name: 'MerchantProducts' },
       { path: 'orders', component: () => import('@/views/merchant/Fulfillment.vue'), name: 'MerchantOrders' },
-      { path: 'refunds', component: () => import('@/views/merchant/Fulfillment.vue'), name: 'MerchantRefunds', props: { refunds: true } }
+      { path: 'refunds', component: () => import('@/views/merchant/Fulfillment.vue'), name: 'MerchantRefunds', props: { refunds: true } },
+      { path: 'support', component: () => import('@/views/merchant/Support.vue'), name: 'MerchantSupport' }
     ]
   },
   // 逛逛页面

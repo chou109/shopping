@@ -150,7 +150,9 @@ public class UserAddressController extends BaseController
         // 设置更新人
         userAddress.setUpdateUser(currentUserId);
 
-        return toAjax(userAddressService.insertUserAddress(userAddress));
+        return userAddressService.insertUserAddress(userAddress) > 0
+                ? success(userAddress.getId())
+                : error("新增收货地址失败");
     }
 
     /**

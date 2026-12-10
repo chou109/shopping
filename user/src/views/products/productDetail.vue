@@ -109,10 +109,11 @@ const checkoutInFlight = ref(false)
 const purchaseProducts = ref([])
 const purchaseOrder = ref({})
 
-// 放大镜相关
-const zoomVisible = ref(false)
-const zoomPosition = ref({ x: 0, y: 0 })
-const zoomImageUrl = ref('')
+const imagePreview = ref(null)
+
+function viewImages(images, index) {
+  imagePreview.value = { urls: images.map(image => getProductImageUrl(image)), index }
+}
 
 // 加载商品数据
 const loadProductData = async () => {
@@ -150,7 +151,7 @@ const loadProductData = async () => {
   currentImageIndex.value = 0
   quantity.value = 1
   activeTab.value = 'detail'
-  zoomVisible.value = false
+  imagePreview.value = null
   isFavorite.value = false
   favoriteUpdating.value = false
   try {
@@ -237,11 +238,12 @@ const goToShopPage = () => {
 }
 
 const contactCustomerService = () => {
+  if (!product.value.shopId) return
   router.push({
     path: '/customer-service',
     query: {
-      receiverId: 1,
-      consultShop: shopInfo.value.shopName,
+      shopId: product.value.shopId,
+      productId: product.value.id,
       consultProduct: product.value.name
     }
   })
@@ -446,35 +448,6 @@ const allImages = computed(() => {
 // 格式化价格
 const formatPrice = (price) => {
   return formatProductPrice(price)
-}
-
-// 放大镜功能
-const handleImageMouseEnter = (imageUrl) => {
-  zoomImageUrl.value = imageUrl
-  zoomVisible.value = true
-}
-
-const handleImageMouseMove = (event) => {
-  const container = event.currentTarget
-  const rect = container.getBoundingClientRect()
-
-  const x = ((event.clientX - rect.left) / rect.width) * 100
-  const y = ((event.clientY - rect.top) / rect.height) * 100
-
-  zoomPosition.value = {
-    x: Math.max(0, Math.min(100, x)),
-    y: Math.max(0, Math.min(100, y))
-  }
-}
-
-const handleImageMouseLeave = () => {
-  zoomVisible.value = false
-}
-
-// 切换主图
-const changeMainImage = (index) => {
-  currentImageIndex.value = index
-  zoomVisible.value = false
 }
 
 // 数量变化处理
@@ -790,23 +763,12 @@ watch(() => route.query.id, (newId, oldId) => {
           <div class="product-gallery">
             <!-- 主图区域 -->
             <div class="main-image-area">
-              <div class="main-image-container"
-                @mouseenter="handleImageMouseEnter(getProductImageUrl(allImages[currentImageIndex]))"
-                @mousemove="handleImageMouseMove" @mouseleave="handleImageMouseLeave">
+              <button type="button" class="main-image-container" aria-label="查看商品大图"
+                @click="viewImages(allImages, currentImageIndex)">
                 <img :src="getProductImageUrl(allImages[currentImageIndex])" :alt="product.name" class="main-image"
                   @error="handleImageError" />
-                <div v-if="product.stock === 0" class="out-of-stock">
-                  已售罄
-                </div>
-              </div>
-
-              <!-- 放大镜预览区域 -->
-              <div v-if="zoomVisible" class="zoom-preview">
-                <div class="zoom-image" :style="{
-                  backgroundImage: `url(${getProductImageUrl(zoomImageUrl)})`,
-                  backgroundPosition: `${zoomPosition.x}% ${zoomPosition.y}%`
-                }"></div>
-              </div>
+                <span v-if="product.stock === 0" class="out-of-stock">已售罄</span>
+              </button>
             </div>
 
             <!-- 缩略图列表 -->
@@ -814,7 +776,7 @@ watch(() => route.query.id, (newId, oldId) => {
               <button v-for="(img, index) in allImages" :key="index" type="button"
                 :class="['thumbnail-item', { active: currentImageIndex === index }]"
                 :aria-label="`查看${product.name}第 ${index + 1} 张图片`"
-                :aria-pressed="currentImageIndex === index" @click="changeMainImage(index)">
+                :aria-pressed="currentImageIndex === index" @click="currentImageIndex = index">
                 <img :src="getProductImageUrl(img)" :alt="`${product.name}-${index + 1}`" @error="handleImageError" />
               </button>
             </div>
@@ -842,8 +804,8 @@ watch(() => route.query.id, (newId, oldId) => {
                   <el-button size="small" class="enter-shop" @click="goToShopPage">
                     进店逛逛
                   </el-button>
-                  <el-button size="small" class="contact-service" @click="contactCustomerService">
-                    平台客服
+                  <el-button size="small" class="contact-service" :disabled="!product.shopId" @click="contactCustomerService">
+                    店铺客服
                   </el-button>
                 </div>
               </div>
@@ -1028,10 +990,11 @@ watch(() => route.query.id, (newId, oldId) => {
                         </div>
 
                         <div v-if="comment.images && comment.images.length > 0" class="comment-images">
-                          <div v-for="(img, imgIndex) in comment.images" :key="imgIndex" class="comment-image">
+                          <button v-for="(img, imgIndex) in comment.images" :key="imgIndex" type="button" class="comment-image"
+                            :aria-label="`查看评价图片 ${imgIndex + 1}`" @click="viewImages(comment.images, imgIndex)">
                             <img :src="getProductImageUrl(img)" :alt="`评价图片${imgIndex + 1}`"
                               @error="handleImageError" />
-                          </div>
+                          </button>
                         </div>
 
                         <!-- 渲染回复 -->
@@ -1052,9 +1015,10 @@ watch(() => route.query.id, (newId, oldId) => {
                               {{ reply.content }}
                             </div>
                             <div v-if="reply.images && reply.images.length > 0" class="reply-images">
-                              <div v-for="(img, imgIndex) in reply.images" :key="imgIndex" class="reply-image">
-                                <img :src="img" :alt="`回复图片${imgIndex + 1}`" @error="handleImageError" />
-                              </div>
+                              <button v-for="(img, imgIndex) in reply.images" :key="imgIndex" type="button" class="reply-image"
+                                :aria-label="`查看回复图片 ${imgIndex + 1}`" @click="viewImages(reply.images, imgIndex)">
+                                <img :src="getProductImageUrl(img)" :alt="`回复图片${imgIndex + 1}`" @error="handleImageError" />
+                              </button>
                             </div>
 
                             <!-- 如果有更深层的回复（二级回复） -->
@@ -1077,10 +1041,11 @@ watch(() => route.query.id, (newId, oldId) => {
                                   {{ subReply.content }}
                                 </div>
                                 <div v-if="subReply.images && subReply.images.length > 0" class="sub-reply-images">
-                                  <div v-for="(img, imgIndex) in subReply.images" :key="imgIndex"
-                                    class="sub-reply-image">
-                                    <img :src="img" :alt="`二级回复图片${imgIndex + 1}`" @error="handleImageError" />
-                                  </div>
+                                  <button v-for="(img, imgIndex) in subReply.images" :key="imgIndex" type="button"
+                                    class="sub-reply-image" :aria-label="`查看二级回复图片 ${imgIndex + 1}`"
+                                    @click="viewImages(subReply.images, imgIndex)">
+                                    <img :src="getProductImageUrl(img)" :alt="`二级回复图片${imgIndex + 1}`" @error="handleImageError" />
+                                  </button>
                                 </div>
                               </div>
                             </div>
@@ -1122,6 +1087,8 @@ watch(() => route.query.id, (newId, oldId) => {
   <PurchaseDialog v-model="purchaseDialogVisible" :products="purchaseProducts" :order="purchaseOrder"
     :processing="checkoutInFlight" @pay-later="handlePayLater" @pay-now="handlePayNow"
     @cancel="purchaseDialogVisible = false" />
+  <el-image-viewer v-if="imagePreview" :url-list="imagePreview.urls" :initial-index="imagePreview.index"
+    teleported hide-on-click-modal @close="imagePreview = null" />
 </template>
 
 <style scoped>
@@ -1245,8 +1212,10 @@ watch(() => route.query.id, (newId, oldId) => {
   overflow: hidden;
   position: relative;
   background: #f8f8f8;
-  cursor: crosshair;
+  cursor: zoom-in;
 }
+
+.comment-image, .reply-image, .sub-reply-image { border: 0; background: transparent; cursor: zoom-in; }
 
 .main-image {
   width: 100%;
@@ -1267,29 +1236,6 @@ watch(() => route.query.id, (newId, oldId) => {
   justify-content: center;
   font-size: 24px;
   font-weight: bold;
-}
-
-/* 放大镜预览区域 */
-.zoom-preview {
-  position: absolute;
-  left: 100%;
-  top: 0;
-  margin-left: 20px;
-  width: 400px;
-  height: 400px;
-  border: 1px solid #e5e5e5;
-  border-radius: 4px;
-  overflow: hidden;
-  box-shadow: 0 2px 16px rgba(0, 0, 0, 0.15);
-  z-index: 1000;
-  background: #fff;
-}
-
-.zoom-image {
-  width: 100%;
-  height: 100%;
-  background-size: 200%;
-  background-repeat: no-repeat;
 }
 
 /* 缩略图列表 */
@@ -2089,10 +2035,6 @@ watch(() => route.query.id, (newId, oldId) => {
 @media (max-width: 850px) {
   .product-layout {
     grid-template-columns: minmax(0, 1fr);
-  }
-
-  .zoom-preview {
-    display: none;
   }
 
   .main-image-container {

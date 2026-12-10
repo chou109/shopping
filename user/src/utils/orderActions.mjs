@@ -40,6 +40,7 @@ export function getOrderActions(order) {
     .filter(action => !pending || !['confirm-receipt', 'review', 'delete'].includes(action.id))
     .map(action => action.id === 'pay' && isBlindBoxOrder(order) ? { ...action, label: '继续付款' } : action)
 
+  if (!actions.some(action => action.id === 'detail')) actions.push(DETAIL_ACTION)
   if (canApplyOrderRefund(order)) actions.push(REFUND_ACTION)
   if (status === 20 && isBlindBoxOrder(order)) {
     actions.push({ id: 'blind-box-refund-not-allowed', label: '盲盒订单不支持退款' })

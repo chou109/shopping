@@ -58,6 +58,8 @@ public interface IOrderInfoService extends IService<OrderInfo>
      */
     public OrderInfo createOrderFromCart(Long userId, Long addressId);
 
+    OrderInfo createOrderFromCart(Long userId, Long addressId, List<Long> cartIds, BigDecimal expectedPayment);
+
     /**
      * 直接购买创建订单（单个商品）
      *

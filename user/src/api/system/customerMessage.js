@@ -4,13 +4,12 @@ import request from '@/utils/request'
  * 用户端客服消息API
  */
 
-// 发送消息给商家
-// receiverId: 店铺主人ID，可选，传递后消息只发送给指定的店铺主人
-export function sendMessage(content, messageType = 1, receiverId = null, handoff = false) {
+// 平台客服发送入口。旧会话的 receiverId 仅用于读取历史。
+export function sendMessage(content, messageType = 1, receiverId = null, handoff = false, orderNo) {
   return request({
     url: '/system/customerMessage/user/send',
     method: 'post',
-    data: { content, messageType, receiverId, handoff }
+    data: { content, messageType, receiverId, handoff, orderNo }
   })
 }
 
@@ -47,4 +46,19 @@ export function getUserSessions() {
     url: '/system/customerMessage/user/sessions',
     method: 'get'
   })
+}
+
+const shopConversationUrl = shopId => `/system/customerMessage/user/shops/${shopId}`
+
+export async function getShopConversation(shopId, options = {}) {
+  const response = await request({ url: shopConversationUrl(shopId), ...options })
+  return { ...response, data: response.data?.messages, shopName: response.data?.shopName, available: response.data?.available }
+}
+
+export function sendShopMessage(shopId, draft) {
+  return request({ url: shopConversationUrl(shopId), method: 'post', data: draft })
+}
+
+export function markShopConversationRead(shopId) {
+  return request({ url: `${shopConversationUrl(shopId)}/read`, method: 'put' })
 }

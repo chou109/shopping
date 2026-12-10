@@ -494,14 +494,15 @@ const handleCheckout = async () => {
     quantity: item.quantity
   }))
   purchaseOrder.value = {
-    totalAmount: actualTotalPrice.value,
+    cartIds: selected.map(item => item.id),
     payment: actualTotalPrice.value
   }
   purchaseDialogVisible.value = true
 }
 
 const createCartOrder = async (addressId) => {
-  const response = await createOrderFromCart(addressId)
+  const { cartIds, payment } = purchaseOrder.value
+  const response = await createOrderFromCart(addressId, cartIds, payment.toFixed(2))
   if (response.code !== 200) throw new Error(response.msg || '创建订单失败')
   return response.data
 }

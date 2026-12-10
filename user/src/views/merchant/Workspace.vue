@@ -20,6 +20,7 @@
           <RouterLink to="/merchant/products">商品管理</RouterLink>
           <RouterLink to="/merchant/orders">订单发货</RouterLink>
           <RouterLink to="/merchant/refunds">退款售后</RouterLink>
+          <RouterLink to="/merchant/support">店铺客服</RouterLink>
         </nav>
         <el-alert v-if="shop.status !== 1" class="merchant-status" title="店铺未营业，仍可处理存量订单和售后。" type="warning" :closable="false" />
         <RouterView v-slot="{ Component, route }">

@@ -35,7 +35,7 @@
     </div>
     <el-pagination v-if="total > pageSize" v-model:current-page="page" class="merchant-pagination" :total="total" :page-size="pageSize" layout="prev, pager, next" :pager-count="5" @current-change="load" />
 
-    <el-dialog v-model="detailVisible" title="订单详情" :width="dialogWidth">
+    <el-dialog v-model="detailVisible" class="shop-workflow-dialog" title="订单详情" width="520px" align-center append-to-body>
       <el-descriptions v-if="detail" :column="1" border>
         <el-descriptions-item label="订单编号">{{ detail.orderNo }}</el-descriptions-item>
         <el-descriptions-item label="状态">{{ detail.statusDesc }}</el-descriptions-item>
@@ -49,7 +49,8 @@
       </el-descriptions>
     </el-dialog>
 
-    <el-dialog v-model="shipmentVisible" title="录入物流并发货" :width="dialogWidth" :close-on-click-modal="false">
+    <el-dialog v-model="shipmentVisible" class="shop-workflow-dialog" title="录入物流并发货" width="520px"
+      align-center append-to-body :close-on-click-modal="false">
       <el-form label-position="top" @submit.prevent="submitShipment">
         <el-form-item label="物流公司"><el-input v-model="shipment.company" aria-label="物流公司" maxlength="60" /></el-form-item>
         <el-form-item label="物流单号"><el-input v-model="shipment.trackingNo" aria-label="物流单号" maxlength="80" /></el-form-item>
@@ -57,7 +58,8 @@
       <template #footer><el-button type="primary" :loading="busy" @click="submitShipment">确认发货</el-button></template>
     </el-dialog>
 
-    <el-dialog v-model="reviewVisible" title="审核退款" :width="dialogWidth" :close-on-click-modal="false">
+    <el-dialog v-model="reviewVisible" class="shop-workflow-dialog" title="审核退款" width="520px"
+      align-center append-to-body :close-on-click-modal="false">
       <el-form v-if="selectedRefund" label-position="top" @submit.prevent="submitReview">
         <p>{{ selectedRefund.refundReason }} · ¥{{ formatPrice(selectedRefund.refundAmount) }}</p>
         <el-form-item v-if="selectedRefund.returnRequired && !selectedRefund.returnTrackingNo" label="退货地址与说明">
@@ -84,7 +86,8 @@
 </template>
 
 <script setup>
-import { computed, reactive, ref } from 'vue'
+import { computed, reactive, ref, watch } from 'vue'
+import { useRoute } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { formatOrderPrice as formatPrice } from '@/utils/orderDisplay.mjs'
 import {
@@ -93,7 +96,9 @@ import {
 import { useMerchantList } from './useMerchantList'
 
 const props = defineProps({ refunds: Boolean, shop: { type: Object, required: true } })
-const orderNo = ref('')
+const route = useRoute()
+const routeOrderNo = computed(() => typeof route.query.orderNo === 'string' ? route.query.orderNo.slice(0, 60) : '')
+const orderNo = ref(routeOrderNo.value)
 const status = ref('')
 const statusOptions = computed(() => props.refunds
   ? [[1, '待商家审核'], [2, '处理中'], [3, '退款成功'], [5, '已拒绝']]
@@ -102,7 +107,11 @@ const { rows, page, pageSize, total, loading, failed, load, search } = useMercha
   props.refunds ? listMerchantRefunds : listMerchantOrders,
   () => ({ orderNo: orderNo.value.trim(), status: status.value })
 )
-const dialogWidth = 'min(540px, calc(100vw - 24px))'
+watch(routeOrderNo, value => {
+  orderNo.value = value
+  status.value = ''
+  search()
+})
 const detail = ref(null)
 const detailVisible = ref(false)
 const shipmentVisible = ref(false)

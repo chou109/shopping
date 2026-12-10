@@ -90,6 +90,19 @@ html #nprogress .spinner-icon {
   border-radius: var(--shop-radius);
 }
 
+.el-dialog.shop-workflow-dialog {
+  display: flex;
+  flex-direction: column;
+  max-height: calc(100dvh - 24px);
+  margin: auto;
+}
+
+.shop-workflow-dialog .el-dialog__body {
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
 @media (max-width: 580px) {
   .auth-card :is(input, .el-input__inner) { font-size: 16px; }
   .el-dialog {

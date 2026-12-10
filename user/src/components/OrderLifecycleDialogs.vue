@@ -1,8 +1,10 @@
 <template>
   <el-dialog
     :model-value="payVisible"
+    class="shop-workflow-dialog"
     title="订单支付"
-    width="400px"
+    width="400px" align-center append-to-body
+    :show-close="!paying" :close-on-click-modal="false" :close-on-press-escape="!paying"
     @update:model-value="emit('update:payVisible', $event)"
   >
     <div class="pay-dialog-content">
@@ -10,15 +12,17 @@
       <p>支付方式：余额支付</p>
     </div>
     <template #footer>
-      <el-button @click="emit('update:payVisible', false)">取消</el-button>
+      <el-button :disabled="paying" @click="emit('update:payVisible', false)">取消</el-button>
       <el-button type="primary" :loading="paying" @click="emit('confirm-pay')">确认支付</el-button>
     </template>
   </el-dialog>
 
   <el-dialog
     :model-value="cancelVisible"
+    class="shop-workflow-dialog"
     title="取消订单"
-    width="400px"
+    width="400px" align-center append-to-body
+    :show-close="!cancelling" :close-on-click-modal="false" :close-on-press-escape="!cancelling"
     @update:model-value="emit('update:cancelVisible', $event)"
   >
     <el-form>
@@ -33,15 +37,16 @@
       </el-form-item>
     </el-form>
     <template #footer>
-      <el-button @click="emit('update:cancelVisible', false)">返回</el-button>
+      <el-button :disabled="cancelling" @click="emit('update:cancelVisible', false)">返回</el-button>
       <el-button type="danger" :loading="cancelling" @click="emit('confirm-cancel')">确认取消</el-button>
     </template>
   </el-dialog>
 
   <el-dialog
     :model-value="logisticsVisible"
+    class="shop-workflow-dialog"
     title="物流信息"
-    width="min(480px, calc(100vw - 24px))"
+    width="480px" align-center append-to-body
     @update:model-value="emit('update:logisticsVisible', $event)"
   >
     <el-descriptions v-if="logisticsOrder" :column="1" border>

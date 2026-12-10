@@ -58,13 +58,11 @@ public class AIChatWebSocket {
                 state.history.clear();
                 sendPayload(session, "conversation", "");
                 sendPayload(session, "history", Collections.emptyList());
-                send(session, "end", "");
                 return;
             }
             if ("resume".equals(request.getAction())) {
                 ChatState state = stateFor(session, userId);
                 resumeConversation(session, request.getConversationId(), userId, state);
-                send(session, "end", "");
                 return;
             }
             if (question.isEmpty()) { send(session, "stream", "请告诉我您想咨询什么。"); send(session, "end", ""); return; }

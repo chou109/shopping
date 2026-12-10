@@ -81,5 +81,9 @@ INSERT INTO `sys_role_menu` (`role_id`, `menu_id`)
 SELECT r.role_id, m.menu_id
 FROM `sys_role` r
 JOIN `sys_menu` m ON m.perms IN ('system:ai:knowledge:list', 'system:ai:knowledge:edit')
+    OR (m.menu_type = 'M' AND EXISTS (
+        SELECT 1 FROM `sys_menu` knowledge
+        WHERE knowledge.parent_id = m.menu_id AND knowledge.perms = 'system:ai:knowledge:list'
+    ))
 WHERE r.role_key = 'admin'
 AND NOT EXISTS (SELECT 1 FROM `sys_role_menu` grant_row WHERE grant_row.role_id = r.role_id AND grant_row.menu_id = m.menu_id);

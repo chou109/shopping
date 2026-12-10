@@ -1,5 +1,5 @@
 <template>
-  <el-dialog :title="isEditAddress ? '编辑地址' : '新增地址'" v-model="addressDialogVisible" class="address-editor-dialog"
+  <el-dialog :title="isEditAddress ? '编辑地址' : '新增地址'" v-model="addressDialogVisible" class="shop-workflow-dialog"
     width="min(600px, calc(100vw - 24px))" align-center append-to-body
     :close-on-click-modal="!addressLoading" :close-on-press-escape="!addressLoading"
     :show-close="!addressLoading" @close="handleAddressDialogClose">
@@ -120,20 +120,7 @@ const {
   retryRegionLoad,
   handleAddressSubmit,
   handleAddressDialogClose
-} = useAddressEditor(() => emit('saved'))
+} = useAddressEditor(addressId => emit('saved', addressId))
 
 defineExpose({ openAddAddressDialog, openEditAddressDialog })
 </script>
-
-<style scoped>
-:global(.el-dialog.address-editor-dialog) {
-  display: flex;
-  flex-direction: column;
-  max-height: calc(100dvh - 24px);
-}
-
-:global(.address-editor-dialog .el-dialog__body) {
-  min-height: 0;
-  overflow-y: auto;
-}
-</style>

@@ -35,6 +35,9 @@ public class CustomerMessage extends BaseEntity
     @Excel(name = "会话ID")
     private String sessionId;
 
+    /** 店铺会话的归属。平台及历史会话为空。 */
+    private Long shopId;
+
     /** 发送者ID（用户或商家） */
     @Schema(title = "发送者ID")
     @Excel(name = "发送者ID")
@@ -77,6 +80,9 @@ public class CustomerMessage extends BaseEntity
     /** 关联订单ID（可选） */
     @Schema(title = "关联订单ID")
     private Long orderId;
+
+    @TableField(exist = false)
+    private String orderNo;
 
     /** 关联商品ID（可选） */
     @Schema(title = "关联商品ID")

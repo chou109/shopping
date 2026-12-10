@@ -15,6 +15,23 @@ public interface ICustomerMessageService extends IService<CustomerMessage>
 {
     CustomerMessage sendHandoff(Long userId, String userName, String content);
 
+    CustomerMessage sendPlatformOrderMessage(Long userId, String userName, String content, String orderNo);
+
+    Map<String, Object> getBuyerShopConversation(Long userId, Long shopId);
+
+    CustomerMessage sendBuyerShopMessage(Long userId, String userName, Long shopId, String content,
+                                         String orderNo, Long productId);
+
+    int markBuyerShopConversationRead(Long userId, Long shopId);
+
+    List<Map<String, Object>> getMerchantSupportSessions();
+
+    List<CustomerMessage> getMerchantSupportMessages(String sessionId);
+
+    CustomerMessage replyToShopConversation(String sessionId, String content);
+
+    int markMerchantSupportRead(String sessionId);
+
     Map<String, Object> getUserHandoff(Long userId, Long receiverId);
 
     boolean transitionHandoff(String sessionId, Long requestId, String state, Long actorId, Long receiverScope);

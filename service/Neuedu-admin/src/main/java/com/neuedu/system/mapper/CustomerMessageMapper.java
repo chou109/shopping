@@ -17,6 +17,15 @@ import org.apache.ibatis.annotations.Param;
 @Mapper
 public interface CustomerMessageMapper extends BaseMapper<CustomerMessage>
 {
+    List<CustomerMessage> selectShopMessages(@Param("shopId") Long shopId, @Param("sessionId") String sessionId);
+
+    Long selectShopSessionBuyer(@Param("shopId") Long shopId, @Param("sessionId") String sessionId);
+
+    List<Map<String, Object>> selectShopSessionList(@Param("shopId") Long shopId);
+
+    int markShopSessionRead(@Param("shopId") Long shopId, @Param("sessionId") String sessionId,
+                            @Param("receiverType") Integer receiverType);
+
     int openHandoff(@Param("sessionId") String sessionId, @Param("messageId") Long messageId);
 
     List<Map<String, Object>> selectHandoffs(@Param("sessionIds") List<String> sessionIds);

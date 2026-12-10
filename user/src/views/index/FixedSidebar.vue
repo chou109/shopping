@@ -47,13 +47,13 @@
 
     <!-- 人工客服 -->
     <button v-if="showHumanServiceButton" type="button" class="sidebar-item human-service" @click="goToCustomerService"
-      :title="currentRoute.includes('/customer-service') ? '当前已在人工客服页' : '人工客服'">
+      title="平台客服">
       <div class="item-icon">
         <el-icon>
           <ChatDotRound />
         </el-icon>
       </div>
-      <div class="item-text">客服</div>
+      <div class="item-text">平台</div>
     </button>
 
     <!-- 回到顶部 -->

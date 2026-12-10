@@ -149,6 +149,13 @@ public class OrderInfoServiceImpl extends ServiceImpl<OrderInfoMapper, OrderInfo
     @Transactional(rollbackFor = Exception.class)
     public OrderInfo createOrderFromCart(Long userId, Long addressId)
     {
+        return createOrderFromCart(userId, addressId, null, null);
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public OrderInfo createOrderFromCart(Long userId, Long addressId, List<Long> cartIds, BigDecimal expectedPayment)
+    {
         // 1. 验证用户
         SysUser sysUser = sysUserService.selectUserById(userId);
         if (sysUser == null) {
@@ -170,6 +177,13 @@ public class OrderInfoServiceImpl extends ServiceImpl<OrderInfoMapper, OrderInfo
 
         if (cartItems.isEmpty()) {
             throw new RuntimeException("购物车中没有选中的商品");
+        }
+        Set<Long> selectedIds = new HashSet<>();
+        for (Cart cartItem : cartItems) {
+            selectedIds.add(cartItem.getId());
+        }
+        if (cartIds != null && !selectedIds.equals(new HashSet<>(cartIds))) {
+            throw new ServiceException("购物车已更新，请返回购物车重新确认商品");
         }
 
         // 4. 验证商品库存和价格
@@ -206,6 +220,9 @@ public class OrderInfoServiceImpl extends ServiceImpl<OrderInfoMapper, OrderInfo
         }
         if (selectedShopIds.size() > 1) {
             throw new RuntimeException("购物车所选商品来自多个店铺，请分店选择商品后结算");
+        }
+        if (expectedPayment != null && totalAmount.compareTo(expectedPayment) != 0) {
+            throw new ServiceException("订单金额已变化，请返回购物车重新确认金额");
         }
 
         // 5. 生成订单号
@@ -295,8 +312,10 @@ public class OrderInfoServiceImpl extends ServiceImpl<OrderInfoMapper, OrderInfo
             productService.reserveProductStock(cartItem.getProductId(), cartItem.getQuantity().longValue());
         }
 
-        // 9. 清空购物车中选中的商品（这里需要调用购物车服务的方法）
-         cartService.clearSelectedCartItems(userId);
+        // 只移除这次结算实际使用的购物车条目。并发结算已移除条目时回滚本单。
+        if (cartService.deleteCartByIdsForUser(selectedIds.toArray(new Long[0]), userId) != selectedIds.size()) {
+            throw new ServiceException("购物车已更新，请返回购物车重新确认商品");
+        }
 
         return orderInfo;
     }

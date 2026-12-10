@@ -1,8 +1,9 @@
 <template>
   <el-dialog
     :model-value="modelValue"
+    class="shop-workflow-dialog"
     title="订单详情"
-    width="700px"
+    width="700px" align-center append-to-body
     @update:model-value="emit('update:modelValue', $event)"
   >
     <div v-if="order" class="order-detail-dialog">
@@ -38,6 +39,18 @@
         <div class="detail-row">
           <span class="label">收货地址：</span>
           <span class="value">{{ order.province }}{{ order.city }}{{ order.area }}{{ order.street }}</span>
+        </div>
+      </div>
+
+      <div v-if="order.trackingNo" class="detail-section">
+        <div class="section-title">发货物流</div>
+        <div class="detail-row">
+          <span class="label">物流公司：</span>
+          <span class="value">{{ order.shippingCompany }}</span>
+        </div>
+        <div class="detail-row">
+          <span class="label">物流单号：</span>
+          <span class="value">{{ order.trackingNo }}</span>
         </div>
       </div>
 
@@ -104,11 +117,6 @@ const emit = defineEmits(['update:modelValue'])
 </script>
 
 <style scoped>
-.order-detail-dialog {
-  max-height: 500px;
-  overflow-y: auto;
-}
-
 .detail-section {
   padding: 16px 0;
   border-bottom: 1px solid #f0f0f0;
@@ -139,6 +147,7 @@ const emit = defineEmits(['update:modelValue'])
 .detail-row .value {
   flex: 1;
   color: #333;
+  overflow-wrap: anywhere;
 }
 
 .detail-row .value.status {

@@ -7,7 +7,7 @@
           <el-icon>
             <ChatLineRound />
           </el-icon>
-          客服消息
+          平台客服
         </h3>
         <el-badge :value="totalUnreadCount" :hidden="totalUnreadCount === 0" class="unread-total">
           <el-button type="primary" size="small" aria-label="刷新会话" @click="refreshSessions" :loading="loadingSession">
@@ -124,6 +124,10 @@
                   <span class="send-time">{{ formatMsgTime(msg.createTime) }}</span>
                 </div>
                 <div class="text">{{ msg.content }}</div>
+                <RouterLink v-if="msg.orderNo" class="order-context-link"
+                  :to="{ path: '/platform/refunds', query: { orderNo: msg.orderNo } }">
+                  查看订单 {{ msg.orderNo }} 的平台售后
+                </RouterLink>
               </div>
             </div>
           </div>

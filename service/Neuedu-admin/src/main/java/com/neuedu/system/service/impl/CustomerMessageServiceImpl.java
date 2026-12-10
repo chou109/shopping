@@ -8,6 +8,13 @@ import java.util.Map;
 import java.util.stream.Collectors;
 import com.neuedu.common.exception.ServiceException;
 import com.neuedu.common.utils.DateUtils;
+import com.neuedu.common.utils.SecurityUtils;
+import com.neuedu.system.domain.OrderInfo;
+import com.neuedu.system.domain.Product;
+import com.neuedu.system.domain.Shop;
+import com.neuedu.system.mapper.OrderInfoMapper;
+import com.neuedu.system.mapper.ProductMapper;
+import com.neuedu.system.mapper.ShopMapper;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.BadSqlGrammarException;
 import org.springframework.security.access.AccessDeniedException;
@@ -31,6 +38,10 @@ public class CustomerMessageServiceImpl extends ServiceImpl<CustomerMessageMappe
 {
     private static final Long PLATFORM_SUPPORT_ID = CustomerMessage.PLATFORM_SUPPORT_ID;
     private final CustomerMessageMapper customerMessageMapper;
+    private final ShopMapper shops;
+    private final OrderInfoMapper orders;
+    private final ProductMapper products;
+    private final MerchantShopAccess shopAccess;
 
     @Override
     @Transactional
@@ -44,6 +55,127 @@ public class CustomerMessageServiceImpl extends ServiceImpl<CustomerMessageMappe
             throw new ServiceException("人工受理暂未启用，请重试或发送普通客服消息");
         }
         return message;
+    }
+
+    @Override
+    public CustomerMessage sendPlatformOrderMessage(Long userId, String userName, String content, String orderNo) {
+        OrderInfo order = requireBuyerOrder(userId, orderNo);
+        CustomerMessage message = newBuyerMessage(userId, userName, null, requireText(content),
+                CustomerMessage.MESSAGE_TYPE_TEXT, PLATFORM_SUPPORT_ID);
+        attachOrder(message, order);
+        customerMessageMapper.insertCustomerMessage(message);
+        return message;
+    }
+
+    @Override
+    public Map<String, Object> getBuyerShopConversation(Long userId, Long shopId) {
+        Shop shop = shops.selectShopById(shopId);
+        String shopName = shop == null || shop.getShopName() == null ? "" : shop.getShopName();
+        return Map.of(
+                "shopName", shopName,
+                "available", shop != null && shops.hasShopSupport(shopId),
+                "messages", customerMessageMapper.selectShopMessages(shopId, shopSessionId(userId, shopId)));
+    }
+
+    @Override
+    @Transactional
+    public CustomerMessage sendBuyerShopMessage(Long userId, String userName, Long shopId, String content,
+                                                String orderNo, Long productId) {
+        String text = requireText(content);
+        if (shops.lockShopById(shopId) == null || !shops.hasShopSupport(shopId)) {
+            throw new ServiceException("该店铺客服暂不可用，请联系平台客服");
+        }
+        CustomerMessage message = newBuyerMessage(userId, userName, null, text,
+                CustomerMessage.MESSAGE_TYPE_TEXT, null);
+        message.setSessionId(shopSessionId(userId, shopId));
+        message.setShopId(shopId);
+        if (orderNo != null && !orderNo.trim().isEmpty()) {
+            OrderInfo order = requireBuyerOrder(userId, orderNo);
+            if (!shopId.equals(order.getShopId())) {
+                throw new ServiceException("该订单无法交给此店铺处理，请联系平台客服");
+            }
+            attachOrder(message, order);
+        }
+        if (productId != null) {
+            Product product = products.selectPublicProductOffer(productId);
+            if (product == null || !shopId.equals(product.getShopId())) {
+                throw new ServiceException("该商品不属于此店铺或已不可用");
+            }
+            message.setProductId(productId);
+        }
+        customerMessageMapper.insertCustomerMessage(message);
+        return message;
+    }
+
+    @Override
+    public int markBuyerShopConversationRead(Long userId, Long shopId) {
+        return customerMessageMapper.markShopSessionRead(shopId, shopSessionId(userId, shopId),
+                CustomerMessage.SENDER_TYPE_USER);
+    }
+
+    @Override
+    public List<Map<String, Object>> getMerchantSupportSessions() {
+        return customerMessageMapper.selectShopSessionList(shopAccess.requireShop().getId());
+    }
+
+    @Override
+    public List<CustomerMessage> getMerchantSupportMessages(String sessionId) {
+        Long shopId = shopAccess.requireShop().getId();
+        List<CustomerMessage> messages = customerMessageMapper.selectShopMessages(shopId, sessionId);
+        if (messages.isEmpty()) throw new AccessDeniedException("无权访问此店铺会话");
+        return messages;
+    }
+
+    @Override
+    @Transactional
+    public CustomerMessage replyToShopConversation(String sessionId, String content) {
+        String text = requireText(content);
+        Shop shop = shopAccess.lockShop();
+        Long buyerId = requireShopSessionBuyer(shop.getId(), sessionId);
+        CustomerMessage message = newReply(sessionId, buyerId, SecurityUtils.getUserId(),
+                "店铺客服", text, CustomerMessage.MESSAGE_TYPE_TEXT);
+        message.setShopId(shop.getId());
+        customerMessageMapper.insertCustomerMessage(message);
+        return message;
+    }
+
+    @Override
+    @Transactional
+    public int markMerchantSupportRead(String sessionId) {
+        Long shopId = shopAccess.lockShop().getId();
+        requireShopSessionBuyer(shopId, sessionId);
+        return customerMessageMapper.markShopSessionRead(shopId, sessionId, CustomerMessage.SENDER_TYPE_ADMIN);
+    }
+
+    private Long requireShopSessionBuyer(Long shopId, String sessionId) {
+        Long buyerId = customerMessageMapper.selectShopSessionBuyer(shopId, sessionId);
+        if (buyerId == null) throw new AccessDeniedException("无权访问此店铺会话");
+        return buyerId;
+    }
+
+    private String shopSessionId(Long buyerId, Long shopId) {
+        return "CS_" + buyerId + "_SHOP_" + shopId;
+    }
+
+    private OrderInfo requireBuyerOrder(Long userId, String orderNo) {
+        String number = orderNo.trim();
+        if (number.isEmpty() || number.length() > 60) throw new ServiceException("订单编号无效");
+        OrderInfo order = orders.selectOrderInfoByOrderNo(number);
+        if (order == null || !userId.equals(order.getUserId()) || Boolean.TRUE.equals(order.getBuyerHidden())) {
+            throw new ServiceException("该订单不属于当前账号或已不可用");
+        }
+        return order;
+    }
+
+    private void attachOrder(CustomerMessage message, OrderInfo order) {
+        message.setOrderId(order.getId());
+        message.setOrderNo(order.getOrderNo());
+    }
+
+    private String requireText(String content) {
+        String text = content == null ? "" : content.trim();
+        if (text.isEmpty() || text.length() > 500) throw new ServiceException("请输入 500 字以内的消息");
+        return text;
     }
 
     @Override
@@ -179,6 +311,13 @@ public class CustomerMessageServiceImpl extends ServiceImpl<CustomerMessageMappe
     @Override
     public CustomerMessage sendMessageToAdmin(Long userId, String userName, String userAvatar,
                                                String content, Integer messageType, Long receiverId) {
+        CustomerMessage message = newBuyerMessage(userId, userName, userAvatar, content, messageType, receiverId);
+        customerMessageMapper.insertCustomerMessage(message);
+        return message;
+    }
+
+    private CustomerMessage newBuyerMessage(Long userId, String userName, String userAvatar, String content,
+                                            Integer messageType, Long receiverId) {
         CustomerMessage message = new CustomerMessage();
         // 如果指定了receiverId，生成包含receiverId的会话ID
         if (receiverId != null && receiverId > 0) {
@@ -198,7 +337,6 @@ public class CustomerMessageServiceImpl extends ServiceImpl<CustomerMessageMappe
         message.setStatus(CustomerMessage.STATUS_NORMAL);
         message.setCreateTime(DateUtils.getNowDate());
         
-        customerMessageMapper.insertCustomerMessage(message);
         return message;
     }
 
@@ -208,9 +346,14 @@ public class CustomerMessageServiceImpl extends ServiceImpl<CustomerMessageMappe
     @Override
     public CustomerMessage sendMessageToUser(String sessionId, Long adminId, String adminName,
                                               String content, Integer messageType) {
-        // 从sessionId中提取用户ID
         Long userId = extractUserIdFromSession(sessionId);
-        
+        CustomerMessage message = newReply(sessionId, userId, adminId, adminName, content, messageType);
+        customerMessageMapper.insertCustomerMessage(message);
+        return message;
+    }
+
+    private CustomerMessage newReply(String sessionId, Long userId, Long adminId, String adminName,
+                                     String content, Integer messageType) {
         CustomerMessage message = new CustomerMessage();
         message.setSessionId(sessionId);
         message.setSenderId(adminId);
@@ -224,7 +367,6 @@ public class CustomerMessageServiceImpl extends ServiceImpl<CustomerMessageMappe
         message.setStatus(CustomerMessage.STATUS_NORMAL);
         message.setCreateTime(DateUtils.getNowDate());
         
-        customerMessageMapper.insertCustomerMessage(message);
         return message;
     }
 

@@ -1,11 +1,12 @@
 <template>
   <main class="support-page customer-service-page" :class="{ 'is-compact': compactViewport }" :style="viewportStyle">
-    <SupportHeader title="人工客服">
+    <SupportHeader :title="channelTitle">
       <template #icon><el-icon><Service /></el-icon></template>
-      <template #status>{{ historicalConversation ? '历史会话' : '平台客服' }}</template>
+      <template #status>{{ shopId ? shopName : historicalConversation ? '历史会话' : '人工咨询与售后' }}</template>
       <template #actions>
         <RouterLink to="/user/message" class="support-link">我的消息<span v-if="unreadCount">（{{ unreadCount }}）</span></RouterLink>
-        <RouterLink to="/chat" class="support-link">问逛逛</RouterLink>
+        <RouterLink v-if="shopId" :to="platformLink" class="support-link">平台客服</RouterLink>
+        <RouterLink v-else to="/chat" class="support-link">问逛逛</RouterLink>
       </template>
     </SupportHeader>
 
@@ -15,7 +16,7 @@
       </p>
       <div ref="messageListRef" class="support-thread" @scroll.passive="trackScroll">
         <div class="support-body">
-          <section v-if="!historicalConversation && !messages.length && !loading && !messageError" class="human-welcome">
+          <section v-if="!readOnly && !messages.length && !loading && !messageError" class="human-welcome">
             <span class="human-icon" aria-hidden="true"><el-icon><Service /></el-icon></span>
             <h2>需要客服帮您处理什么？</h2>
             <p>可以先选一个常见问题，也可以直接描述遇到的情况。</p>
@@ -33,8 +34,13 @@
                 @error="handleImageError($event, DEFAULT_AVATAR_IMAGE)" />
               <span v-else class="human-icon" aria-hidden="true"><el-icon><Service /></el-icon></span>
               <div class="bubble">
-                <strong class="sender-name">{{ msg.senderType === 1 ? '你' : msg.senderName || '客服' }}</strong>
+                <strong class="sender-name">{{ msg.senderType === 1 ? '你' : channelTitle }}</strong>
                 <div>{{ msg.content }}</div>
+                <div v-if="msg.orderNo || msg.productId" class="message-reference">
+                  <span v-if="msg.orderNo">关联订单 {{ msg.orderNo }}</span>
+                  <RouterLink v-if="msg.productId" class="support-link"
+                    :to="{ path: '/product/detail', query: { id: msg.productId } }">查看关联商品</RouterLink>
+                </div>
               </div>
             </div>
           </article>
@@ -47,17 +53,22 @@
         </div>
       </div>
 
-      <footer v-if="historicalConversation" class="human-composer">
-        <RouterLink :to="{ path: '/customer-service', query: { receiverId: 1 } }" class="support-link">前往平台客服继续咨询</RouterLink>
+      <footer v-if="readOnly" class="human-composer">
+        <p v-if="shopId" class="handoff-context-note">这家店铺的客服暂不可用。</p>
+        <RouterLink :to="platformLink" class="support-link">前往平台客服继续咨询</RouterLink>
       </footer>
       <footer v-else class="human-composer">
         <button v-if="!followLatest" type="button" class="jump-button" @click="scrollToBottom(true)">↓ 回到最新</button>
         <p v-if="gogoHandoffPrefilled" class="handoff-context-note">逛逛的咨询摘要已填入，可修改后再发送。</p>
         <p v-else-if="handoffDraft" class="handoff-context-note">发送后将向平台客服提交人工咨询。</p>
+        <div v-if="attachedOrderNo || attachedProductId" class="handoff-context-note">
+          本条消息将附上{{ attachedOrderNo ? `订单 ${attachedOrderNo}` : '当前商品' }}
+          <el-button link type="primary" :disabled="sending" @click="clearAttachment">移除关联</el-button>
+        </div>
         <form class="human-form" @submit.prevent="sendMessage">
           <textarea ref="composerInput" v-model="inputMessage" rows="2" maxlength="500" aria-label="发给人工客服的消息"
             placeholder="描述问题或补充订单信息" @keydown="handleComposerKey" />
-          <button type="submit" class="support-send" :disabled="!inputMessage.trim() || sending || loading">
+          <button type="submit" class="support-send" :disabled="!inputMessage.trim() || sending || loading || Boolean(messageError)">
             {{ sending ? '发送中…' : '发送' }}
           </button>
         </form>
@@ -74,7 +85,10 @@ import { useRoute } from 'vue-router'
 import { useStore } from 'vuex'
 import { ElMessage } from 'element-plus'
 import { Service } from '@element-plus/icons-vue'
-import { sendMessage as sendMessageApi, getMessages, getUnreadCount, markAsRead } from '@/api/system/customerMessage'
+import {
+  sendMessage as sendMessageApi, getMessages, getUnreadCount, markAsRead,
+  getShopConversation, sendShopMessage, markShopConversationRead
+} from '@/api/system/customerMessage'
 import SupportHeader from '@/components/SupportHeader/index.vue'
 import { useSupportViewport } from '@/composables/useSupportViewport'
 import { CustomerMessageDataError, readCustomerMessageList, readCustomerUnreadCount } from '@/utils/customerMessageData.mjs'
@@ -103,17 +117,35 @@ const handoffLabels = {
 const messageListRef = ref(null)
 const composerInput = ref(null)
 const followLatest = ref(true)
+const shopName = ref('')
+const shopAvailable = ref(null)
+const attachedProductId = ref(null)
+const attachedOrderNo = ref('')
 let messageLoadVersion = 0
 let conversationVersion = 0
 let componentActive = false
 
-// 获取路由参数
+function positiveId(value) {
+  const id = typeof value === 'string' ? Number(value) : NaN
+  return Number.isSafeInteger(id) && id > 0 ? id : null
+}
+
+const shopId = computed(() => positiveId(route.query.shopId))
 const receiverId = computed(() => {
-  const id = typeof route.query.receiverId === 'string' ? Number(route.query.receiverId) : NaN
-  if (Number.isSafeInteger(id) && id > 0) return id
+  if (shopId.value) return null
+  const id = positiveId(route.query.receiverId)
+  if (id) return id
   return typeof route.query.sessionId === 'string' && /^CS_\d+$/.test(route.query.sessionId) ? null : 1
 })
-const historicalConversation = computed(() => receiverId.value !== 1)
+const historicalConversation = computed(() => !shopId.value && receiverId.value !== 1)
+const readOnly = computed(() => historicalConversation.value || (shopId.value && shopAvailable.value === false))
+const channelTitle = computed(() => shopId.value ? '店铺客服' : historicalConversation.value ? '历史会话' : '平台客服')
+const orderContext = computed(() => typeof route.query.consultOrder === 'string' ? route.query.consultOrder.trim().slice(0, 60) : '')
+const productContext = computed(() => shopId.value ? positiveId(route.query.productId) : null)
+const platformLink = computed(() => ({
+  path: '/customer-service',
+  query: orderContext.value ? { consultOrder: orderContext.value } : {}
+}))
 const consultationDraft = computed(() => {
   const fields = [
     ['consultOrder', '订单'],
@@ -135,6 +167,18 @@ const quickQuestions = [
   '如何修改收货地址？'
 ]
 
+function clearAttachment() {
+  attachedOrderNo.value = ''
+  attachedProductId.value = null
+}
+
+function restoreConversationDraft() {
+  inputMessage.value = historicalConversation.value ? '' : consultationDraft.value
+  attachedOrderNo.value = historicalConversation.value ? '' : orderContext.value
+  attachedProductId.value = productContext.value
+  restoreGogoHandoffDraft()
+}
+
 const restoreGogoHandoffDraft = () => {
   handoffDraft.value = route.query.source === 'gogo' && receiverId.value === 1
   if (!handoffDraft.value) return
@@ -153,8 +197,26 @@ const restoreGogoHandoffDraft = () => {
 }
 
 const updateHandoffStatus = (response, messageList) => {
+  if (shopId.value || historicalConversation.value) return
   gogoHandoffStatus.value = response.handoff?.state ||
     (route.query.source === 'gogo' ? getGogoHandoffReplyStatus(messageList) : '')
+}
+
+function loadConversation(shop, receiver) {
+  return shop ? getShopConversation(shop) : getMessages(receiver)
+}
+
+function markConversationRead(shop, receiver) {
+  return shop ? markShopConversationRead(shop) : markAsRead(receiver)
+}
+
+function updateConversationInfo(response, list) {
+  if (shopId.value) {
+    shopName.value = response.shopName || ''
+    shopAvailable.value = response.available === true
+  } else {
+    updateHandoffStatus(response, list)
+  }
 }
 
 // 用户头像
@@ -169,22 +231,22 @@ const userAvatar = computed(() => {
 // 加载消息列表
 const loadMessages = async () => {
   const requestReceiverId = receiverId.value
+  const requestShopId = shopId.value
   const requestVersion = ++messageLoadVersion
   loading.value = true
   messageError.value = ''
   try {
-    // 根据receiverId获取与指定接收者的对话
-    const response = await getMessages(requestReceiverId)
+    const response = await loadConversation(requestShopId, requestReceiverId)
     const messageList = readCustomerMessageList(response)
-    if (componentActive && requestVersion === messageLoadVersion && requestReceiverId === receiverId.value) {
+    if (componentActive && requestVersion === messageLoadVersion && requestReceiverId === receiverId.value && requestShopId === shopId.value) {
       messages.value = messageList
-      updateHandoffStatus(response, messageList)
+      updateConversationInfo(response, messageList)
       await nextTick()
       if (!componentActive || requestVersion !== messageLoadVersion) return
       scrollToBottom()
       // 标记已读，传递receiverId
       try {
-        await markAsRead(requestReceiverId)
+        await markConversationRead(requestShopId, requestReceiverId)
         if (!componentActive || requestVersion !== messageLoadVersion) return
         await loadUnreadCount()
       } catch (error) {
@@ -217,10 +279,13 @@ const loadUnreadCount = async () => {
 
 // 发送消息
 const sendMessage = async () => {
-  if (historicalConversation.value || !inputMessage.value.trim() || sending.value || loading.value) return
+  if (readOnly.value || !inputMessage.value.trim() || sending.value || loading.value || messageError.value) return
 
   const content = inputMessage.value.trim()
   const requestReceiverId = receiverId.value
+  const requestShopId = shopId.value
+  const orderNo = attachedOrderNo.value || undefined
+  const productId = attachedProductId.value || undefined
   const version = conversationVersion
   const handoff = handoffDraft.value
   messageLoadVersion += 1
@@ -240,10 +305,13 @@ const sendMessage = async () => {
   scrollToBottom(true)
 
   try {
-    const response = await sendMessageApi(content, 1, requestReceiverId, handoff)
+    const response = requestShopId
+      ? await sendShopMessage(requestShopId, { content, orderNo, productId })
+      : await sendMessageApi(content, 1, requestReceiverId, handoff, orderNo)
     if (!componentActive || version !== conversationVersion) return
     if (response.code === 200) {
       handoffDraft.value = false
+      clearAttachment()
       gogoHandoffPrefilled.value = false
       // 替换临时消息
       const index = messages.value.findIndex(m => m.id === tempMessage.id)
@@ -336,23 +404,24 @@ const startRefresh = () => {
     if (refreshInFlight || loading.value || sending.value) return
     refreshInFlight = true
     const requestReceiverId = receiverId.value
+    const requestShopId = shopId.value
     const version = messageLoadVersion
     try {
-      const response = await getMessages(requestReceiverId)
-      if (!componentActive || requestReceiverId !== receiverId.value || version !== messageLoadVersion || sending.value) return
+      const response = await loadConversation(requestShopId, requestReceiverId)
+      if (!componentActive || requestReceiverId !== receiverId.value || requestShopId !== shopId.value || version !== messageLoadVersion || sending.value) return
       if (response.code === 200) {
         const newMessages = readCustomerMessageList(response)
-        updateHandoffStatus(response, newMessages)
+        updateConversationInfo(response, newMessages)
         const oldIds = messages.value.map(message => message.id)
         const newIds = newMessages.map(message => message.id)
         if (oldIds.length !== newIds.length || oldIds.some((id, index) => id !== newIds[index])) {
           messages.value = newMessages
           await nextTick()
-          if (!componentActive || requestReceiverId !== receiverId.value) return
+          if (!componentActive || version !== messageLoadVersion) return
           scrollToBottom()
           try {
-            await markAsRead(requestReceiverId)
-            if (!componentActive || requestReceiverId !== receiverId.value) return
+            await markConversationRead(requestShopId, requestReceiverId)
+            if (!componentActive || version !== messageLoadVersion) return
             await loadUnreadCount()
           } catch (error) {
             console.warn('标记消息已读失败:', error)
@@ -376,21 +445,21 @@ const stopRefresh = () => {
 
 onMounted(() => {
   componentActive = true
-  if (!historicalConversation.value) inputMessage.value = consultationDraft.value
-  restoreGogoHandoffDraft()
+  restoreConversationDraft()
   loadMessages()
   loadUnreadCount()
   startRefresh()
 })
 
-watch([receiverId, () => route.query.source, consultationDraft], () => {
+watch([receiverId, shopId, () => route.query.source, consultationDraft, productContext], () => {
   conversationVersion += 1
   messages.value = []
-  inputMessage.value = historicalConversation.value ? '' : consultationDraft.value
+  shopName.value = ''
+  shopAvailable.value = null
   sending.value = false
   gogoHandoffPrefilled.value = false
   followLatest.value = true
-  restoreGogoHandoffDraft()
+  restoreConversationDraft()
   messageError.value = ''
   gogoHandoffStatus.value = ''
   loadMessages()
@@ -406,6 +475,7 @@ onUnmounted(() => {
 
 <style scoped>
 .support-link { color: var(--shop-accent-strong); font-weight: 600; }
+.message-reference { display: grid; gap: 3px; margin-top: 6px; font-size: 12px; color: var(--shop-muted); }
 .human-conversation { display: flex; flex: 1; flex-direction: column; overflow: hidden; }
 .handoff-status { flex: none; margin: 0; padding: 8px 14px; border-bottom: 1px solid var(--shop-accent-line); background: var(--shop-accent-soft); color: var(--shop-accent-strong); font-size: 13px; }
 .handoff-status:is(.is-resolved, .is-replied) { color: var(--el-color-success-dark-2); background: var(--el-color-success-light-9); border-color: var(--el-color-success-light-7); }

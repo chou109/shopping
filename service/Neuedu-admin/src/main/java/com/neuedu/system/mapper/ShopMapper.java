@@ -73,6 +73,8 @@ public interface ShopMapper extends BaseMapper<Shop>
 
     Shop lockShopById(@Param("id") Long id);
 
+    boolean hasShopSupport(@Param("shopId") Long shopId);
+
     int bindOwner(@Param("shopId") Long shopId, @Param("userId") Long userId,
                   @Param("operatorId") Long operatorId);
 

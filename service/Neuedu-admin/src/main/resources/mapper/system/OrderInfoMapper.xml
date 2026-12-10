@@ -28,6 +28,7 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
         <result property="street"    column="street"    />
         <result property="postalCode"    column="postal_code"    />
         <result property="userId"    column="user_id"    />
+        <result property="shopId"    column="buyer_support_shop_id" />
         <result property="expireTime"    column="expire_time"    />
         <result property="shipTime"    column="ship_time"    />
         <result property="shippingCompany" column="shipping_company" />
@@ -114,6 +115,9 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
         oi.refund_reason,
         oi.is_blind_box,
         oi.buyer_hidden,
+        case when <include refid="merchantOrderStatus"/> then
+            <include refid="orderFulfillmentShop"/>
+        end as buyer_support_shop_id,
         rr.id as latest_refund_id, rr.refund_no as latest_refund_no, rr.refund_status as latest_refund_status,
         rr.refund_status_desc as latest_refund_desc, rr.audit_opinion as latest_refund_opinion,
         rr.platform_requested_at as latest_refund_platform_at,
@@ -173,10 +177,14 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
         and <include refid="com.neuedu.system.mapper.OrderInfoMapper.orderFulfillmentShop"/> = #{shopId}
     </sql>
 
-    <sql id="merchantOrderScope">
-        and (oi.status in (20, 30, 40, 50) or (
+    <sql id="merchantOrderStatus">
+        (oi.status in (20, 30, 40, 50) or (
             oi.status = 60 and (oi.payment_time is not null or oi.ship_time is not null or oi.refund_time is not null)
         ))
+    </sql>
+
+    <sql id="merchantOrderScope">
+        and <include refid="merchantOrderStatus"/>
         <include refid="orderShopScope"/>
     </sql>
 

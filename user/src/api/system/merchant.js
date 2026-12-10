@@ -33,3 +33,12 @@ export const reviewMerchantRefund = (refundNo, data) => request({
 export const sendMerchantReturnInstructions = (refundNo, instructions) => request({
   url: `/merchant/refunds/${encodeURIComponent(refundNo)}/return-instructions`, method: 'put', data: { instructions }
 })
+
+const supportSessionsUrl = '/merchant/support/sessions'
+const supportSessionUrl = id => `${supportSessionsUrl}/${encodeURIComponent(id)}`
+export const listShopSupportSessions = () => request({ url: supportSessionsUrl })
+export const getShopSupportMessages = id => request({ url: supportSessionUrl(id) })
+export const replyToShopSupport = (id, content) => request({
+  url: `${supportSessionUrl(id)}/reply`, method: 'post', data: { content }
+})
+export const markShopSupportRead = id => request({ url: `${supportSessionUrl(id)}/read`, method: 'put' })

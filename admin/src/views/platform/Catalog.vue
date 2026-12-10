@@ -33,7 +33,8 @@
       </el-table-column>
     </el-table>
     <pagination v-if="total > 0" :total="total" v-model:page="page" v-model:limit="pageSize" @pagination="load" />
-    <el-dialog v-model="visible" :title="titles[action]" width="min(480px, calc(100vw - 24px))" :close-on-click-modal="false">
+    <el-dialog v-model="visible" class="shop-workflow-dialog" :title="titles[action]" width="480px"
+      align-center append-to-body :close-on-click-modal="false">
       <el-form label-position="top" :disabled="saving" @submit.prevent="save">
         <template v-if="action === 'owner'">
           <el-form-item label="商家用户 ID"><el-input v-model="draft.userId" inputmode="numeric" aria-label="商家用户 ID" /></el-form-item>

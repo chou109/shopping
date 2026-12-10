@@ -776,13 +776,13 @@ public class GogoAssistantService {
         ArrayNode tools=mapper.createArrayNode();
         tools.add(tool("search_knowledge", "检索配送、售后、FAQ 和商品说明；可以改写问题补充检索，范围由后端当前商品上下文限定，每轮最多两次",
                 "query", "string", "独立完整的知识检索问题，最多 200 字符", true));
-        ObjectNode productSearch = tool("search_products", "搜索商城在售商品，支持分类、品牌型号及预算上限",
+        ObjectNode productSearch = tool("search_products", "搜索商城在售商品，返回可直接用于比较的实时价格和库存，支持分类、品牌型号及预算上限",
                 "query", "string", "商品名、品牌或型号。分类已指定时可省略，如仅查整机用 category=手机", false);
         ObjectNode properties = (ObjectNode) productSearch.at("/function/parameters/properties");
         properties.putObject("category").put("type", "string").put("description", "商城商品分类，如手机表示手机通讯整机，配件使用明确的关键词");
         properties.putObject("maxPrice").put("type", "number").put("description", "人民币价格上限，含该金额，不超过两位小数");
         tools.add(productSearch);
-        tools.add(tool("get_product_offer", "查询在售商品的实时价格和库存；仅可使用当前请求商品资料或商品搜索结果中的 ID",
+        tools.add(tool("get_product_offer", "查询单件商品的实时价格和库存；比较本轮已经搜到的商品时直接使用搜索结果",
                 "productId", "integer", "当前请求中已提供的正整数商品 ID", true));
         if(authenticated) tools.add(tool("get_my_order_status", "查询当前登录用户自己的订单状态；不可指定用户或订单号",
                 "status", "integer", "可选订单状态：10待付款、20待发货、30待收货、40待评价、50完成、60取消", false));

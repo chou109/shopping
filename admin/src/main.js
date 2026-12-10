@@ -1,6 +1,10 @@
 import { createApp, defineAsyncComponent } from 'vue'
 
 import { ElLoading, ElMessage, ElMessageBox, ElNotification } from 'element-plus'
+import 'element-plus/es/components/loading/style/css'
+import 'element-plus/es/components/message/style/css'
+import 'element-plus/es/components/message-box/style/css'
+import 'element-plus/es/components/notification/style/css'
 
 import '../../ui/shop-theme.css'
 import '@/assets/styles/index.scss'

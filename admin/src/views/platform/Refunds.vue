@@ -1,6 +1,9 @@
 <template>
   <div class="app-container">
-    <h2>平台售后</h2>
+    <div class="refund-heading">
+      <h2>平台售后</h2>
+      <RouterLink to="/platform/support">平台客服收件箱</RouterLink>
+    </div>
     <el-tabs v-model="queue" @tab-change="search">
       <el-tab-pane label="平台售后申请" name="refunds" />
       <el-tab-pane label="历史归属异常订单" name="unassigned" />
@@ -34,7 +37,8 @@
       </el-table-column>
     </el-table>
     <pagination v-if="total > 0" :total="total" v-model:page="page" v-model:limit="pageSize" @pagination="load" />
-    <el-dialog v-model="visible" :title="exceptionSelected ? '接手历史订单售后' : '平台售后处理'" width="min(540px, calc(100vw - 24px))" :close-on-click-modal="false">
+    <el-dialog v-model="visible" class="shop-workflow-dialog" :title="exceptionSelected ? '接手历史订单售后' : '平台售后处理'"
+      width="540px" align-center append-to-body :close-on-click-modal="false">
       <el-form v-if="exceptionSelected" label-position="top" :disabled="saving" @submit.prevent="takeOver">
         <p>订单 {{ selected.orderNo }} · 实付 ¥{{ selected.payment }}</p>
         <p>此订单无法由单一店铺发货。接手后可在平台售后申请里审核退款。</p>
@@ -76,14 +80,17 @@
 </template>
 
 <script setup>
-import { computed, onMounted, reactive, ref } from 'vue'
+import { computed, onMounted, reactive, ref, watch } from 'vue'
+import { useRoute } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import {
   listPlatformRefunds, listUnassignedPaidOrders, openUnassignedRefund, reviewPlatformRefund, sendPlatformReturnInstructions
 } from '@/api/system/platform'
 
 const queue = ref('refunds')
-const orderNo = ref('')
+const route = useRoute()
+const routeOrderNo = computed(() => typeof route.query.orderNo === 'string' ? route.query.orderNo.slice(0, 60) : '')
+const orderNo = ref(routeOrderNo.value)
 const status = ref('')
 const page = ref(1)
 const pageSize = ref(15)
@@ -125,6 +132,12 @@ function search() {
   total.value = 0
   load()
 }
+
+watch(routeOrderNo, value => {
+  orderNo.value = value
+  status.value = ''
+  search()
+})
 
 function open(item) {
   selected.value = item

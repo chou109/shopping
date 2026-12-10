@@ -601,7 +601,7 @@ export function useAddressEditor(onSaved) {
       if (response.code === 200) {
         ElMessage.success(isEditAddress.value ? '地址更新成功' : '地址添加成功')
         addressDialogVisible.value = false
-        onSaved()
+        onSaved(isEditAddress.value ? submitData.id : response.data)
       } else {
         ElMessage.error(response.msg || '操作失败')
       }

@@ -117,9 +117,9 @@ public class OrderCartCheckoutServiceTest {
                 "selectUserAddressById".equals(method) ? address : null));
             inject("cartService", proxy(ICartService.class, (method, args) -> {
                 if ("getSelectedCartItems".equals(method)) return selectedItems;
-                if ("clearSelectedCartItems".equals(method)) {
+                if ("deleteCartByIdsForUser".equals(method)) {
                     cartClears++;
-                    return 2;
+                    return ((Long[]) args[0]).length;
                 }
                 return null;
             }));
@@ -156,6 +156,7 @@ public class OrderCartCheckoutServiceTest {
 
         private static Cart cart(Long productId) {
             Cart cart = new Cart();
+            cart.setId(productId + 1);
             cart.setProductId(productId);
             cart.setProductName("商品" + productId);
             cart.setQuantity(1);

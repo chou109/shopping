@@ -5,15 +5,17 @@ import { createGogoHandoffContext, formatGogoHandoffDraft, getGogoHandoffReplySt
 test('creates human handoff context from the latest completed user turn', () => {
   const context = createGogoHandoffContext([
     { type: 'user', content: '旧问题' }, { type: 'ai', content: '旧答复' },
-    { type: 'user', content: '怎么申请退款？' },
+    { type: 'user', content: '怎么申请退款？', productName: '示例商品' },
     { type: 'ai', content: '请到订单页提交售后申请。', sources: [{ title: '售后政策' }, { title: '退款流程' }] }
   ])
   assert.deepEqual(context, {
+    productName: '示例商品',
     question: '怎么申请退款？',
     answer: '请到订单页提交售后申请。',
     sources: ['售后政策', '退款流程']
   })
   const draft = formatGogoHandoffDraft(context)
+  assert.match(draft, /咨询商品：示例商品/)
   assert.match(draft, /我的问题：怎么申请退款？/)
   assert.match(draft, /逛逛答复：请到订单页提交售后申请。/)
   assert.match(draft, /参考资料：售后政策、退款流程/)
@@ -29,8 +31,15 @@ test('handoff from an older response uses the question from that same turn', () 
   assert.equal(context.answer, '旧答复')
 })
 
-test('bounds user-submitted handoff drafts and ignores incomplete turns', () => {
-  assert.equal(createGogoHandoffContext([{ type: 'user', content: '没有回答' }]), null)
+test('keeps the question available for human support when the model has not answered', () => {
+  assert.equal(createGogoHandoffContext([]), null)
+  const context = createGogoHandoffContext([{ type: 'user', content: '还有现货吗？' }])
+  const uncompleted = formatGogoHandoffDraft(context)
+  assert.match(uncompleted, /我的问题：还有现货吗？/)
+  assert.doesNotMatch(uncompleted, /逛逛答复：/)
+})
+
+test('bounds user-submitted handoff drafts to the message limit', () => {
   const draft = formatGogoHandoffDraft({ question: '问题'.repeat(400), answer: '答复'.repeat(1200), sources: ['政策'] })
   assert.equal(draft.length, 500)
   assert.ok(draft.startsWith('逛逛转人工咨询'))

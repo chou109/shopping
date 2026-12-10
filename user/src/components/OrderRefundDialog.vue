@@ -1,7 +1,8 @@
 <template>
-  <el-dialog v-model="visible" title="申请退款" width="min(600px, calc(100vw - 24px))">
+  <el-dialog v-model="visible" class="shop-workflow-dialog" title="申请退款" width="600px" align-center append-to-body
+    :show-close="!loading" :close-on-click-modal="false" :close-on-press-escape="!loading">
     <el-alert :title="order?.status === 20 ? '售后审核通过后，款项全额退回账户余额。' : '请等处理方提供退货地址，寄回商品后在订单里登记物流。'" type="warning" :closable="false" show-icon />
-    <el-form ref="formRef" :model="form" :rules="rules" label-width="100px" class="refund-form">
+    <el-form ref="formRef" :model="form" :rules="rules" label-position="top" class="refund-form" :disabled="loading">
       <el-form-item label="商品信息">
         <div class="refund-product-info">
           <div v-for="(detail, index) in order?.orderDetails || []" :key="detail.id || detail.productId || index" class="refund-product-item">
@@ -37,7 +38,7 @@
       </el-form-item>
     </el-form>
     <template #footer>
-      <el-button @click="visible = false">返回</el-button>
+      <el-button :disabled="loading" @click="visible = false">返回</el-button>
       <el-button type="primary" :loading="loading" @click="submit">提交退款申请</el-button>
     </template>
   </el-dialog>

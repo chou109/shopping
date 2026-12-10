@@ -87,7 +87,8 @@ public class CustomerMessageControllerOwnershipTest {
             assertEquals(12L, args[3]);
             return 0;
         });
-        CustomerMessageController controller = new CustomerMessageController(new CustomerMessageServiceImpl(mapper));
+        CustomerMessageController controller = new CustomerMessageController(
+                new CustomerMessageServiceImpl(mapper, null, null, null, null));
         Map<String, String> body = new HashMap<>();
         body.put("state", "resolved");
         body.put("actorId", "77");

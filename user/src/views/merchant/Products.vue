@@ -2,7 +2,7 @@
   <section class="merchant-panel" aria-label="商品管理">
     <form class="merchant-toolbar" @submit.prevent="search">
       <el-input v-model="name" aria-label="商品名称" placeholder="搜索商品名称" clearable />
-      <el-select v-model="status" aria-label="商品状态" @change="search">
+      <el-select v-model="status" aria-label="商品状态" placeholder="全部状态" @change="search">
         <el-option label="全部状态" value="" />
         <el-option label="上架" :value="1" />
         <el-option label="下架" :value="0" />
@@ -29,7 +29,7 @@
           </div>
           <div class="merchant-row-actions">
             <el-button text size="small" :disabled="Boolean(busy)" @click="openEditor(item)">{{ canEdit ? '编辑' : '查看' }}</el-button>
-            <el-button v-if="canEdit" text size="small" :disabled="Boolean(busy)" @click="changeStock(item)">库存</el-button>
+            <el-button v-if="canEdit" text size="small" :disabled="Boolean(busy)" @click="openStock(item)">库存</el-button>
             <el-button v-if="canEdit" text size="small" :disabled="Boolean(busy)" @click="toggleStatus(item)">{{ item.status === 1 ? '下架' : '上架' }}</el-button>
             <el-button v-if="canEdit" text size="small" type="danger" :disabled="Boolean(busy)" @click="archive(item)">归档</el-button>
           </div>
@@ -38,7 +38,25 @@
     </div>
     <el-pagination v-if="total > pageSize" v-model:current-page="page" class="merchant-pagination" :total="total" :page-size="pageSize" layout="prev, pager, next" :pager-count="5" @current-change="load" />
 
-    <el-dialog v-model="editing" :title="draft?.id ? (canEdit ? '编辑商品' : '商品信息') : '新增商品'" :width="'min(560px, calc(100vw - 24px))'" :close-on-click-modal="false">
+    <el-dialog v-model="stockVisible" class="shop-workflow-dialog" title="调整库存" width="420px" align-center append-to-body
+      :close-on-click-modal="false" :close-on-press-escape="!busy" :show-close="!busy">
+      <el-form v-if="stockItem" id="merchant-stock-form" label-position="top" :disabled="busy" @submit.prevent="saveStock">
+        <p>{{ stockItem.name }} · 当前库存 {{ stockItem.stock }} 件</p>
+        <el-form-item label="库存变化量">
+          <el-input-number v-model="stockDelta" aria-label="库存变化量" :min="-stockItem.stock"
+            :max="maxStock - stockItem.stock" :precision="0" />
+        </el-form-item>
+        <p>正数为补货，负数为扣减。调整后 {{ nextStock ?? '—' }} 件。</p>
+      </el-form>
+      <template #footer>
+        <el-button :disabled="busy" @click="stockVisible = false">取消</el-button>
+        <el-button type="primary" native-type="submit" form="merchant-stock-form" :loading="busy"
+          :disabled="!stockDelta || nextStock === null">确认调整</el-button>
+      </template>
+    </el-dialog>
+
+    <el-dialog v-model="editing" class="shop-workflow-dialog" :title="draft?.id ? (canEdit ? '编辑商品' : '商品信息') : '新增商品'"
+      width="560px" align-center append-to-body :close-on-click-modal="false">
       <el-form v-if="draft" label-position="top" :disabled="!canEdit || saving" @submit.prevent="save">
         <el-form-item label="商品名称"><el-input v-model="draft.name" maxlength="60" /></el-form-item>
         <el-form-item label="简要描述"><el-input v-model="draft.subTitle" maxlength="100" /></el-form-item>
@@ -80,7 +98,8 @@
 </template>
 
 <script setup>
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
+import { useRoute } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { getProductImageUrl } from '@/utils/image'
 import { formatOrderPrice as formatPrice } from '@/utils/orderDisplay.mjs'
@@ -92,6 +111,7 @@ import {
 import { useMerchantList } from './useMerchantList'
 
 const props = defineProps({ shop: { type: Object, required: true } })
+const route = useRoute()
 const canEdit = computed(() => props.shop.status === 1)
 const name = ref('')
 const status = ref('')
@@ -104,6 +124,15 @@ const draft = ref(null)
 const busy = ref(false)
 const saving = ref(false)
 const uploading = ref(false)
+const maxStock = 2147483647
+const stockVisible = ref(false)
+const stockItem = ref(null)
+const stockDelta = ref(1)
+const nextStock = computed(() => {
+  if (!stockItem.value || !Number.isInteger(stockDelta.value)) return null
+  const quantity = Number(stockItem.value.stock) + stockDelta.value
+  return quantity >= 0 && quantity <= maxStock ? quantity : null
+})
 
 async function openEditor(row) {
   busy.value = true
@@ -123,6 +152,11 @@ async function openEditor(row) {
   } catch { /* 请求层展示错误。 */ }
   finally { busy.value = false }
 }
+
+watch(() => route.query.productId, value => {
+  if (typeof value !== 'string' || !/^[1-9]\d*$/.test(value)) return
+  openEditor({ id: value })
+}, { immediate: true })
 
 async function upload(file, main) {
   const target = draft.value
@@ -164,13 +198,22 @@ async function mutate(operation, message) {
 
 const toggleStatus = item => mutate(() => changeMerchantProductStatus(item.id, item.status === 1 ? 0 : 1), '商品状态已更新')
 
-async function changeStock(item) {
+function openStock(item) {
+  stockItem.value = item
+  stockDelta.value = item.stock < maxStock ? 1 : -1
+  stockVisible.value = true
+}
+
+async function saveStock() {
+  if (busy.value || !canEdit.value || !stockDelta.value || nextStock.value === null) return
+  busy.value = true
   try {
-    const { value } = await ElMessageBox.prompt('输入库存变化量，正数为补货，负数为扣减。', `调整库存 · 当前 ${item.stock}`, {
-      inputValidator: text => (/^-?\d+$/.test(text || '') && Number(text) !== 0 && Math.abs(Number(text)) <= 2147483647) || '请输入有效的非零整数'
-    })
-    await mutate(() => adjustMerchantStock(item.id, Number(value)), '库存已更新')
-  } catch { /* 用户关闭弹窗。 */ }
+    await adjustMerchantStock(stockItem.value.id, stockDelta.value)
+    stockVisible.value = false
+    ElMessage.success('库存已更新')
+    await load()
+  } catch { /* 请求层展示错误，保留输入。 */ }
+  finally { busy.value = false }
 }
 
 async function archive(item) {

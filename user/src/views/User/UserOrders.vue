@@ -143,7 +143,11 @@
                 @delete="handleDeleteOrder"
               />
             </div>
-            <RouterLink class="order-help" :to="{ path: '/customer-service', query: { receiverId: 1, consultOrder: order.orderNo } }">咨询订单客服</RouterLink>
+            <div class="order-help">
+              <RouterLink v-if="order.shopId"
+                :to="{ path: '/customer-service', query: { shopId: order.shopId, consultOrder: order.orderNo } }">联系店铺客服</RouterLink>
+              <RouterLink :to="{ path: '/customer-service', query: { consultOrder: order.orderNo } }">联系平台客服</RouterLink>
+            </div>
           </div>
         </div>
       </div>
@@ -170,7 +174,8 @@
     />
     <OrderRefundDialog v-model="refundDialogVisible" :order="currentOrder" :loading="refunding" @submit="submitRefund" />
 
-    <el-dialog v-model="returnShipmentVisible" title="退货物流" width="min(480px, calc(100vw - 24px))">
+    <el-dialog v-model="returnShipmentVisible" class="shop-workflow-dialog" title="退货物流" width="480px" align-center append-to-body
+      :show-close="!savingReturnShipment" :close-on-press-escape="!savingReturnShipment" :close-on-click-modal="false">
       <el-form label-position="top" :disabled="savingReturnShipment" @submit.prevent="saveReturnShipment">
         <p class="order-return-note">{{ returnOrder?.refund?.returnInstructions }}</p>
         <el-form-item label="物流公司">
@@ -773,8 +778,9 @@ onMounted(() => {
   border-radius: 8px;
 }
 
-.order-help { display: inline-block; margin-top: 6px; color: var(--shop-accent-strong); font-size: 13px; }
-.order-help:hover { text-decoration: underline; }
+.order-help { display: flex; flex-wrap: wrap; gap: 8px 16px; margin-top: 6px; font-size: 13px; }
+.order-help a { color: var(--shop-accent-strong); }
+.order-help a:hover { text-decoration: underline; }
 .order-info, .order-address, .order-summary { flex-wrap: wrap; gap: 8px; min-width: 0; overflow-wrap: anywhere; }
 .order-header { flex-wrap: wrap; gap: 8px; }
 @media (max-width: 768px) {

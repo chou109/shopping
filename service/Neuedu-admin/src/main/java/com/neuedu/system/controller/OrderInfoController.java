@@ -184,14 +184,16 @@ public class OrderInfoController extends BaseController {
     @Operation(summary = "创建订单（从购物车）")
     @Log(title = "订单", businessType = BusinessType.INSERT)
     @PostMapping
-    public AjaxResult createOrder(@RequestParam Long addressId) {
+    public AjaxResult createOrder(@RequestParam Long addressId,
+                                  @RequestParam(required = false) List<Long> cartIds,
+                                  @RequestParam(required = false) BigDecimal expectedPayment) {
         Long userId = SecurityUtils.getUserId();
         if (userId == null) {
             return error("用户未登录");
         }
 
         try {
-            OrderInfo orderInfo = orderInfoService.createOrderFromCart(userId, addressId);
+            OrderInfo orderInfo = orderInfoService.createOrderFromCart(userId, addressId, cartIds, expectedPayment);
             return success(orderInfo);
         } catch (RuntimeException e) {
             return error(e.getMessage());

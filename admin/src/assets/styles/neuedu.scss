@@ -63,7 +63,7 @@
 .el-form .el-form-item__label {
 	font-weight: 700;
 }
-.el-dialog:not(.is-fullscreen) {
+.el-dialog:not(.is-fullscreen, .is-align-center) {
 	margin-top: 6vh !important;
 }
 

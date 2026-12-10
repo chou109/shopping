@@ -44,6 +44,7 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
     <resultMap type="CustomerMessage" id="CustomerMessageResult">
         <result property="id"           column="id"             />
         <result property="sessionId"    column="session_id"     />
+        <result property="shopId"       column="shop_id"        />
         <result property="senderId"     column="sender_id"      />
         <result property="senderType"   column="sender_type"    />
         <result property="senderName"   column="sender_name"    />
@@ -53,6 +54,7 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
         <result property="content"      column="content"        />
         <result property="messageType"  column="message_type"   />
         <result property="orderId"      column="order_id"       />
+        <result property="orderNo"      column="order_no"       />
         <result property="productId"    column="product_id"     />
         <result property="isRead"       column="is_read"        />
         <result property="readTime"     column="read_time"      />
@@ -62,15 +64,20 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
     </resultMap>
 
     <sql id="selectCustomerMessageVo">
-        select id, session_id, sender_id, sender_type, sender_name, sender_avatar, 
+        select id, session_id, shop_id, sender_id, sender_type, sender_name, sender_avatar,
                receiver_id, receiver_type, content, message_type, order_id, product_id, 
-               is_read, read_time, status, create_time, update_time 
+               is_read, read_time, status, create_time, update_time,
+               (select oi.order_no from order_info oi
+                where oi.id = customer_message.order_id and oi.delete_flag = 0
+                  and oi.user_id = case customer_message.sender_type
+                      when 1 then customer_message.sender_id else customer_message.receiver_id end) as order_no
         from customer_message
     </sql>
 
     <select id="selectCustomerMessageList" parameterType="CustomerMessage" resultMap="CustomerMessageResult">
         <include refid="selectCustomerMessageVo"/>
         <where>
+            shop_id is null
             <if test="sessionId != null and sessionId != ''"> and session_id = #{sessionId}</if>
             <if test="senderId != null"> and sender_id = #{senderId}</if>
             <if test="senderType != null"> and sender_type = #{senderType}</if>
@@ -86,25 +93,26 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
     
     <select id="selectCustomerMessageById" parameterType="Long" resultMap="CustomerMessageResult">
         <include refid="selectCustomerMessageVo"/>
-        where id = #{id}
+        where id = #{id} and shop_id is null
     </select>
 
     <!-- 根据会话ID查询消息列表 -->
     <select id="selectMessagesBySessionId" resultMap="CustomerMessageResult">
         <include refid="selectCustomerMessageVo"/>
-        where session_id = #{sessionId}
+        where session_id = #{sessionId} and shop_id is null
         <if test="status != null">
             and status = #{status}
         </if>
-        order by create_time asc
+        order by create_time asc, id asc
     </select>
 
     <select id="selectAdminSessionMessages" resultMap="CustomerMessageResult">
         <include refid="selectCustomerMessageVo"/>
-        where session_id = #{sessionId} and status = #{status}
+        where session_id = #{sessionId} and status = #{status} and shop_id is null
           and exists (
               select 1 from customer_message scope
               where scope.session_id = #{sessionId}
+                and scope.shop_id is null
                 and scope.receiver_type = 2
                 and scope.receiver_id = #{adminId}
                 and scope.status = 1
@@ -115,25 +123,59 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
     <select id="existsAdminSessionForReceiver" resultType="boolean">
         select exists (
             select 1 from customer_message
-            where session_id = #{sessionId} and receiver_type = 2
+            where session_id = #{sessionId} and shop_id is null and receiver_type = 2
               and receiver_id = #{adminId} and status = 1
         )
     </select>
+
+    <select id="selectShopMessages" resultMap="CustomerMessageResult">
+        <include refid="selectCustomerMessageVo"/>
+        where shop_id = #{shopId} and session_id = #{sessionId} and status = 1
+        order by create_time asc, id asc
+    </select>
+
+    <select id="selectShopSessionBuyer" resultType="java.lang.Long">
+        select sender_id from customer_message
+        where shop_id = #{shopId} and session_id = #{sessionId} and status = 1 and sender_type = 1
+        order by id asc limit 1
+    </select>
+
+    <select id="selectShopSessionList" resultType="java.util.HashMap">
+        select cm.session_id as sessionId,
+               max(case when cm.sender_type = 1 then cm.sender_name end) as userName,
+               max(cm.create_time) as lastMessageTime,
+               (select latest.content from customer_message latest
+                where latest.shop_id = #{shopId} and latest.session_id = cm.session_id and latest.status = 1
+                order by latest.create_time desc, latest.id desc limit 1) as lastMessage,
+               sum(case when cm.is_read = 0 and cm.receiver_type = 2 then 1 else 0 end) as unreadCount
+        from customer_message cm
+        where cm.shop_id = #{shopId} and cm.status = 1
+        group by cm.session_id
+        order by lastMessageTime desc, cm.session_id
+    </select>
+
+    <update id="markShopSessionRead">
+        update customer_message set is_read = 1, read_time = now(), update_time = now()
+        where shop_id = #{shopId} and session_id = #{sessionId} and status = 1
+          and receiver_type = #{receiverType} and is_read = 0
+    </update>
 
     <!-- 查询用户的会话列表（去重） -->
     <select id="selectUserSessionList" resultType="java.util.HashMap">
         SELECT 
             cm.session_id as sessionId,
-            MAX(CASE WHEN cm.sender_type = 2 THEN cm.sender_name ELSE NULL END) as shopName,
+            MAX(cm.shop_id) as shopId,
+            COALESCE(MAX(s.shop_name), MAX(CASE WHEN cm.sender_type = 2 THEN cm.sender_name END)) as shopName,
             MAX(CASE WHEN cm.sender_type = 1 THEN cm.receiver_id END) as receiverId,
             (SELECT cm3.create_time FROM customer_message cm3 
              WHERE cm3.session_id = cm.session_id AND cm3.status = 1
-             ORDER BY cm3.create_time DESC LIMIT 1) as lastMessageTime,
+             ORDER BY cm3.create_time DESC, cm3.id DESC LIMIT 1) as lastMessageTime,
             (SELECT cm2.content FROM customer_message cm2 
              WHERE cm2.session_id = cm.session_id AND cm2.status = 1
-             ORDER BY cm2.create_time DESC LIMIT 1) as lastMessage,
+             ORDER BY cm2.create_time DESC, cm2.id DESC LIMIT 1) as lastMessage,
             SUM(CASE WHEN cm.is_read = 0 AND cm.receiver_type = 1 AND cm.receiver_id = #{userId} THEN 1 ELSE 0 END) as unreadCount
         FROM customer_message cm
+        LEFT JOIN shop s ON s.id = cm.shop_id
         WHERE ((cm.sender_id = #{userId} AND cm.sender_type = 1) 
            OR (cm.receiver_id = #{userId} AND cm.receiver_type = 1))
           AND cm.status = 1
@@ -150,11 +192,11 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
             MAX(CASE WHEN sender_type = 1 THEN sender_avatar ELSE NULL END) as userAvatar,
             MAX(create_time) as lastMessageTime,
             (SELECT content FROM customer_message cm2 
-             WHERE cm2.session_id = cm.session_id 
-             ORDER BY create_time DESC LIMIT 1) as lastMessage,
+             WHERE cm2.session_id = cm.session_id AND cm2.shop_id IS NULL AND cm2.status = 1
+             ORDER BY create_time DESC, id DESC LIMIT 1) as lastMessage,
             SUM(CASE WHEN is_read = 0 AND receiver_type = 2 THEN 1 ELSE 0 END) as unreadCount
         FROM customer_message cm
-        WHERE status = 1
+        WHERE status = 1 AND shop_id IS NULL
         <if test="adminId != null">
             AND receiver_type = 2
             AND receiver_id = #{adminId}
@@ -177,7 +219,7 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
         SELECT COUNT(*) FROM customer_message
         WHERE receiver_type = 2 
           AND is_read = 0 
-          AND status = 1
+          AND status = 1 AND shop_id IS NULL
         <if test="adminId != null">
             AND receiver_id = #{adminId}
         </if>
@@ -195,8 +237,8 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
     <!-- 获取会话的最后一条消息 -->
     <select id="selectLastMessageBySessionId" resultMap="CustomerMessageResult">
         <include refid="selectCustomerMessageVo"/>
-        WHERE session_id = #{sessionId} AND status = 1
-        ORDER BY create_time DESC
+        WHERE session_id = #{sessionId} AND status = 1 AND shop_id IS NULL
+        ORDER BY create_time DESC, id DESC
         LIMIT 1
     </select>
 
@@ -204,6 +246,7 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
         insert into customer_message
         <trim prefix="(" suffix=")" suffixOverrides=",">
             <if test="sessionId != null and sessionId != ''">session_id,</if>
+            <if test="shopId != null">shop_id,</if>
             <if test="senderId != null">sender_id,</if>
             <if test="senderType != null">sender_type,</if>
             <if test="senderName != null">sender_name,</if>
@@ -222,6 +265,7 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
         </trim>
         <trim prefix="values (" suffix=")" suffixOverrides=",">
             <if test="sessionId != null and sessionId != ''">#{sessionId},</if>
+            <if test="shopId != null">#{shopId},</if>
             <if test="senderId != null">#{senderId},</if>
             <if test="senderType != null">#{senderType},</if>
             <if test="senderName != null">#{senderName},</if>
@@ -259,7 +303,7 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
             <if test="status != null">status = #{status},</if>
             <if test="updateTime != null">update_time = #{updateTime},</if>
         </trim>
-        where id = #{id}
+        where id = #{id} and shop_id is null
     </update>
 
     <!-- 标记消息为已读 -->
@@ -267,6 +311,7 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
         UPDATE customer_message
         SET is_read = 1, read_time = NOW(), update_time = NOW()
         WHERE session_id = #{sessionId} 
+          AND shop_id IS NULL
           AND receiver_type = #{receiverType}
           AND is_read = 0
         <if test="receiverType != null and receiverType == 2 and adminId != null">
@@ -278,15 +323,15 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
     <update id="markMessageAsRead">
         UPDATE customer_message
         SET is_read = 1, read_time = NOW(), update_time = NOW()
-        WHERE id = #{id}
+        WHERE id = #{id} AND shop_id IS NULL
     </update>
 
     <delete id="deleteCustomerMessageById" parameterType="Long">
-        delete from customer_message where id = #{id}
+        delete from customer_message where id = #{id} and shop_id is null
     </delete>
 
     <delete id="deleteCustomerMessageByIds" parameterType="String">
-        delete from customer_message where id in 
+        delete from customer_message where shop_id is null and id in
         <foreach item="id" collection="array" open="(" separator="," close=")">
             #{id}
         </foreach>

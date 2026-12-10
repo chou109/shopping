@@ -27,7 +27,7 @@
           </div>
           <div class="session-content">
             <div class="session-header">
-              <span class="session-name">{{ session.shopName || '客服' }}</span>
+              <span class="session-name">{{ sessionTitle(session) }}</span>
               <span class="session-time">{{ formatTime(session.lastMessageTime) }}</span>
             </div>
             <div class="session-message">
@@ -119,10 +119,16 @@ const loadSessions = async () => {
 }
 
 // 打开聊天
+function sessionTitle(session) {
+  if (session.shopId) return `${session.shopName || '店铺'} · 店铺客服`
+  if (Number(session.receiverId) === 1) return '平台客服'
+  return session.shopName ? `${session.shopName} · 历史会话` : '历史客服会话'
+}
+
 const openChat = (session) => {
   router.push({
     path: '/customer-service',
-    query: {
+    query: session.shopId ? { shopId: session.shopId } : {
       sessionId: session.sessionId,
       receiverId: session.receiverId,
       shopName: session.shopName || '客服'

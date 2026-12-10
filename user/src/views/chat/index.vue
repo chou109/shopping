@@ -296,7 +296,7 @@ const sendMessage = () => {
     inputMsg.value = ''
     showQuestions.value = false
     selectedFactIndex.value = null
-    chatList.value.push({ type: 'user', content: text, time: Date.now() })
+    chatList.value.push({ type: 'user', content: text, time: Date.now(), productName: selectedProduct.value?.name })
     jumpToLatest()
   } catch { notice.value = '消息发送失败，请稍后重试。' }
 }
@@ -312,7 +312,7 @@ const handleComposerKey = event => {
   }
 }
 const goToHumanService = answer => {
-  const context = createGogoHandoffContext(chatList.value, answer)
+  const context = createGogoHandoffContext(chatList.value, answer, selectedProduct.value)
   if (context) {
     try { sessionStorage.setItem(GOGO_HANDOFF_STORAGE_KEY, JSON.stringify(context)) } catch { /* Keep the support link available. */ }
   }

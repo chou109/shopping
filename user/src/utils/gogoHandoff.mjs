@@ -16,7 +16,7 @@ export function getGogoHandoffReplyStatus(messages) {
   return messages.slice(handoffIndex + 1).some(message => Number(message?.senderType) === 2) ? 'replied' : 'waiting'
 }
 
-export function createGogoHandoffContext(chatMessages, selectedAnswer = null) {
+export function createGogoHandoffContext(chatMessages, selectedAnswer = null, product = null) {
   if (!Array.isArray(chatMessages)) return null
   const selectedIndex = chatMessages.indexOf(selectedAnswer)
   let userIndex = -1
@@ -26,26 +26,32 @@ export function createGogoHandoffContext(chatMessages, selectedAnswer = null) {
       break
     }
   }
-  if (userIndex < 0) return null
-  const answer = selectedAnswer?.type === 'ai' && typeof selectedAnswer.content === 'string' && selectedAnswer.content.trim()
-    ? selectedAnswer
-    : chatMessages.slice(userIndex + 1).find(message => message?.type === 'ai' && typeof message.content === 'string' && message.content.trim())
-  if (!answer) return null
+  const user = chatMessages[userIndex]
+  const name = user ? user.productName : product?.name
+  const productName = typeof name === 'string' ? name.trim().slice(0, 80) : ''
+  if (userIndex < 0 && !productName) return null
+  const hasAnswerText = message => message?.type === 'ai' && typeof message.content === 'string' && message.content.trim()
+  const answer = hasAnswerText(selectedAnswer) ? selectedAnswer : chatMessages.slice(userIndex + 1).find(hasAnswerText)
   return {
-    question: chatMessages[userIndex].content.trim().slice(0, 1000),
-    answer: answer.content.trim().slice(0, 2000),
-    sources: Array.isArray(answer.sources)
+    productName,
+    question: user?.content.trim().slice(0, 1000) || '',
+    answer: answer?.content.trim().slice(0, 2000) || '',
+    sources: Array.isArray(answer?.sources)
       ? answer.sources.slice(0, 3).map(source => String(source?.title || '').trim().slice(0, 120)).filter(Boolean)
       : []
   }
 }
 
 export function formatGogoHandoffDraft(context) {
-  if (!context || typeof context.question !== 'string' || !context.question.trim()) return ''
+  const question = typeof context?.question === 'string' ? context.question.trim() : ''
+  const productName = typeof context?.productName === 'string' ? context.productName.trim() : ''
+  if (!question && !productName) return ''
   const sections = [
-    `逛逛转人工咨询\n我的问题：${context.question.trim()}`,
-    typeof context.answer === 'string' && context.answer.trim() ? `逛逛答复：${context.answer.trim()}` : '',
-    Array.isArray(context.sources) && context.sources.length ? `参考资料：${context.sources.filter(Boolean).slice(0, 3).join('、')}` : ''
+    '逛逛转人工咨询',
+    productName ? `咨询商品：${productName}` : '',
+    question ? `我的问题：${question}` : '我想咨询：',
+    Array.isArray(context.sources) && context.sources.length ? `参考资料：${context.sources.filter(Boolean).slice(0, 3).join('、')}` : '',
+    typeof context.answer === 'string' && context.answer.trim() ? `逛逛答复：${context.answer.trim()}` : ''
   ].filter(Boolean)
   const draft = sections.join('\n')
   return draft.length <= 500 ? draft : `${draft.slice(0, 499)}…`

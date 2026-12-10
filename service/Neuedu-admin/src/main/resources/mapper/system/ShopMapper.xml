@@ -271,4 +271,13 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
         update shop set recommendation_rank = #{rank}, update_user = #{operatorId}, update_time = now()
         where id = #{id} and delete_flag = 0
     </update>
+
+    <select id="hasShopSupport" resultType="boolean">
+        select exists (
+            select 1 from shop s
+            join sys_user shop_owner on shop_owner.user_id = s.user_id
+                and <include refid="activeMerchantAccount"/>
+            where s.id = #{shopId} and s.delete_flag = 0
+        )
+    </select>
 </mapper>
