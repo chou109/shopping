@@ -10,6 +10,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.*;
 import com.neuedu.common.core.controller.BaseController;
 import com.neuedu.common.core.domain.AjaxResult;
+import com.neuedu.system.constants.OrderStatusConstants;
 import com.neuedu.system.domain.*;
 import com.neuedu.system.service.*;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -86,14 +87,7 @@ public class DashboardController extends BaseController
             int totalOrders = allOrders != null ? allOrders.size() : 0;
             
             // 3. 总销售额
-            BigDecimal totalSales = BigDecimal.ZERO;
-            if (allOrders != null) {
-                for (OrderInfo order : allOrders) {
-                    if (order.getPayment() != null && order.getStatus() != null && order.getStatus() >= 20) {
-                        totalSales = totalSales.add(order.getPayment());
-                    }
-                }
-            }
+            BigDecimal totalSales = totalSales(allOrders);
             
             // 4. 总店铺数
             Shop shopQuery = new Shop();
@@ -242,7 +236,7 @@ public class DashboardController extends BaseController
         
         if (allOrders != null) {
             for (OrderInfo order : allOrders) {
-                if (order.getCreateTime() == null || order.getStatus() == null || order.getStatus() < 20) {
+                if (order.getCreateTime() == null || !countsAsSale(order)) {
                     continue; // 跳过未支付订单
                 }
                 
@@ -266,9 +260,7 @@ public class DashboardController extends BaseController
                 }
                 
                 BigDecimal currentAmount = dailyAmounts.get(orderDate);
-                if (order.getPayment() != null) {
-                    dailyAmounts.put(orderDate, currentAmount.add(order.getPayment()));
-                }
+                dailyAmounts.put(orderDate, currentAmount.add(order.getPayment()));
                 dailyOrders.put(orderDate, dailyOrders.get(orderDate) + 1);
             }
         }
@@ -473,6 +465,7 @@ public class DashboardController extends BaseController
         statusCount.put(40, 0); // 待评价
         statusCount.put(50, 0); // 交易完成
         statusCount.put(60, 0); // 已取消
+        int refunded = 0;
         
         if (allOrders != null) {
             for (OrderInfo order : allOrders) {
@@ -491,7 +484,9 @@ public class DashboardController extends BaseController
                 }
                 
                 Integer status = order.getStatus();
-                if (status != null && statusCount.containsKey(status)) {
+                if (order.getRefundTime() != null) {
+                    refunded++;
+                } else if (status != null && statusCount.containsKey(status)) {
                     statusCount.put(status, statusCount.get(status) + 1);
                 }
             }
@@ -504,6 +499,7 @@ public class DashboardController extends BaseController
         result.add(createStatusItem("待评价", statusCount.get(40), "#13c2c2"));
         result.add(createStatusItem("交易完成", statusCount.get(50), "#52c41a"));
         result.add(createStatusItem("已取消", statusCount.get(60), "#8c8c8c"));
+        result.add(createStatusItem("已退款", refunded, "#d46b08"));
         
         return success(result);
     }
@@ -536,14 +532,7 @@ public class DashboardController extends BaseController
         result.put("totalOrders", allOrders != null ? allOrders.size() : 0);
         
         // 获取总销售额
-        BigDecimal totalSales = BigDecimal.ZERO;
-        if (allOrders != null) {
-            for (OrderInfo order : allOrders) {
-                if (order.getPayment() != null && order.getStatus() != null && order.getStatus() >= 20) {
-                    totalSales = totalSales.add(order.getPayment());
-                }
-            }
-        }
+        BigDecimal totalSales = totalSales(allOrders);
         result.put("totalSales", totalSales);
         
         // 获取总店铺数
@@ -617,7 +606,7 @@ public class DashboardController extends BaseController
                     // 今日订单
                     if (order.getCreateTime() != null && today.equals(sdf.format(order.getCreateTime()))) {
                         todayOrders++;
-                        if (order.getPayment() != null && order.getStatus() != null && order.getStatus() >= 20) {
+                        if (countsAsSale(order)) {
                             todaySales = todaySales.add(order.getPayment());
                         }
                     }
@@ -631,6 +620,19 @@ public class DashboardController extends BaseController
         result.put("role", "merchant");
         
         return result;
+    }
+
+    // 取消和整单退款共用状态 60，不计入销售额和有效订单趋势。
+    private static boolean countsAsSale(OrderInfo order) {
+        Integer status = order.getStatus();
+        return order.getPayment() != null && order.getRefundTime() == null
+                && status != null && status >= OrderStatusConstants.WAIT_SHIP && status <= OrderStatusConstants.COMPLETED;
+    }
+
+    static BigDecimal totalSales(List<OrderInfo> orders) {
+        if (orders == null) return BigDecimal.ZERO;
+        return orders.stream().filter(DashboardController::countsAsSale)
+                .map(OrderInfo::getPayment).reduce(BigDecimal.ZERO, BigDecimal::add);
     }
 
     static Map<String, Object> createStatsCard(String title, String value, String icon, String color) {
