@@ -10,6 +10,20 @@ const require = createRequire(new URL('../package.json', import.meta.url))
 const { compileTemplate, parse } = require('@vue/compiler-sfc')
 const filename = fileURLToPath(new URL('../src/views/login.vue', import.meta.url))
 
+test('concurrent login, merchant and buyer dev servers keep separate prebundled entry styles', async () => {
+  const { loadConfigFromFile } = await import('vite')
+  const configFile = fileURLToPath(new URL('../vite.config.js', import.meta.url))
+  const caches = new Set()
+  for (const mode of ['auth', 'merchant', 'development']) {
+    const { config } = await loadConfigFromFile({ command: 'serve', mode }, configFile)
+    caches.add(config.cacheDir)
+    for (const name of ['form', 'button', 'config-provider']) {
+      assert.ok(config.optimizeDeps.include.includes(`element-plus/es/components/${name}/style/css`))
+    }
+  }
+  assert.equal(caches.size, 3)
+})
+
 test('binds Enter on both password and captcha inputs to the Vue 3 login handler', () => {
   const { descriptor, errors } = parse(readFileSync(filename, 'utf8'), { filename })
   assert.deepEqual(errors, [])

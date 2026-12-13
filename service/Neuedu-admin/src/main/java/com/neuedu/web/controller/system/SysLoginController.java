@@ -16,6 +16,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RestController;
 import com.neuedu.common.constant.Constants;
 import com.neuedu.common.core.domain.AjaxResult;
@@ -50,8 +51,12 @@ public class SysLoginController
      * @return 结果
      */
     @PostMapping("/login")
-    public AjaxResult login(@RequestBody LoginBody loginBody)
+    public AjaxResult login(@RequestBody LoginBody loginBody,
+                            @RequestHeader(value = "X-Client-Type", required = false) String clientType)
     {
+        if (LoginClient.from(clientType) != LoginClient.PLATFORM) {
+            return AjaxResult.error(403, "请从商城或商家账号入口登录");
+        }
         AjaxResult ajax = AjaxResult.success();
         // 生成令牌
         String token = loginService.login(loginBody.getUsername(), loginBody.getPassword(), loginBody.getCode(),

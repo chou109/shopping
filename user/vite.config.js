@@ -1,6 +1,7 @@
 import { defineConfig, loadEnv } from 'vite'
 import path from 'path'
 import createVitePlugins from './vite/plugins'
+import { elementPlusDeps } from '../ui/element-plus-deps.mjs'
 import { workspacePorts } from './src/utils/workspaces.mjs'
 
 // https://vitejs.dev/config/
@@ -16,6 +17,9 @@ export default defineConfig(({ mode, command }) => {
     // 默认情况下，vite 会假设你的应用是被部署在一个域名的根路径上
     // 例如 https://www.ruoyi.vip/。如果应用被部署在一个子路径上，你就需要用这个选项指定这个子路径。例如，如果你的应用被部署在 https://www.ruoyi.vip/admin/，则设置 baseUrl 为 /admin/。
     base: VITE_APP_ENV === 'production' ? '/' : '/',
+    // 三个开发入口可同时运行，避免依赖重建时使另一个入口的登录交接失效。
+    cacheDir: `node_modules/.vite-${workspace}`,
+    optimizeDeps: { include: elementPlusDeps(__dirname) },
     define: {
       __SHOP_WORKSPACE__: JSON.stringify(workspace),
       'import.meta.env.VITE_APP_BASE_API': JSON.stringify(env.VITE_APP_BASE_API)
