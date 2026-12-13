@@ -1,5 +1,6 @@
 <template>
-   <div class="app-container">
+   <div class="app-container directory-page">
+      <WorkspaceHeading title="登录日志" :count="loading || listError ? undefined : total" unit="条" description="按账号、地址或时间排查登录失败。选中一条记录可以解锁对应账号。" />
       <el-form :model="queryParams" ref="queryRef" :inline="true" v-show="showSearch" label-width="68px">
          <el-form-item label="登录地址" prop="ipaddr">
             <el-input
@@ -34,7 +35,7 @@
                />
             </el-select>
          </el-form-item>
-         <el-form-item label="登录时间" style="width: 308px">
+         <el-form-item label="登录时间">
             <el-date-picker
                v-model="dateRange"
                value-format="YYYY-MM-DD"
@@ -56,7 +57,7 @@
                type="danger"
                plain
                icon="Delete"
-               :disabled="multiple"
+               :disabled="multiple || loading || Boolean(listError)"
                @click="handleDelete"
                v-hasPermi="['monitor:logininfor:remove']"
             >删除</el-button>
@@ -65,25 +66,24 @@
             <el-button
                type="danger"
                plain
-               icon="Delete"
+               icon="DeleteFilled"
                @click="handleClean"
                v-hasPermi="['monitor:logininfor:remove']"
-            >清空</el-button>
+            >全部清空</el-button>
          </el-col>
          <el-col :span="1.5">
             <el-button
                type="primary"
                plain
                icon="Unlock"
-               :disabled="single"
+               :disabled="single || loading || Boolean(listError)"
                @click="handleUnlock"
                v-hasPermi="['monitor:logininfor:unlock']"
             >解锁</el-button>
          </el-col>
          <el-col :span="1.5">
             <el-button
-               type="warning"
-               plain
+               type="default"
                icon="Download"
                @click="handleExport"
                v-hasPermi="['monitor:logininfor:export']"
@@ -97,29 +97,43 @@
          </template>
       </el-alert>
 
-      <el-table ref="logininforRef" v-loading="loading" :data="logininforList" @selection-change="handleSelectionChange" :default-sort="defaultSort" @sort-change="handleSortChange">
-         <el-table-column type="selection" width="55" align="center" />
-         <el-table-column label="访问编号" align="center" prop="infoId" />
-         <el-table-column label="用户名称" align="center" prop="userName" :show-overflow-tooltip="true" sortable="custom" :sort-orders="['descending', 'ascending']" />
-         <el-table-column label="地址" align="center" prop="ipaddr" :show-overflow-tooltip="true" />
-         <el-table-column label="登录地点" align="center" prop="loginLocation" :show-overflow-tooltip="true" />
-         <el-table-column label="操作系统" align="center" prop="os" :show-overflow-tooltip="true" />
-         <el-table-column label="浏览器" align="center" prop="browser" :show-overflow-tooltip="true" />
-         <el-table-column label="登录状态" align="center" prop="status">
-            <template #default="scope">
-               <dict-tag :options="sys_common_status" :value="scope.row.status" />
+      <el-table v-else :row-class-name="({ row }) => Number(row.status) === 1 ? 'is-inactive' : ''" ref="logininforRef" v-loading="loading" :data="logininforList" @selection-change="handleSelectionChange" :default-sort="defaultSort" @sort-change="handleSortChange">
+         <el-table-column type="selection" :width="compact ? 34 : 46" align="center" />
+         <el-table-column label="账号" prop="userName" min-width="118" sortable="custom" :sort-orders="['descending', 'ascending']">
+            <template #default="{ row }">
+               <span class="record-main">{{ row.userName || '—' }}</span>
+               <span class="record-note">记录 {{ row.infoId }}</span>
+               <template v-if="compact">
+                  <span class="record-note">{{ row.ipaddr }} {{ row.loginLocation }}</span>
+                  <span class="record-note">{{ row.browser }} · {{ row.os }}</span>
+               </template>
             </template>
          </el-table-column>
-         <el-table-column label="描述" align="center" prop="msg" />
-         <el-table-column label="访问时间" align="center" prop="loginTime" sortable="custom" :sort-orders="['descending', 'ascending']" width="180">
-            <template #default="scope">
-               <span>{{ parseTime(scope.row.loginTime) }}</span>
+         <el-table-column v-if="!compact" label="地址 / 设备" min-width="172">
+            <template #default="{ row }">
+               <span class="record-main">{{ row.ipaddr }} {{ row.loginLocation }}</span>
+               <span class="record-note">{{ row.browser }} · {{ row.os }}</span>
+            </template>
+         </el-table-column>
+         <el-table-column v-if="!compact" label="登录结果" prop="status" min-width="152">
+            <template #default="{ row }">
+               <dict-tag :options="sys_common_status" :value="row.status" />
+               <span class="record-note">{{ row.msg }}</span>
+            </template>
+         </el-table-column>
+         <el-table-column :label="compact ? '时间' : '访问时间'" prop="loginTime" sortable="custom" :sort-orders="['descending', 'ascending']" :width="compact ? 112 : 150">
+            <template #default="{ row }">
+               <template v-if="compact">
+                  <dict-tag :options="sys_common_status" :value="row.status" />
+                  <span class="record-note">{{ row.msg }}</span>
+               </template>
+               <span :class="{ 'record-note': compact }">{{ parseTime(row.loginTime) }}</span>
             </template>
          </el-table-column>
       </el-table>
 
       <pagination
-         v-show="total > 0"
+         v-show="total > 0 && !listError"
          :total="total"
          v-model:page="queryParams.pageNum"
          v-model:limit="queryParams.pageSize"
@@ -129,15 +143,18 @@
 </template>
 
 <script setup name="Logininfor">
+import WorkspaceHeading from '@/components/WorkspaceHeading'
+import { useMediaQuery } from '@vueuse/core'
 import { list, delLogininfor, cleanLogininfor, unlockLogininfor } from "@/api/monitor/logininfor";
 
+const compact = useMediaQuery('(max-width: 1000px)');
 const { proxy } = getCurrentInstance();
 const { sys_common_status } = proxy.useDict("sys_common_status");
 
 const logininforList = ref([]);
 const loading = ref(true);
 const listError = ref("");
-const showSearch = ref(true);
+const showSearch = ref(!compact.value);
 const ids = ref([]);
 const single = ref(true);
 const multiple = ref(true);
@@ -188,7 +205,9 @@ function resetQuery() {
   dateRange.value = [];
   proxy.resetForm("queryRef");
   queryParams.value.pageNum = 1;
-  proxy.$refs["logininforRef"].sort(defaultSort.value.prop, defaultSort.value.order);
+  const table = proxy.$refs.logininforRef;
+  if (table) table.sort(defaultSort.value.prop, defaultSort.value.order);
+  else handleSortChange(defaultSort.value);
 }
 /** 多选框选中数据 */
 function handleSelectionChange(selection) {
@@ -198,7 +217,8 @@ function handleSelectionChange(selection) {
   selectName.value = selection.map(item => item.userName);
 }
 /** 排序触发事件 */
-function handleSortChange(column, prop, order) {
+function handleSortChange(column) {
+  queryParams.value.pageNum = 1;
   queryParams.value.orderByColumn = column.prop;
   queryParams.value.isAsc = column.order;
   getList();
@@ -235,7 +255,7 @@ function handleUnlock() {
 function handleExport() {
   proxy.download("monitor/logininfor/export", {
     ...queryParams.value,
-  }, `config_${new Date().getTime()}.xlsx`);
+  }, `logininfor_${new Date().getTime()}.xlsx`);
 }
 
 getList();

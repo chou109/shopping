@@ -163,3 +163,24 @@ html[data-workspace="admin"] .el-dialog__footer { border-top: 1px solid var(--sh
   .directory-page > .el-table .cell { padding-inline: 6px; }
   .directory-page > .el-table .el-table__cell { padding-block: 12px; }
 }
+
+/* 操作与调度记录的详情弹窗挂在 body 上。 */
+.audit-summary {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 14px;
+  background: var(--shop-accent-soft);
+  color: var(--shop-accent-strong);
+  border-radius: 12px;
+  overflow-wrap: anywhere;
+}
+.audit-detail { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 10px 14px; margin: 18px 0; line-height: 1.55; }
+.audit-detail dt, .audit-data p { color: var(--shop-muted); }
+.audit-detail dd { margin: 0; color: var(--shop-ink); overflow-wrap: anywhere; white-space: pre-wrap; }
+.audit-detail .audit-error { color: var(--el-color-danger); }
+.audit-data { padding: 12px 14px; border-radius: 10px; background: var(--shop-page); }
+.audit-data summary { cursor: pointer; color: var(--shop-accent-strong); font-weight: 600; }
+.audit-data pre { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.65; font-size: 13px; }

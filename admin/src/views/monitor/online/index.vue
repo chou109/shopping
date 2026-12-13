@@ -1,5 +1,6 @@
 <template>
-   <div class="app-container">
+   <div class="app-container directory-page">
+      <WorkspaceHeading title="在线会话" :count="loading || listError ? undefined : total" unit="个" description="同一账号可在多台设备登录。结束会话前请核对尾号、设备和时间。"><el-button icon="Refresh" :loading="loading" @click="getList">刷新列表</el-button></WorkspaceHeading>
       <el-form :model="queryParams" ref="queryRef" :inline="true">
          <el-form-item label="登录地址" prop="ipaddr">
             <el-input
@@ -27,42 +28,54 @@
       <el-alert v-if="listError" :title="listError" type="error" :closable="false" show-icon>
          <template #default><el-button link type="primary" :disabled="loading" @click="getList">重试</el-button></template>
       </el-alert>
-      <el-table
+      <el-table v-else
          v-loading="loading"
          :data="onlineList.slice((pageNum - 1) * pageSize, pageNum * pageSize)"
          style="width: 100%;"
       >
-         <el-table-column label="序号" width="50" type="index" align="center">
-            <template #default="scope">
-               <span>{{ (pageNum - 1) * pageSize + scope.$index + 1 }}</span>
+         <el-table-column label="登录账号 / 会话" prop="userName" min-width="170">
+            <template #default="{ row }">
+               <span class="record-main">{{ row.userName || '未知账号' }}</span>
+               <span class="record-note">{{ row.deptName || '无部门' }} · 尾号 {{ row.tokenId?.slice(-6) || '—' }}</span>
+               <template v-if="compact">
+                  <span class="record-note">{{ row.browser }} · {{ row.os }}</span>
+                  <span class="record-note">{{ row.ipaddr }} {{ row.loginLocation }}</span>
+                  <span class="record-note">{{ parseTime(row.loginTime) }}</span>
+               </template>
             </template>
          </el-table-column>
-         <el-table-column label="会话编号" align="center" prop="tokenId" :show-overflow-tooltip="true" />
-         <el-table-column label="登录名称" align="center" prop="userName" :show-overflow-tooltip="true" />
-         <el-table-column label="所属部门" align="center" prop="deptName" :show-overflow-tooltip="true" />
-         <el-table-column label="主机" align="center" prop="ipaddr" :show-overflow-tooltip="true" />
-         <el-table-column label="登录地点" align="center" prop="loginLocation" :show-overflow-tooltip="true" />
-         <el-table-column label="操作系统" align="center" prop="os" :show-overflow-tooltip="true" />
-         <el-table-column label="浏览器" align="center" prop="browser" :show-overflow-tooltip="true" />
-         <el-table-column label="登录时间" align="center" prop="loginTime" width="180">
-            <template #default="scope">
-               <span>{{ parseTime(scope.row.loginTime) }}</span>
+         <el-table-column v-if="!compact" label="来源" min-width="135">
+            <template #default="{ row }">
+               <span class="record-main">{{ row.ipaddr }}</span>
+               <span class="record-note">{{ row.loginLocation }}</span>
             </template>
          </el-table-column>
-         <el-table-column label="操作" align="center" class-name="small-padding fixed-width">
-            <template #default="scope">
-               <el-button link type="primary" icon="Delete" @click="handleForceLogout(scope.row)" v-hasPermi="['monitor:online:forceLogout']">强退</el-button>
+         <el-table-column v-if="!compact" label="设备" min-width="125">
+            <template #default="{ row }">
+               <span class="record-main">{{ row.browser }}</span>
+               <span class="record-note">{{ row.os }}</span>
+            </template>
+         </el-table-column>
+         <el-table-column v-if="!compact" label="登录时间" prop="loginTime" width="145">
+            <template #default="{ row }">{{ parseTime(row.loginTime) }}</template>
+         </el-table-column>
+         <el-table-column label="操作" align="center" :width="compact ? 80 : 108">
+            <template #default="{ row }">
+               <el-button link type="danger" icon="SwitchButton" @click="handleForceLogout(row)" v-hasPermi="['monitor:online:forceLogout']">强退</el-button>
             </template>
          </el-table-column>
       </el-table>
 
-      <pagination v-show="total > 0" :total="total" v-model:page="pageNum" v-model:limit="pageSize" />
+      <pagination v-show="total > 0 && !listError" :total="total" v-model:page="pageNum" v-model:limit="pageSize" />
    </div>
 </template>
 
 <script setup name="Online">
+import WorkspaceHeading from '@/components/WorkspaceHeading'
+import { useMediaQuery } from '@vueuse/core'
 import { forceLogout, list as initData } from "@/api/monitor/online";
 
+const compact = useMediaQuery('(max-width: 1000px)');
 const { proxy } = getCurrentInstance();
 
 const onlineList = ref([]);
@@ -78,7 +91,7 @@ const queryParams = ref({
 });
 let onlineListRequestId = 0;
 
-/** 查询登录日志列表 */
+/** 查询在线会话 */
 async function getList() {
   const requestId = ++onlineListRequestId;
   loading.value = true;
@@ -111,11 +124,12 @@ function resetQuery() {
 }
 /** 强退按钮操作 */
 function handleForceLogout(row) {
-    proxy.$modal.confirm('是否确认强退名称为"' + row.userName + '"的用户?').then(function () {
-  return forceLogout(row.tokenId);
+  const tail = row.tokenId?.slice(-6) || "—";
+  proxy.$modal.confirm(`确定结束 ${row.userName} 尾号 ${tail} 的会话？该设备需要重新登录。`).then(() => {
+    return forceLogout(row.tokenId);
   }).then(() => {
     getList();
-    proxy.$modal.msgSuccess("删除成功");
+    proxy.$modal.msgSuccess("已结束该会话");
   }).catch(() => {});
 }
 

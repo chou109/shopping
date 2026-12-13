@@ -1,5 +1,6 @@
 <template>
-   <div class="app-container">
+   <div class="app-container directory-page">
+      <WorkspaceHeading title="操作日志" :count="loading || listError ? undefined : total" unit="条" description="按模块、操作人和时间追溯变更。展开记录可查看请求与处理结果。" />
       <el-form :model="queryParams" ref="queryRef" :inline="true" v-show="showSearch" label-width="68px">
          <el-form-item label="系统模块" prop="title">
             <el-input
@@ -49,7 +50,7 @@
                />
             </el-select>
          </el-form-item>
-         <el-form-item label="操作时间" style="width: 308px">
+         <el-form-item label="操作时间">
             <el-date-picker
                v-model="dateRange"
                value-format="YYYY-MM-DD"
@@ -71,7 +72,7 @@
                type="danger"
                plain
                icon="Delete"
-               :disabled="multiple"
+               :disabled="multiple || loading || Boolean(listError)"
                @click="handleDelete"
                v-hasPermi="['monitor:operlog:remove']"
             >删除</el-button>
@@ -80,15 +81,14 @@
             <el-button
                type="danger"
                plain
-               icon="Delete"
+               icon="DeleteFilled"
                @click="handleClean"
                v-hasPermi="['monitor:operlog:remove']"
-            >清空</el-button>
+            >全部清空</el-button>
          </el-col>
          <el-col :span="1.5">
             <el-button
-               type="warning"
-               plain
+               type="default"
                icon="Download"
                @click="handleExport"
                v-hasPermi="['monitor:operlog:export']"
@@ -102,37 +102,39 @@
          </template>
       </el-alert>
 
-      <el-table ref="operlogRef" v-loading="loading" :data="operlogList" @selection-change="handleSelectionChange" :default-sort="defaultSort" @sort-change="handleSortChange">
-         <el-table-column type="selection" width="55" align="center" />
-         <el-table-column label="日志编号" align="center" prop="operId" />
-         <el-table-column label="系统模块" align="center" prop="title" />
-         <el-table-column label="操作类型" align="center" prop="businessType">
-            <template #default="scope">
-               <dict-tag :options="sys_oper_type" :value="scope.row.businessType" />
+      <el-table v-else :row-class-name="({ row }) => Number(row.status) === 1 ? 'is-inactive' : ''" ref="operlogRef" v-loading="loading" :data="operlogList" @selection-change="handleSelectionChange" :default-sort="defaultSort" @sort-change="handleSortChange">
+         <el-table-column type="selection" :width="compact ? 34 : 46" align="center" />
+         <el-table-column v-if="!compact" label="操作模块" prop="title" min-width="146">
+            <template #default="{ row }">
+               <span class="record-main">{{ row.title }}</span>
+               <span class="record-note">记录 {{ row.operId }} · {{ row.requestMethod }} · {{ typeFormat(row) }}</span>
             </template>
          </el-table-column>
-         <el-table-column label="请求方式" align="center" prop="requestMethod" />
-         <el-table-column label="操作人员" align="center" prop="operName" :show-overflow-tooltip="true" sortable="custom" :sort-orders="['descending', 'ascending']" width="100" />
-         <el-table-column label="主机" align="center" prop="operIp" width="130" :show-overflow-tooltip="true" />
-         <el-table-column label="操作状态" align="center" prop="status">
-            <template #default="scope">
-               <dict-tag :options="sys_common_status" :value="scope.row.status" />
+         <el-table-column :label="compact ? '人员' : '操作人员'" prop="operName" min-width="88" sortable="custom" :sort-orders="['descending', 'ascending']">
+            <template #default="{ row }">
+               <span class="record-main">{{ row.operName || '—' }}</span>
+               <span v-if="compact" class="record-note">{{ row.title }} · {{ typeFormat(row) }}</span>
+               <span v-else class="record-note">{{ row.operIp }}</span>
             </template>
          </el-table-column>
-         <el-table-column label="操作日期" align="center" prop="operTime" sortable="custom" :sort-orders="['descending', 'ascending']" width="180">
-            <template #default="scope">
-               <span>{{ parseTime(scope.row.operTime) }}</span>
+         <el-table-column v-if="!compact" label="状态" prop="status" width="80">
+            <template #default="{ row }"><dict-tag :options="sys_common_status" :value="row.status" /></template>
+         </el-table-column>
+         <el-table-column :label="compact ? '时间' : '操作时间'" prop="operTime" sortable="custom" :sort-orders="['descending', 'ascending']" :width="compact ? 90 : 154">
+            <template #default="{ row }">
+               <dict-tag v-if="compact" :options="sys_common_status" :value="row.status" />
+               <span :class="{ 'record-note': compact }">{{ parseTime(row.operTime) }}</span>
             </template>
          </el-table-column>
-         <el-table-column label="操作" align="center" class-name="small-padding fixed-width">
-            <template #default="scope">
-               <el-button link type="primary" icon="View" @click="handleView(scope.row, scope.index)" v-hasPermi="['monitor:operlog:query']">详细</el-button>
+         <el-table-column label="记录" align="center" :width="compact ? 58 : 92">
+            <template #default="{ row }">
+               <el-button link type="primary" @click="handleView(row)" v-hasPermi="['monitor:operlog:query']">详细</el-button>
             </template>
          </el-table-column>
       </el-table>
 
       <pagination
-         v-show="total > 0"
+         v-show="total > 0 && !listError"
          :total="total"
          v-model:page="queryParams.pageNum"
          v-model:limit="queryParams.pageSize"
@@ -140,54 +142,42 @@
       />
 
       <!-- 操作日志详细 -->
-      <el-dialog title="操作日志详细" v-model="open" width="700px" append-to-body>
-         <el-form :model="form" label-width="100px">
-            <el-row>
-               <el-col :span="12">
-                  <el-form-item label="操作模块：">{{ form.title }} / {{ typeFormat(form) }}</el-form-item>
-                  <el-form-item
-                    label="登录信息："
-                  >{{ form.operName }} / {{ form.operIp }} / {{ form.operLocation }}</el-form-item>
-               </el-col>
-               <el-col :span="12">
-                  <el-form-item label="请求地址：">{{ form.operUrl }}</el-form-item>
-                  <el-form-item label="请求方式：">{{ form.requestMethod }}</el-form-item>
-               </el-col>
-               <el-col :span="24">
-                  <el-form-item label="操作方法：">{{ form.method }}</el-form-item>
-               </el-col>
-               <el-col :span="24">
-                  <el-form-item label="请求参数：">{{ form.operParam }}</el-form-item>
-               </el-col>
-               <el-col :span="24">
-                  <el-form-item label="返回参数：">{{ form.jsonResult }}</el-form-item>
-               </el-col>
-               <el-col :span="12">
-                  <el-form-item label="操作状态：">
-                     <div v-if="form.status === 0">正常</div>
-                     <div v-else-if="form.status === 1">失败</div>
-                  </el-form-item>
-               </el-col>
-               <el-col :span="12">
-                  <el-form-item label="操作时间：">{{ parseTime(form.operTime) }}</el-form-item>
-               </el-col>
-               <el-col :span="24">
-                  <el-form-item label="异常信息：" v-if="form.status === 1">{{ form.errorMsg }}</el-form-item>
-               </el-col>
-            </el-row>
-         </el-form>
+      <el-dialog title="操作日志详情" v-model="open" width="700px" append-to-body align-center destroy-on-close>
+         <div class="audit-summary">
+            <strong>{{ form.title }} · {{ typeFormat(form) }}</strong>
+            <dict-tag :options="sys_common_status" :value="form.status" />
+         </div>
+         <dl class="audit-detail">
+            <dt>日志编号</dt><dd>{{ form.operId }}</dd>
+            <dt>操作人员</dt><dd>{{ form.operName || '—' }}</dd>
+            <dt>操作时间</dt><dd>{{ parseTime(form.operTime) }}</dd>
+            <dt>来源地址</dt><dd>{{ form.operIp }} {{ form.operLocation }}</dd>
+            <dt>请求地址</dt><dd>{{ form.requestMethod }} {{ form.operUrl }}</dd>
+            <dt>操作方法</dt><dd>{{ form.method }}</dd>
+            <template v-if="form.errorMsg">
+               <dt>异常信息</dt><dd class="audit-error">{{ form.errorMsg }}</dd>
+            </template>
+         </dl>
+         <details v-if="form.operParam || form.jsonResult" class="audit-data">
+            <summary>请求与返回参数</summary>
+            <p>请求参数</p>
+            <pre>{{ form.operParam || '无记录' }}</pre>
+            <p>返回参数</p>
+            <pre>{{ form.jsonResult || '无记录' }}</pre>
+         </details>
          <template #footer>
-            <div class="dialog-footer">
-               <el-button @click="open = false">关 闭</el-button>
-            </div>
+            <el-button @click="open = false">关闭</el-button>
          </template>
       </el-dialog>
    </div>
 </template>
 
 <script setup name="Operlog">
+import WorkspaceHeading from '@/components/WorkspaceHeading'
+import { useMediaQuery } from '@vueuse/core'
 import { list, delOperlog, cleanOperlog } from "@/api/monitor/operlog";
 
+const compact = useMediaQuery('(max-width: 1000px)');
 const { proxy } = getCurrentInstance();
 const { sys_oper_type, sys_common_status } = proxy.useDict("sys_oper_type","sys_common_status");
 
@@ -195,7 +185,7 @@ const operlogList = ref([]);
 const open = ref(false);
 const loading = ref(true);
 const listError = ref("");
-const showSearch = ref(true);
+const showSearch = ref(!compact.value);
 const ids = ref([]);
 const single = ref(true);
 const multiple = ref(true);
@@ -219,7 +209,7 @@ const data = reactive({
 
 const { queryParams, form } = toRefs(data);
 
-/** 查询登录日志 */
+/** 查询操作日志 */
 async function getList() {
   const requestId = ++operlogRequestId;
   loading.value = true;
@@ -240,7 +230,7 @@ async function getList() {
   }
 }
 /** 操作日志类型字典翻译 */
-function typeFormat(row, column) {
+function typeFormat(row) {
   return proxy.selectDictLabel(sys_oper_type.value, row.businessType);
 }
 /** 搜索按钮操作 */
@@ -253,7 +243,9 @@ function resetQuery() {
   dateRange.value = [];
   proxy.resetForm("queryRef");
   queryParams.value.pageNum = 1;
-  proxy.$refs["operlogRef"].sort(defaultSort.value.prop, defaultSort.value.order);
+  const table = proxy.$refs.operlogRef;
+  if (table) table.sort(defaultSort.value.prop, defaultSort.value.order);
+  else handleSortChange(defaultSort.value);
 }
 /** 多选框选中数据 */
 function handleSelectionChange(selection) {
@@ -261,7 +253,8 @@ function handleSelectionChange(selection) {
   multiple.value = !selection.length;
 }
 /** 排序触发事件 */
-function handleSortChange(column, prop, order) {
+function handleSortChange(column) {
+  queryParams.value.pageNum = 1;
   queryParams.value.orderByColumn = column.prop;
   queryParams.value.isAsc = column.order;
   getList();
@@ -294,7 +287,7 @@ function handleClean() {
 function handleExport() {
   proxy.download("monitor/operlog/export",{
     ...queryParams.value,
-  }, `config_${new Date().getTime()}.xlsx`);
+  }, `operlog_${new Date().getTime()}.xlsx`);
 }
 
 getList();
