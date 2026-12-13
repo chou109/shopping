@@ -1,5 +1,5 @@
 <template>
-    <div>
+    <div class="cron-builder">
         <el-tabs type="border-card">
             <el-tab-pane label="秒" v-if="shouldHide('second')">
                 <CrontabSecond
@@ -119,7 +119,7 @@
 
             <div class="pop_btn">
                 <el-button type="primary" @click="submitFill">确定</el-button>
-                <el-button type="warning" @click="clearCron">重置</el-button>
+                <el-button @click="clearCron">重置</el-button>
                 <el-button @click="hidePopup">取消</el-button>
             </div>
         </div>
@@ -315,5 +315,26 @@ onMounted(() => {
     line-height: 24px;
     height: 10em;
     overflow-y: auto;
+}
+.cron-builder :deep(.el-tabs--border-card) {
+    border-radius: 12px;
+    box-shadow: none;
+    overflow: hidden;
+}
+.cron-builder :deep(.el-tabs__header) { background: var(--shop-page); }
+@media (max-width: 700px) {
+    .cron-builder :deep(.el-tabs__content) { padding: 10px; }
+    .cron-builder :deep(.el-radio) {
+        white-space: normal;
+        height: auto;
+        width: 100%;
+        margin-right: 0;
+        align-items: baseline;
+    }
+    .cron-builder :deep(.el-radio__label) { line-height: 2; min-width: 0; }
+    .cron-builder :deep(.el-input-number) { width: 100px; }
+    .cron-builder :deep(.el-select) { max-width: 100%; }
+    .pop_btn { display: flex; justify-content: center; gap: 6px; flex-wrap: wrap; }
+    .pop_btn :deep(.el-button) { margin: 0; }
 }
 </style>

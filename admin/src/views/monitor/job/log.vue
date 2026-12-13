@@ -1,5 +1,6 @@
 <template>
-   <div class="app-container">
+   <div class="app-container directory-page">
+      <WorkspaceHeading title="调度日志" :count="loading || listError ? undefined : total" unit="条" description="按任务、分组和执行时间定位失败记录。"><el-button icon="Back" @click="handleClose">返回任务</el-button></WorkspaceHeading>
       <el-form :model="queryParams" ref="queryRef" :inline="true" v-show="showSearch" label-width="68px">
          <el-form-item label="任务名称" prop="jobName">
             <el-input
@@ -40,7 +41,7 @@
                />
             </el-select>
          </el-form-item>
-         <el-form-item label="执行时间" style="width: 308px">
+         <el-form-item label="执行时间">
             <el-date-picker
                v-model="dateRange"
                value-format="YYYY-MM-DD"
@@ -62,7 +63,7 @@
                type="danger"
                plain
                icon="Delete"
-               :disabled="multiple"
+               :disabled="multiple || loading || Boolean(listError)"
                @click="handleDelete"
                v-hasPermi="['monitor:job:remove']"
             >删除</el-button>
@@ -71,27 +72,19 @@
             <el-button
                type="danger"
                plain
-               icon="Delete"
+               icon="DeleteFilled"
                @click="handleClean"
                v-hasPermi="['monitor:job:remove']"
-            >清空</el-button>
+            >全部清空</el-button>
          </el-col>
          <el-col :span="1.5">
             <el-button
-               type="warning"
-               plain
+               type="default"
                icon="Download"
+               :disabled="loading || Boolean(listError)"
                @click="handleExport"
                v-hasPermi="['monitor:job:export']"
             >导出</el-button>
-         </el-col>
-         <el-col :span="1.5">
-            <el-button 
-               type="warning" 
-               plain 
-               icon="Close"
-               @click="handleClose"
-            >关闭</el-button>
          </el-col>
          <right-toolbar v-model:showSearch="showSearch" @queryTable="getList"></right-toolbar>
       </el-row>
@@ -101,36 +94,40 @@
          </template>
       </el-alert>
 
-      <el-table v-loading="loading" :data="jobLogList" @selection-change="handleSelectionChange">
-         <el-table-column type="selection" width="55" align="center" />
-         <el-table-column label="日志编号" width="80" align="center" prop="jobLogId" />
-         <el-table-column label="任务名称" align="center" prop="jobName" :show-overflow-tooltip="true" />
-         <el-table-column label="任务组名" align="center" prop="jobGroup" :show-overflow-tooltip="true">
-            <template #default="scope">
-               <dict-tag :options="sys_job_group" :value="scope.row.jobGroup" />
+      <el-table v-else :row-class-name="({ row }) => Number(row.status) === 1 ? 'is-inactive' : ''" v-loading="loading" :data="jobLogList" @selection-change="handleSelectionChange">
+         <el-table-column type="selection" :width="compact ? 34 : 46" align="center" />
+         <el-table-column label="任务 / 分组" prop="jobName" min-width="126">
+            <template #default="{ row }">
+               <span class="record-main">{{ row.jobName }}</span>
+               <span class="record-note">日志 {{ row.jobLogId }}</span>
+               <dict-tag :options="sys_job_group" :value="row.jobGroup" />
+               <template v-if="compact">
+                  <span class="record-note">{{ parseTime(row.createTime) }}</span>
+                  <dict-tag :options="sys_common_status" :value="row.status" />
+               </template>
             </template>
          </el-table-column>
-         <el-table-column label="调用目标字符串" align="center" prop="invokeTarget" :show-overflow-tooltip="true" />
-         <el-table-column label="日志信息" align="center" prop="jobMessage" :show-overflow-tooltip="true" />
-         <el-table-column label="执行状态" align="center" prop="status">
-            <template #default="scope">
-               <dict-tag :options="sys_common_status" :value="scope.row.status" />
+         <el-table-column v-if="!compact" label="日志 / 调用目标" min-width="190">
+            <template #default="{ row }">
+               <span class="record-main">{{ row.jobMessage }}</span>
+               <span class="record-note">{{ row.invokeTarget }}</span>
             </template>
          </el-table-column>
-         <el-table-column label="执行时间" align="center" prop="createTime" width="180">
-            <template #default="scope">
-               <span>{{ parseTime(scope.row.createTime) }}</span>
+         <el-table-column v-if="!compact" label="结果 / 执行时间" min-width="122">
+            <template #default="{ row }">
+               <dict-tag :options="sys_common_status" :value="row.status" />
+               <span class="record-note">{{ parseTime(row.createTime) }}</span>
             </template>
          </el-table-column>
-         <el-table-column label="操作" align="center" class-name="small-padding fixed-width">
-            <template #default="scope">
-               <el-button link type="primary" icon="View" @click="handleView(scope.row)" v-hasPermi="['monitor:job:query']">详细</el-button>
+         <el-table-column label="日志" align="center" width="82">
+            <template #default="{ row }">
+               <el-button link type="primary" icon="View" @click="handleView(row)" v-hasPermi="['monitor:job:query']">详细</el-button>
             </template>
          </el-table-column>
       </el-table>
 
       <pagination
-         v-show="total > 0"
+         v-show="total > 0 && !listError"
          :total="total"
          v-model:page="queryParams.pageNum"
          v-model:limit="queryParams.pageSize"
@@ -138,47 +135,35 @@
       />
 
       <!-- 调度日志详细 -->
-      <el-dialog title="调度日志详细" v-model="open" width="700px" append-to-body>
-         <el-form :model="form" label-width="100px">
-            <el-row>
-               <el-col :span="12">
-                  <el-form-item label="日志序号：">{{ form.jobLogId }}</el-form-item>
-                  <el-form-item label="任务名称：">{{ form.jobName }}</el-form-item>
-               </el-col>
-               <el-col :span="12">
-                  <el-form-item label="任务分组：">{{ form.jobGroup }}</el-form-item>
-                  <el-form-item label="执行时间：">{{ form.createTime }}</el-form-item>
-               </el-col>
-               <el-col :span="24">
-                  <el-form-item label="调用方法：">{{ form.invokeTarget }}</el-form-item>
-               </el-col>
-               <el-col :span="24">
-                  <el-form-item label="日志信息：">{{ form.jobMessage }}</el-form-item>
-               </el-col>
-               <el-col :span="24">
-                  <el-form-item label="执行状态：">
-                     <div v-if="form.status == 0">正常</div>
-                     <div v-else-if="form.status == 1">失败</div>
-                  </el-form-item>
-               </el-col>
-               <el-col :span="24">
-                  <el-form-item label="异常信息：" v-if="form.status == 1">{{ form.exceptionInfo }}</el-form-item>
-               </el-col>
-            </el-row>
-         </el-form>
+      <el-dialog title="调度日志详情" v-model="open" width="650px" append-to-body align-center destroy-on-close>
+         <div class="audit-summary">
+            <strong>{{ form.jobName }}</strong>
+            <dict-tag :options="sys_common_status" :value="form.status" />
+         </div>
+         <dl class="audit-detail">
+            <dt>日志编号</dt><dd>{{ form.jobLogId }}</dd>
+            <dt>分组</dt><dd>{{ form.jobGroup }}</dd>
+            <dt>执行时间</dt><dd>{{ parseTime(form.createTime) }}</dd>
+            <dt>调用方法</dt><dd>{{ form.invokeTarget }}</dd>
+            <dt>日志信息</dt><dd>{{ form.jobMessage }}</dd>
+            <template v-if="form.exceptionInfo">
+               <dt>异常信息</dt><dd class="audit-error">{{ form.exceptionInfo }}</dd>
+            </template>
+         </dl>
          <template #footer>
-            <div class="dialog-footer">
-               <el-button @click="open = false">关 闭</el-button>
-            </div>
+            <el-button @click="open = false">关闭</el-button>
          </template>
       </el-dialog>
    </div>
 </template>
 
 <script setup name="JobLog">
+import WorkspaceHeading from '@/components/WorkspaceHeading'
+import { useMediaQuery } from '@vueuse/core'
 import { getJob } from "@/api/monitor/job";
 import { listJobLog, delJobLog, cleanJobLog } from "@/api/monitor/jobLog";
 
+const compact = useMediaQuery('(max-width: 1000px)');
 const { proxy } = getCurrentInstance();
 const { sys_common_status, sys_job_group } = proxy.useDict("sys_common_status", "sys_job_group");
 
@@ -186,21 +171,22 @@ const jobLogList = ref([]);
 const open = ref(false);
 const loading = ref(true);
 const listError = ref("");
-const showSearch = ref(true);
+const showSearch = ref(!compact.value);
 const ids = ref([]);
 const multiple = ref(true);
 const total = ref(0);
 const dateRange = ref([]);
 const route = useRoute();
 let jobLogListRequestId = 0;
+let selectedJob = null;
 
 const data = reactive({
   form: {},
   queryParams: {
     pageNum: 1,
     pageSize: 10,
-    dictName: undefined,
-    dictType: undefined,
+    jobName: undefined,
+    jobGroup: undefined,
     status: undefined
   }
 });
@@ -213,6 +199,14 @@ async function getList() {
   loading.value = true;
   listError.value = "";
   try {
+    const id = route.params.jobId;
+    if (Number(id) > 0 && !selectedJob) {
+      const { data } = await getJob(id);
+      if (requestId !== jobLogListRequestId) return;
+      if (!data?.jobName) throw new Error("找不到任务");
+      selectedJob = { jobName: data.jobName, jobGroup: data.jobGroup };
+      Object.assign(queryParams.value, selectedJob);
+    }
     const response = await listJobLog(proxy.addDateRange(queryParams.value, dateRange.value));
     if (requestId !== jobLogListRequestId) return;
     if (!Array.isArray(response.rows)) throw new Error("调度日志列表数据格式异常");
@@ -221,7 +215,8 @@ async function getList() {
   } catch (error) {
     if (requestId === jobLogListRequestId) {
       console.error("获取调度日志列表失败:", error);
-      listError.value = "调度日志列表加载失败，请重试";
+      listError.value = Number(route.params.jobId) > 0 && !selectedJob
+        ? "任务信息加载失败，请重试" : "调度日志加载失败，请重试";
     }
   } finally {
     if (requestId === jobLogListRequestId) loading.value = false;
@@ -241,6 +236,7 @@ function handleQuery() {
 function resetQuery() {
   dateRange.value = [];
   proxy.resetForm("queryRef");
+  if (selectedJob) Object.assign(queryParams.value, selectedJob);
   handleQuery();
 }
 // 多选框选中数据
@@ -278,16 +274,14 @@ function handleExport() {
   }, `job_log_${new Date().getTime()}.xlsx`);
 }
 
-(() => {
-  const jobId = route.params && route.params.jobId;
-  if (jobId !== undefined && jobId != 0) {
-    getJob(jobId).then(response => {
-      queryParams.value.jobName = response.data.jobName;
-      queryParams.value.jobGroup = response.data.jobGroup;
-      getList();
-    });
-  } else getList();
-})();
+watch(() => route.params.jobId, id => {
+  if (id == null) return;
+  selectedJob = null;
+  queryParams.value.jobName = undefined;
+  queryParams.value.jobGroup = undefined;
+  queryParams.value.pageNum = 1;
+  getList();
+}, { immediate: true });
 
 onBeforeUnmount(() => {
   jobLogListRequestId += 1;
