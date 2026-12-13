@@ -3,8 +3,9 @@
     width="min(600px, calc(100vw - 24px))" align-center append-to-body
     :close-on-click-modal="!addressLoading" :close-on-press-escape="!addressLoading"
     :show-close="!addressLoading" @close="handleAddressDialogClose">
-    <el-form ref="addressFormRef" :model="addressForm" :rules="addressRules" label-position="top" :disabled="addressLoading">
-      <el-row :gutter="20">
+    <el-form class="address-form" ref="addressFormRef" :model="addressForm" :rules="addressRules" label-position="top" :disabled="addressLoading">
+      <h3>收件信息</h3>
+      <el-row :gutter="16">
         <el-col :xs="24" :sm="12">
           <el-form-item label="收货人" prop="receiveName">
             <el-input v-model="addressForm.receiveName" placeholder="请输入收货人姓名" maxlength="30" />
@@ -17,7 +18,8 @@
         </el-col>
       </el-row>
 
-      <el-row :gutter="20">
+      <h3>配送地址</h3>
+      <el-row :gutter="16">
         <el-col :xs="24" :sm="isMunicipality(addressForm.provinceCode) ? 12 : 8">
           <el-form-item label="省级" prop="provinceCode">
             <el-select v-model="addressForm.provinceCode" placeholder="请选择省级" filterable clearable
@@ -58,7 +60,7 @@
           maxlength="100" show-word-limit />
       </el-form-item>
 
-      <el-row :gutter="20">
+      <el-row :gutter="16">
         <el-col :xs="24" :sm="12">
           <el-form-item label="地址标签">
             <el-select v-model="addressForm.addressLabel" placeholder="请选择标签">
@@ -74,7 +76,7 @@
         </el-col>
       </el-row>
 
-      <el-form-item label="默认地址">
+      <el-form-item class="default-choice">
         <el-checkbox v-model="addressForm.defaultFlag" :true-value="1" :false-value="0">
           设为默认收货地址
         </el-checkbox>
@@ -124,3 +126,11 @@ const {
 
 defineExpose({ openAddAddressDialog, openEditAddressDialog })
 </script>
+
+<style scoped>
+.address-form h3 { font-size: 15px; margin: 0 0 12px; color: var(--shop-ink); }
+.address-form h3:not(:first-child) { padding-top: 12px; border-top: 1px solid var(--shop-line); }
+.address-form :deep(.el-select__wrapper), .address-form :deep(.el-input__wrapper) { min-height: 38px; }
+.address-form :deep(.el-form-item__label) { margin-bottom: 5px; }
+.default-choice { margin-bottom: 0; }
+</style>

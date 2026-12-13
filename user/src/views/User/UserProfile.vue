@@ -1,212 +1,208 @@
 <template>
   <div class="user-profile">
-    <!-- 主要内容区域 -->
-    <div class="profile-content" v-loading="loading">
-      <el-row :gutter="20">
-        <!-- 左侧：个人信息卡片 -->
-        <el-col :xs="24" :sm="8" :md="8" :lg="8">
-          <div class="profile-card">
-            <div class="avatar-section">
-              <div class="avatar-wrapper">
-                <img :src="avatarUrl" alt="头像" class="user-avatar-img" />
-                <button type="button" class="avatar-upload" aria-label="更换头像" @click="openAvatarDialog">
-                  <el-icon>
-                    <Camera />
-                  </el-icon>
-                  <span>更换</span>
-                </button>
+    <el-skeleton v-if="loading" :rows="6" animated />
+    <el-alert v-else-if="profileError" type="error" title="个人资料加载失败" show-icon :closable="false">
+      <el-button link type="primary" @click="loadUserInfo">重试加载资料</el-button>
+    </el-alert>
+    <div v-else class="profile-content">
+      <div class="profile-card">
+        <div class="avatar-section">
+          <div class="avatar-wrapper">
+            <img :src="avatarUrl" alt="头像" class="user-avatar-img" />
+            <button type="button" class="avatar-upload" aria-label="更换头像" @click="openAvatarDialog">
+              <el-icon>
+                <Camera />
+              </el-icon>
+            </button>
+          </div>
+          <h3 class="user-name">{{ userInfo.nickName || userInfo.userName || '用户' }}</h3>
+          <p class="user-role">{{ formatUserType(userInfo.type) }}</p>
+          <p class="user-id">ID: {{ userInfo.userId || userInfo.id }}</p>
+        </div>
+
+        <div class="stats-section">
+          <router-link class="stat-item" to="/user/orders" aria-label="查看我的订单">
+            <div class="stat-value">{{ userStats.orderCount ?? '—' }}</div>
+            <div class="stat-label">订单</div>
+          </router-link>
+          <router-link class="stat-item" to="/user/favoriteProduct" aria-label="查看收藏商品">
+            <div class="stat-value">{{ userStats.favoriteCount ?? '—' }}</div>
+            <div class="stat-label">收藏</div>
+          </router-link>
+          <router-link class="stat-item" to="/user/footprint" aria-label="查看浏览足迹">
+            <div class="stat-value">{{ userStats.footprintCount ?? '—' }}</div>
+            <div class="stat-label">足迹</div>
+          </router-link>
+        </div>
+
+        <div class="balance-section">
+          <div class="balance-label">账户余额</div>
+          <div class="balance-amount">¥{{ formatPrice(userInfo.balance || 0) }}</div>
+          <el-button v-if="rechargeAvailable" round @click="openRechargeDialog">模拟充值</el-button>
+          <p v-else-if="rechargeAvailable === false" class="recharge-status">在线充值暂未开通。</p>
+        </div>
+
+        <div class="quick-actions">
+          <el-button plain @click="$router.push('/user/orders')">
+            <el-icon>
+              <List />
+            </el-icon>
+            我的订单
+          </el-button>
+          <el-button type="primary" plain @click="$router.push('/user/cart')">
+            <el-icon>
+              <ShoppingCart />
+            </el-icon>
+            购物车
+          </el-button>
+        </div>
+      </div>
+
+      <div class="info-edit-section">
+        <el-tabs v-model="activeTab" class="profile-tabs">
+          <!-- 基本资料 -->
+          <el-tab-pane label="基本资料" name="basic">
+            <el-form ref="basicFormRef" :model="basicForm" :rules="basicRules" label-position="top"
+              class="basic-form">
+              <el-form-item label="用户昵称" prop="nickName">
+                <el-input v-model="basicForm.nickName" placeholder="请输入用户昵称" maxlength="30" show-word-limit />
+              </el-form-item>
+
+              <el-form-item label="用户名（不可修改）" prop="userName">
+                <el-input v-model="basicForm.userName" placeholder="请输入用户名" disabled />
+              </el-form-item>
+
+              <el-form-item label="邮箱" prop="email">
+                <el-input v-model="basicForm.email" placeholder="请输入邮箱地址" type="email" />
+              </el-form-item>
+
+              <el-form-item label="手机号" prop="phonenumber">
+                <el-input v-model="basicForm.phonenumber" inputmode="tel" placeholder="请输入手机号码" maxlength="11" />
+              </el-form-item>
+
+              <el-form-item label="性别" prop="sex">
+                <el-radio-group v-model="basicForm.sex">
+                  <el-radio value="0">男</el-radio>
+                  <el-radio value="1">女</el-radio>
+                  <el-radio value="2">未知</el-radio>
+                </el-radio-group>
+              </el-form-item>
+
+              <el-form-item>
+                <el-button type="primary" @click="handleBasicSubmit" :loading="basicLoading">
+                  保存修改
+                </el-button>
+                <el-button @click="resetBasicForm">重置</el-button>
+              </el-form-item>
+            </el-form>
+          </el-tab-pane>
+
+          <!-- 安全设置 -->
+          <el-tab-pane label="安全设置" name="security">
+            <div class="security-section">
+              <div class="security-item">
+                <div class="security-info">
+                  <div class="security-title">登录密码</div>
+                  <div class="security-desc">定期更改密码可以提高账户安全性</div>
+                </div>
+                <el-button type="primary" plain @click="openPasswordDialog">修改密码</el-button>
               </div>
-              <h3 class="user-name">{{ userInfo.nickName || userInfo.userName || '用户' }}</h3>
-              <p class="user-role">{{ formatUserType(userInfo.type) }}</p>
-              <p class="user-id">ID: {{ userInfo.userId || userInfo.id }}</p>
             </div>
+          </el-tab-pane>
 
-            <div class="stats-section">
-              <router-link class="stat-item" to="/user/orders" aria-label="查看我的订单">
-                <div class="stat-value">{{ userStats.orderCount ?? '—' }}</div>
-                <div class="stat-label">订单</div>
-              </router-link>
-              <router-link class="stat-item" to="/user/favoriteProduct" aria-label="查看收藏商品">
-                <div class="stat-value">{{ userStats.favoriteCount ?? '—' }}</div>
-                <div class="stat-label">收藏</div>
-              </router-link>
-              <router-link class="stat-item" to="/user/footprint" aria-label="查看浏览足迹">
-                <div class="stat-value">{{ userStats.footprintCount ?? '—' }}</div>
-                <div class="stat-label">足迹</div>
-              </router-link>
+          <!-- 账户信息 -->
+          <el-tab-pane label="账户信息" name="account">
+            <div class="account-info">
+              <el-descriptions :column="1" border>
+                <el-descriptions-item label="用户ID">{{ userInfo.userId || userInfo.id }}</el-descriptions-item>
+                <el-descriptions-item label="用户名">{{ userInfo.userName }}</el-descriptions-item>
+                <el-descriptions-item label="用户类型">{{ formatUserType(userInfo.type) }}</el-descriptions-item>
+                <el-descriptions-item label="注册时间">{{ formatDate(userInfo.createTime) }}</el-descriptions-item>
+                <el-descriptions-item label="最后登录时间">{{ formatDate(userInfo.loginDate) }}</el-descriptions-item>
+                <el-descriptions-item label="最后登录IP">{{ userInfo.loginIp || '未知' }}</el-descriptions-item>
+                <el-descriptions-item label="账户状态">
+                  <el-tag :type="userInfo.status === '0' ? 'success' : 'danger'">
+                    {{ userInfo.status === '0' ? '正常' : '停用' }}
+                  </el-tag>
+                </el-descriptions-item>
+                <el-descriptions-item label="账户余额">
+                  <span class="balance-highlight">¥{{ formatPrice(userInfo.balance || 0) }}</span>
+                </el-descriptions-item>
+              </el-descriptions>
             </div>
+          </el-tab-pane>
 
-            <div class="balance-section">
-              <div class="balance-label">账户余额</div>
-              <div class="balance-amount">¥{{ formatPrice(userInfo.balance || 0) }}</div>
-              <el-button v-if="rechargeAvailable" plain size="small" @click="openRechargeDialog">模拟充值</el-button>
-              <p v-else-if="rechargeAvailable === false" class="recharge-status">在线充值暂未开通。</p>
-            </div>
+          <!-- 地址管理 -->
+          <el-tab-pane label="地址管理" name="address">
+            <div class="address-section" v-loading="addressListLoading">
+              <div class="address-header">
+                <h3>我的收货地址</h3>
+                <el-button type="primary" @click="addressEditor?.openAddAddressDialog()">
+                  <el-icon>
+                    <Plus />
+                  </el-icon>
+                  新增地址
+                </el-button>
+              </div>
 
-            <div class="quick-actions">
-              <el-button type="danger" plain round @click="$router.push('/user/orders')">
-                <el-icon>
-                  <List />
-                </el-icon>
-                我的订单
-              </el-button>
-              <br>
-              <el-button style="margin-top: -10px;" type="primary" plain round @click="$router.push('/user/cart')">
-                <el-icon>
-                  <ShoppingCart />
-                </el-icon>
-                购物车
-              </el-button>
-            </div>
-          </div>
-        </el-col>
+              <el-alert v-if="addressListError" :title="addressListError" type="error" :closable="false" show-icon>
+                <template #default>
+                  <el-button link type="primary" :disabled="addressListLoading" @click="loadAddressList">重试加载地址</el-button>
+                </template>
+              </el-alert>
 
-        <!-- 右侧：信息编辑区域 -->
-        <el-col :xs="24" :sm="16" :md="16" :lg="16">
-          <div class="info-edit-section">
-            <el-tabs v-model="activeTab" class="profile-tabs">
-              <!-- 基本资料 -->
-              <el-tab-pane label="基本资料" name="basic">
-                <el-form ref="basicFormRef" :model="basicForm" :rules="basicRules" label-width="100px"
-                  class="basic-form">
-                  <el-form-item label="用户昵称" prop="nickName">
-                    <el-input v-model="basicForm.nickName" placeholder="请输入用户昵称" maxlength="30" show-word-limit />
-                  </el-form-item>
-
-                  <el-form-item label="用户名" prop="userName">
-                    <el-input v-model="basicForm.userName" placeholder="请输入用户名" disabled />
-                    <span class="form-tip">用户名不可修改</span>
-                  </el-form-item>
-
-                  <el-form-item label="邮箱" prop="email">
-                    <el-input v-model="basicForm.email" placeholder="请输入邮箱地址" type="email" />
-                  </el-form-item>
-
-                  <el-form-item label="手机号" prop="phonenumber">
-                    <el-input v-model="basicForm.phonenumber" placeholder="请输入手机号码" maxlength="11" />
-                  </el-form-item>
-
-                  <el-form-item label="性别" prop="sex">
-                    <el-radio-group v-model="basicForm.sex">
-                      <el-radio value="0">男</el-radio>
-                      <el-radio value="1">女</el-radio>
-                      <el-radio value="2">未知</el-radio>
-                    </el-radio-group>
-                  </el-form-item>
-
-                  <el-form-item>
-                    <el-button type="primary" @click="handleBasicSubmit" :loading="basicLoading">
-                      保存修改
-                    </el-button>
-                    <el-button @click="resetBasicForm">重置</el-button>
-                  </el-form-item>
-                </el-form>
-              </el-tab-pane>
-
-              <!-- 安全设置 -->
-              <el-tab-pane label="安全设置" name="security">
-                <div class="security-section">
-                  <div class="security-item">
-                    <div class="security-info">
-                      <div class="security-title">登录密码</div>
-                      <div class="security-desc">定期更改密码可以提高账户安全性</div>
+              <div class="address-list" v-if="addressList.length > 0">
+                <div v-for="address in addressList" :key="address.id" class="address-item"
+                  :class="{ 'default-address': address.defaultFlag === 1 }">
+                  <div class="address-info">
+                    <div class="address-header-info">
+                      <span class="receive-name">{{ address.receiveName }}</span>
+                      <span class="receive-phone">{{ address.receivePhone }}</span>
+                      <el-tag v-if="address.defaultFlag === 1" type="success" size="small">默认</el-tag>
+                      <el-tag type="info" size="small">{{ getAddressLabelName(address.addressLabel) }}</el-tag>
                     </div>
-                    <el-button link @click="openPasswordDialog">修改密码</el-button>
+                    <div class="full-address">{{ formatFullAddress(address) }}</div>
                   </div>
-                </div>
-              </el-tab-pane>
-
-              <!-- 账户信息 -->
-              <el-tab-pane label="账户信息" name="account">
-                <div class="account-info">
-                  <el-descriptions :column="1" border>
-                    <el-descriptions-item label="用户ID">{{ userInfo.userId || userInfo.id }}</el-descriptions-item>
-                    <el-descriptions-item label="用户名">{{ userInfo.userName }}</el-descriptions-item>
-                    <el-descriptions-item label="用户类型">{{ formatUserType(userInfo.type) }}</el-descriptions-item>
-                    <el-descriptions-item label="注册时间">{{ formatDate(userInfo.createTime) }}</el-descriptions-item>
-                    <el-descriptions-item label="最后登录时间">{{ formatDate(userInfo.loginDate) }}</el-descriptions-item>
-                    <el-descriptions-item label="最后登录IP">{{ userInfo.loginIp || '未知' }}</el-descriptions-item>
-                    <el-descriptions-item label="账户状态">
-                      <el-tag :type="userInfo.status === '0' ? 'success' : 'danger'">
-                        {{ userInfo.status === '0' ? '正常' : '停用' }}
-                      </el-tag>
-                    </el-descriptions-item>
-                    <el-descriptions-item label="账户余额">
-                      <span class="balance-highlight">¥{{ formatPrice(userInfo.balance || 0) }}</span>
-                    </el-descriptions-item>
-                  </el-descriptions>
-                </div>
-              </el-tab-pane>
-
-              <!-- 地址管理 -->
-              <el-tab-pane label="地址管理" name="address">
-                <div class="address-section" v-loading="addressListLoading">
-                  <div class="address-header">
-                    <h3>我的收货地址</h3>
-                    <el-button type="primary" @click="addressEditor?.openAddAddressDialog()">
-                      <el-icon>
-                        <Plus />
-                      </el-icon>
-                      新增地址
+                  <div class="address-actions">
+                    <el-button v-if="address.defaultFlag !== 1" link
+                      :loading="addressMutations.has(address.id)"
+                      :disabled="addressMutations.has(address.id)"
+                      @click="handleSetDefaultAddress(address.id)">
+                      设为默认
+                    </el-button>
+                    <el-button type="primary" link @click="addressEditor?.openEditAddressDialog(address)">编辑</el-button>
+                    <el-button type="danger" link @click="handleDeleteAddress(address.id)"
+                      :loading="addressMutations.has(address.id)"
+                      :disabled="address.defaultFlag === 1 || addressMutations.has(address.id)">
+                      删除
                     </el-button>
                   </div>
-
-                  <el-alert v-if="addressListError" :title="addressListError" type="error" :closable="false" show-icon>
-                    <template #default>
-                      <el-button link type="primary" :disabled="addressListLoading" @click="loadAddressList">重试加载地址</el-button>
-                    </template>
-                  </el-alert>
-
-                  <div class="address-list" v-if="addressList.length > 0">
-                    <div v-for="address in addressList" :key="address.id" class="address-item"
-                      :class="{ 'default-address': address.defaultFlag === 1 }">
-                      <div class="address-info">
-                        <div class="address-header-info">
-                          <span class="receive-name">{{ address.receiveName }}</span>
-                          <span class="receive-phone">{{ address.receivePhone }}</span>
-                          <el-tag v-if="address.defaultFlag === 1" type="success" size="small">默认</el-tag>
-                          <el-tag type="info" size="small">{{ getAddressLabelName(address.addressLabel) }}</el-tag>
-                        </div>
-                        <div class="full-address">{{ formatFullAddress(address) }}</div>
-                      </div>
-                      <div class="address-actions">
-                        <el-button v-if="address.defaultFlag !== 1" link
-                          :loading="addressMutations.has(address.id)"
-                          :disabled="addressMutations.has(address.id)"
-                          @click="handleSetDefaultAddress(address.id)">
-                          设为默认
-                        </el-button>
-                        <el-button link @click="addressEditor?.openEditAddressDialog(address)">编辑</el-button>
-                        <el-button link @click="handleDeleteAddress(address.id)"
-                          :loading="addressMutations.has(address.id)"
-                          :disabled="address.defaultFlag === 1 || addressMutations.has(address.id)">
-                          删除
-                        </el-button>
-                      </div>
-                    </div>
-                  </div>
-
-                  <div v-else-if="!addressListLoading && !addressListError" class="empty-address">
-                    <el-empty description="暂无收货地址">
-                      <el-button type="primary" @click="addressEditor?.openAddAddressDialog()">添加地址</el-button>
-                    </el-empty>
-                  </div>
                 </div>
-              </el-tab-pane>
-            </el-tabs>
-          </div>
-        </el-col>
-      </el-row>
+              </div>
+
+              <div v-else-if="!addressListLoading && !addressListError" class="empty-address">
+                <el-empty description="暂无收货地址">
+                  <el-button type="primary" @click="addressEditor?.openAddAddressDialog()">添加地址</el-button>
+                </el-empty>
+              </div>
+            </div>
+          </el-tab-pane>
+        </el-tabs>
+      </div>
     </div>
 
-    <el-dialog v-model="rechargeDialogVisible" title="模拟充值" width="min(400px, calc(100% - 32px))"
+    <el-dialog class="shop-workflow-dialog" align-center append-to-body v-model="rechargeDialogVisible" title="模拟充值" width="min(400px, calc(100% - 32px))"
       :before-close="handleRechargeClose">
       <el-form @submit.prevent="submitRecharge" label-position="top">
+        <div class="recharge-balance">
+          <span>当前余额</span>
+          <strong>¥{{ formatPrice(userInfo.balance) }}</strong>
+        </div>
         <el-form-item label="充值金额（元）">
           <el-input-number v-model="rechargeAmount" :min="1" :max="30000" :precision="2" :step="0.01"
             :controls="false" :disabled="rechargeLoading" inputmode="decimal" aria-label="充值金额（元）" />
         </el-form-item>
-        <p class="recharge-description">充值金额将计入本机演示余额，无需实际付款。</p>
+        <p class="recharge-description">单次可充 1 至 30,000 元，仅计入演示余额，无需实际付款。</p>
         <p v-if="rechargeError" class="profile-action-error" role="alert">{{ rechargeError }}</p>
         <div class="recharge-actions">
           <el-button :disabled="rechargeLoading" @click="rechargeDialogVisible = false">取消</el-button>
@@ -218,7 +214,7 @@
     </el-dialog>
 
     <!-- 头像上传对话框 -->
-    <el-dialog v-model="avatarDialogVisible" title="更换头像" width="min(400px, calc(100% - 32px))"
+    <el-dialog class="shop-workflow-dialog" align-center append-to-body v-model="avatarDialogVisible" title="更换头像" width="min(400px, calc(100% - 32px))"
       :before-close="handleAvatarClose" @close="clearAvatarSelection">
       <div class="avatar-dialog">
         <div class="avatar-preview">
@@ -238,8 +234,8 @@
     </el-dialog>
 
     <!-- 修改密码对话框 -->
-    <el-dialog title="修改密码" v-model="passwordDialogVisible" width="400px">
-      <el-form ref="passwordFormRef" :model="passwordForm" :rules="passwordRules" label-width="80px">
+    <el-dialog class="shop-workflow-dialog" align-center append-to-body title="修改密码" v-model="passwordDialogVisible" width="min(400px, calc(100vw - 24px))">
+      <el-form ref="passwordFormRef" :model="passwordForm" :rules="passwordRules" label-position="top">
         <el-form-item label="原密码" prop="oldPassword">
           <el-input v-model="passwordForm.oldPassword" type="password" placeholder="请输入原密码" show-password />
         </el-form-item>
@@ -264,7 +260,6 @@
 <script setup>
 import { ref, reactive, onMounted, onBeforeUnmount, computed } from 'vue'
 import { useStore } from 'vuex'
-import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { Camera, Plus, List, ShoppingCart } from '@element-plus/icons-vue'
 import { getUserProfile, updateUserProfile, updateUserPwd, uploadAvatar } from '@/api/system/user'
@@ -276,8 +271,8 @@ import { useProfileAddresses } from '@/composables/useProfileAddresses.mjs'
 import AddressEditorDialog from '@/components/AddressEditorDialog/index.vue'
 
 const store = useStore()
-const router = useRouter()
-const loading = ref(false)
+const loading = ref(true)
+const profileError = ref(false)
 const activeTab = ref('basic')
 const addressEditor = ref(null)
 const avatarDialogVisible = ref(false)
@@ -392,6 +387,7 @@ const submitRecharge = async () => {
 
 const loadUserInfo = async () => {
   loading.value = true
+  profileError.value = false
   try {
     const response = await getUserProfile()
     const profile = response.data || response.user || {}
@@ -412,9 +408,8 @@ const loadUserInfo = async () => {
       loadProfileStats(),
       loadAddressList()
     ])
-  } catch (error) {
-    console.error('加载个人资料失败:', error)
-    ElMessage.error('加载个人资料失败，请稍后重试')
+  } catch {
+    profileError.value = true
   } finally {
     loading.value = false
   }
@@ -583,7 +578,6 @@ const passwordRules = {
     }
   ]
 }
-
 
 const {
   addressList,

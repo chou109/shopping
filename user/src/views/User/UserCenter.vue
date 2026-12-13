@@ -1,65 +1,32 @@
 <template>
   <div class="user-center">
-    <!-- 顶部用户信息卡片 -->
-    <div class="user-header-card">
+    <header class="user-header-card">
       <div class="header-card-content">
-        <div class="user-info-section">
-          <div class="avatar-box" role="button" tabindex="0" aria-label="打开个人资料"
-            @click="goToProfile" @keydown.enter.prevent="goToProfile" @keydown.space.prevent="goToProfile">
-            <img :src="avatarUrl" alt="头像" class="header-avatar" />
-          </div>
-          <div class="user-text">
-            <div class="user-nickname">{{ userInfo.name || '用户' }}</div>
-            <div class="user-id">ID: {{ userInfo.userId || '--' }}</div>
-          </div>
-        </div>
-        <div class="header-actions">
-          <button type="button" class="action-btn" @click="$router.push('/')">
-            <el-icon>
-              <HomeFilled />
-            </el-icon>
-            <span>返回首页</span>
-          </button>
-        </div>
+        <RouterLink class="market-brand" to="/" aria-label="返回首页">
+          <span class="eshop-mark" aria-hidden="true"></span>ESHOP
+        </RouterLink>
+        <h1>{{ pageTitle }}</h1>
+        <RouterLink class="user-info-section" to="/user/profile" aria-label="打开个人资料">
+          <img :src="user.avatar || DEFAULT_AVATAR_IMAGE" alt="" class="header-avatar" />
+          <span>{{ user.realName || user.name }}</span>
+        </RouterLink>
       </div>
-    </div>
+    </header>
 
-    <!-- 主体内容 -->
     <div class="user-main">
-      <!-- 左侧导航 -->
-      <div class="user-sidebar">
-        <nav class="sidebar-nav">
-          <ul>
-            <li v-for="item in navItems" :key="item.key" :class="{ active: activeNav === item.key }">
-              <RouterLink :to="item.route" :aria-current="activeNav === item.key ? 'page' : undefined">
-                <el-icon class="nav-icon">
-                  <component :is="item.icon" />
-                </el-icon>
-                <span class="nav-text">{{ item.text }}</span>
-                <span v-if="getBadgeCount(item.key)" class="sidebar-badge">
-                  {{ formatCount(getBadgeCount(item.key)) }}
-                </span>
-              </RouterLink>
-            </li>
-          </ul>
-        </nav>
-      </div>
-
-      <!-- 右侧内容区域 - 滚动容器 -->
-      <div class="user-content" ref="contentRef" @scroll="handleContentScroll">
-        <div class="page-header">
-          <h2>{{ pageTitle }}</h2>
-        </div>
+      <nav class="sidebar-nav" ref="navigation" aria-label="个人中心">
+        <RouterLink v-for="item in navItems" :key="item.key" :to="item.route"
+          :aria-current="activeNav === item.key ? 'page' : undefined">
+          <el-icon><component :is="item.icon" /></el-icon>
+          <span>{{ item.text }}</span>
+        </RouterLink>
+      </nav>
+      <main class="user-content" ref="contentRef" @scroll="handleContentScroll" :aria-label="pageTitle">
         <component :is="currentComponent" :key="activeNav" />
-      </div>
-
-      <!-- 回到顶部按钮 -->
+      </main>
       <transition name="fade">
-        <button v-show="showBackTop" type="button" class="back-to-top" aria-label="回到顶部"
-          @click="scrollToTop">
-          <el-icon>
-            <Top />
-          </el-icon>
+        <button v-show="showBackTop" type="button" class="back-to-top" aria-label="回到顶部" @click="scrollToTop">
+          <el-icon><Top /></el-icon>
         </button>
       </transition>
     </div>
@@ -69,15 +36,8 @@
 <script setup>
 import { ref, computed, onMounted, watch, provide } from 'vue'
 import { useStore } from 'vuex'
-import { useRouter } from 'vue-router'
-
-import {
-  User, List, ShoppingCart, Clock, Shop, Star, ChatDotRound, HomeFilled, Top, Message
-} from '@element-plus/icons-vue'
-import { getUsers } from '@/api/system/user'
-import { DEFAULT_AVATAR_IMAGE, getProductImageUrl } from '@/utils/image'
-
-// 导入各个功能组件
+import { User, List, ShoppingCart, Clock, Shop, Star, ChatDotRound, Top, Message } from '@element-plus/icons-vue'
+import { DEFAULT_AVATAR_IMAGE } from '@/utils/image'
 import UserProfile from '@/views/User/UserProfile.vue'
 import UserOrders from '@/views/User/UserOrders.vue'
 import ShoppingCartPage from '@/views/User/ShoppingCart.vue'
@@ -86,157 +46,96 @@ import FavoriteShops from '@/views/User/FavoriteShops.vue'
 import FavoriteProducts from '@/views/User/FavoriteProducts.vue'
 import UserReviews from '@/views/User/UserReviews.vue'
 import UserMessage from '@/views/User/UserMessage.vue'
-const props = defineProps({
-  page: { type: String, default: 'profile' }
-})
 
-const store = useStore()
-const router = useRouter()
-
-// 用户信息
-const userInfo = ref({
-  userId: null, userName: '', name: '', nickName: '', email: '', phonenumber: '', sex: ''
-})
-
-// 头像点击跳转到个人中心
-const goToProfile = () => {
-  if (activeNav.value !== 'profile') {
-    activeNav.value = 'profile'
-    router.push({ path: '/user/profile' })
-  }
-}
-
-const avatarUrl = computed(() => store.state.user.avatar || DEFAULT_AVATAR_IMAGE)
-
-const loadUserInfo = async () => {
-  try {
-    const response = await getUsers()
-    if (response.code === 200) {
-      const userData = response.data
-      userInfo.value = {
-        userId: userData.userId,
-        userName: userData.userName,
-        name: userData.nickName || userData.userName,
-        nickName: userData.nickName,
-        email: userData.email,
-        phonenumber: userData.phonenumber,
-        sex: userData.sex
-      }
-      store.commit('SET_NAME', userData.userName)
-      store.commit('SET_AVATAR', getProductImageUrl(userData.avatar, DEFAULT_AVATAR_IMAGE))
-      store.commit('SET_USERID', userData.userId)
-      store.commit('SET_REALNAME', userData.nickName)
-    }
-  } catch (error) {
-    console.error('加载用户信息失败:', error)
-  }
-}
-
-
-// 页面配置
-const pageConfig = {
-  profile: { title: '个人中心' },
-  orders: { title: '我的订单' },
-  cart: { title: '购物车' },
-  footprint: { title: '我的足迹' },
-  favoriteShop: { title: '收藏店铺' },
-  favoriteProduct: { title: '收藏商品' },
-  review: { title: '我的评价' },
-  message: { title: '我的消息' }
-}
-
-const navItems = [
-  { key: 'profile', text: '个人主页', icon: User, route: '/user/profile', badgeKey: null },
-  { key: 'orders', text: '我的订单', icon: List, route: '/user/orders', badgeKey: 'orderCount' },
-  { key: 'cart', text: '购物车', icon: ShoppingCart, route: '/user/cart', badgeKey: 'cartCount' },
-  { key: 'message', text: '我的消息', icon: Message, route: '/user/message', badgeKey: 'messageCount' },
-  { key: 'footprint', text: '我的足迹', icon: Clock, route: '/user/footprint', badgeKey: null },
-  { key: 'favoriteShop', text: '收藏店铺', icon: Shop, route: '/user/favoriteShop', badgeKey: 'shopFavoriteCount' },
-  { key: 'favoriteProduct', text: '收藏商品', icon: Star, route: '/user/favoriteProduct', badgeKey: 'productFavoriteCount' },
-  { key: 'review', text: '我的评价', icon: ChatDotRound, route: '/user/review', badgeKey: 'reviewCount' }
-]
-
-const activeNav = ref(props.page)
-const badgeCounts = ref({ cartCount: 0, orderCount: 0, productFavoriteCount: 0, shopFavoriteCount: 0, reviewCount: 0 })
-
-const pageTitle = computed(() => pageConfig[activeNav.value]?.title || '用户中心')
-
-const currentComponent = computed(() => {
-  const map = {
-    'profile': UserProfile, 'orders': UserOrders, 'cart': ShoppingCartPage,
-    'footprint': UserFootprint, 'favoriteShop': FavoriteShops,
-    'favoriteProduct': FavoriteProducts, 'review': UserReviews, 'message': UserMessage
-  }
-  return map[activeNav.value] || UserProfile
-})
-
-// 内容区域滚动容器引用
+const props = defineProps({ page: { type: String, default: 'profile' } })
+const user = useStore().state.user
+const navigation = ref(null)
 const contentRef = ref(null)
-
-// 提供滚动容器给子组件使用（用于懒加载）
+const showBackTop = ref(false)
 provide('scrollContainer', contentRef)
 
-// 回到顶部相关
-const showBackTop = ref(false)
+const navItems = [
+  { key: 'profile', text: '个人主页', icon: User, route: '/user/profile' },
+  { key: 'orders', text: '我的订单', icon: List, route: '/user/orders' },
+  { key: 'cart', text: '购物车', icon: ShoppingCart, route: '/user/cart' },
+  { key: 'message', text: '我的消息', icon: Message, route: '/user/message' },
+  { key: 'footprint', text: '我的足迹', icon: Clock, route: '/user/footprint' },
+  { key: 'favoriteShop', text: '收藏店铺', icon: Shop, route: '/user/favoriteShop' },
+  { key: 'favoriteProduct', text: '收藏商品', icon: Star, route: '/user/favoriteProduct' },
+  { key: 'review', text: '我的评价', icon: ChatDotRound, route: '/user/review' }
+]
 
-const handleContentScroll = () => {
-  if (contentRef.value) {
-    showBackTop.value = contentRef.value.scrollTop > 300
-  }
+const pages = {
+  profile: UserProfile, orders: UserOrders, cart: ShoppingCartPage, footprint: UserFootprint,
+  favoriteShop: FavoriteShops, favoriteProduct: FavoriteProducts, review: UserReviews, message: UserMessage
+}
+const activeNav = computed(() => Object.hasOwn(pages, props.page) ? props.page : 'profile')
+const pageTitle = computed(() => navItems.find(item => item.key === activeNav.value).text)
+const currentComponent = computed(() => pages[activeNav.value])
+
+function handleContentScroll(event) {
+  showBackTop.value = event.target.scrollTop > 300
 }
 
-const scrollToTop = () => {
-  if (contentRef.value) {
-    contentRef.value.scrollTo({
-      top: 0,
-      behavior: 'smooth'
-    })
-  }
+function scrollToTop() {
+  const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  contentRef.value?.scrollTo({ top: 0, behavior: reduce ? 'instant' : 'smooth' })
 }
 
-const formatCount = (count) => count > 99 ? '99+' : count.toString()
-const getBadgeCount = (navKey) => {
-  const item = navItems.find(i => i.key === navKey)
-  return item?.badgeKey ? (badgeCounts.value[item.badgeKey] || 0) : 0
+function revealSection() {
+  contentRef.value.scrollTop = 0
+  showBackTop.value = false
+  navigation.value.querySelector('[aria-current="page"]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
 }
 
-onMounted(async () => {
-  await loadUserInfo()
-  if (!userInfo.value.name) router.replace('/login')
-})
-
-watch(() => props.page, (newPage) => {
-  if (newPage && newPage !== activeNav.value) activeNav.value = newPage
-}, { immediate: true })
+onMounted(revealSection)
+watch(activeNav, revealSection, { flush: 'post' })
 </script>
 
 <style scoped>
-.user-center { display: flex; flex-direction: column; height: 100dvh; overflow: hidden; background: var(--shop-page); }
-.user-header-card { flex: none; background: var(--shop-surface); border-bottom: 1px solid var(--shop-line); }
-.header-card-content { display: flex; justify-content: space-between; align-items: center; gap: 10px; max-width: 1320px; margin: auto; padding: 10px clamp(10px, 3vw, 24px); }
-.user-info-section { display: flex; align-items: center; gap: 10px; min-width: 0; }
-.avatar-box { flex: none; width: 42px; height: 42px; border-radius: 10px; cursor: pointer; overflow: hidden; }
-.header-avatar { display: block; width: 100%; height: 100%; object-fit: cover; }
-.user-text { min-width: 0; }
-.user-nickname { font-size: 16px; font-weight: 650; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.user-id { color: var(--shop-muted); font-size: 12px; }
-.action-btn { display: flex; align-items: center; gap: 6px; border: 1px solid var(--shop-line); border-radius: 8px; background: var(--shop-surface); color: var(--shop-accent-strong); padding: 7px 10px; white-space: nowrap; cursor: pointer; }
-.user-main { position: relative; flex: 1; display: grid; grid-template-columns: 194px minmax(0, 1fr); align-items: start; gap: 14px; width: 100%; min-height: 0; max-width: 1320px; margin: auto; padding: 14px clamp(10px, 3vw, 24px); }
-.user-sidebar { min-width: 0; max-height: 100%; overflow: auto; border: 1px solid var(--shop-line); border-radius: var(--shop-radius); background: var(--shop-surface); }
-.sidebar-nav ul { display: grid; gap: 4px; list-style: none; margin: 0; padding: 7px; }
-.sidebar-nav a { display: flex; align-items: center; gap: 8px; padding: 8px 9px; min-height: 36px; border-radius: 7px; color: var(--shop-muted); font-size: 13px; white-space: nowrap; }
-.sidebar-nav .active a, .sidebar-nav a:hover { color: var(--shop-accent-strong); background: var(--shop-accent-soft); }
-.sidebar-nav .active a { font-weight: 650; }
-.sidebar-badge { margin-left: auto; border-radius: 20px; padding: 0 5px; background: var(--shop-accent); color: #fff; font-size: 11px; }
-.user-content { align-self: stretch; min-width: 0; min-height: 0; overflow: auto; overscroll-behavior: contain; padding: 0 clamp(10px, 1.6vw, 20px) 16px; border: 1px solid var(--shop-line); border-radius: var(--shop-radius); background: var(--shop-surface); }
-.page-header { padding: 12px 0; border-bottom: 1px solid var(--shop-line); margin-bottom: 12px; }
-.page-header h2 { margin: 0; font-size: 19px; }
-.back-to-top { position: absolute; right: 24px; bottom: 26px; z-index: 5; display: grid; place-items: center; width: 36px; height: 36px; border-radius: 8px; border: 1px solid var(--shop-accent-line); background: var(--shop-surface); color: var(--shop-accent-strong); cursor: pointer; }
-@media (max-width: 768px) {
-  .user-main { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); gap: 8px; padding-top: 8px; }
-  .sidebar-nav ul { display: flex; overflow-x: auto; padding: 5px; }
-  .sidebar-nav li { flex: none; }
-  .user-content { padding-bottom: calc(62px + env(safe-area-inset-bottom)); }
-  .back-to-top { bottom: calc(66px + env(safe-area-inset-bottom)); right: 16px; }
+.user-center { display: flex; flex-direction: column; height: 100dvh; overflow: hidden; }
+.user-header-card { flex: none; background: white; border-bottom: 1px solid var(--shop-line); }
+.header-card-content, .user-main { width: var(--market-width); margin: 0 auto; }
+.header-card-content, .user-info-section, .sidebar-nav a { display: flex; align-items: center; }
+.header-card-content { gap: 24px; min-height: 76px; }
+.header-card-content h1 { margin: 0; padding-left: 24px; border-left: 1px solid var(--shop-line); font-size: 20px; flex: none; }
+.user-info-section { min-width: 0; margin-left: auto; gap: 10px; font-weight: 600; }
+.user-info-section span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.header-avatar { width: 38px; height: 38px; flex: none; border-radius: 50%; object-fit: cover; background: var(--shop-page); }
+.user-main {
+  display: grid; position: relative; grid-template-columns: clamp(160px,16vw,208px) minmax(0,1fr); gap: 20px; flex: 1; min-height: 0;
+  padding: 24px 0 max(18px,var(--market-nav)); align-items: start;
+}
+.sidebar-nav {
+  display: grid; width: 100%; gap: 5px; max-height: 100%; overflow-y: auto; padding: 12px;
+  border: 1px solid var(--shop-line); border-radius: var(--shop-radius); background: white;
+}
+.sidebar-nav a {
+  gap: 12px; padding: 12px 16px; border-radius: 10px; color: var(--shop-muted); font-size: 15px; white-space: nowrap;
+  transition: color .18s, background .18s;
+}
+.sidebar-nav .el-icon { font-size: 18px; transition: transform .18s var(--shop-ease); }
+.sidebar-nav a:hover { color: var(--shop-ink); background: var(--shop-page); }
+.sidebar-nav a:hover .el-icon { transform: translateX(2px); }
+.sidebar-nav a[aria-current] { font-weight: 650; color: var(--shop-accent-strong); background: var(--shop-accent-soft); }
+.user-content { align-self: stretch; min-width: 0; min-height: 0; overflow-y: auto; overscroll-behavior: contain; container-type: inline-size; }
+.user-content > :first-child { animation: var(--shop-enter); }
+.back-to-top {
+  position: absolute; right: 14px; bottom: calc(30px + var(--market-nav)); z-index: 5; display: grid; place-items: center;
+  width: 40px; height: 40px; border-radius: 50%; border: 1px solid var(--shop-line); box-shadow: var(--shop-shadow);
+  background: white; color: var(--shop-accent-strong); cursor: pointer; font-size: 18px;
+}
+@media (max-width: 900px) {
+  .header-card-content { min-height: 60px; gap: 14px; }
+  .header-card-content h1 { padding-left: 14px; font-size: 17px; }
+  .market-brand { font-size: 18px; gap: 6px; }
+  .eshop-mark, .header-avatar { width: 29px; height: 29px; }
+  .user-main { grid-template-columns: minmax(0,1fr); grid-template-rows: auto minmax(0,1fr); gap: 12px; padding-top: 10px; }
+  .sidebar-nav { display: flex; padding: 4px; gap: 2px; overflow-x: auto; scrollbar-width: none; border-radius: 12px; }
+  .sidebar-nav a { flex: none; padding: 9px 12px; border-radius: 8px; font-size: 14px; }
+  .sidebar-nav .el-icon { display: none; }
+}
+@media (max-width: 520px) {
+  .user-info-section span { display: none; }
 }
 </style>
