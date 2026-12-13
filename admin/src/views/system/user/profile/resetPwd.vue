@@ -1,17 +1,17 @@
 <template>
-  <el-form ref="pwdRef" :model="user" :rules="rules" label-width="80px">
+  <el-form ref="pwdRef" :model="user" :rules="rules" label-position="top" :disabled="saving" @submit.prevent="submit">
     <el-form-item label="旧密码" prop="oldPassword">
-      <el-input v-model="user.oldPassword" placeholder="请输入旧密码" type="password" show-password />
+      <el-input v-model="user.oldPassword" autocomplete="current-password" placeholder="请输入旧密码" type="password" show-password />
     </el-form-item>
     <el-form-item label="新密码" prop="newPassword">
-      <el-input v-model="user.newPassword" placeholder="请输入新密码" type="password" show-password />
+      <el-input v-model="user.newPassword" autocomplete="new-password" maxlength="20" placeholder="请输入新密码" type="password" show-password />
     </el-form-item>
     <el-form-item label="确认密码" prop="confirmPassword">
-      <el-input v-model="user.confirmPassword" placeholder="请确认新密码" type="password" show-password />
+      <el-input v-model="user.confirmPassword" autocomplete="new-password" maxlength="20" placeholder="请确认新密码" type="password" show-password />
     </el-form-item>
     <el-form-item>
-      <el-button type="primary" @click="submit">保存</el-button>
-      <el-button type="danger" @click="close">关闭</el-button>
+      <el-button type="primary" native-type="submit" :loading="saving">保存</el-button>
+      <el-button @click="close">关闭</el-button>
     </el-form-item>
   </el-form>
 </template>
@@ -45,15 +45,21 @@ const rules = ref({
 });
 
 /** 提交按钮 */
-function submit() {
-  proxy.$refs.pwdRef.validate(valid => {
-    if (valid) {
-      updateUserPwd(user.oldPassword, user.newPassword).then(response => {
-        proxy.$modal.msgSuccess("修改成功");
-      });
-    }
-  });
-};
+const saving = ref(false)
+async function submit() {
+  if (saving.value) return
+  saving.value = true
+  try {
+    if (!await proxy.$refs.pwdRef.validate().catch(() => false)) return
+    await updateUserPwd(user.oldPassword, user.newPassword)
+    proxy.$refs.pwdRef?.resetFields()
+    proxy.$modal.msgSuccess('修改成功')
+  } catch {
+    // 服务端未确认保存时保持表单内容。
+  } finally {
+    saving.value = false
+  }
+}
 /** 关闭按钮 */
 function close() {
   proxy.$tab.closePage();
