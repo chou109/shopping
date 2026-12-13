@@ -111,3 +111,55 @@ html[data-workspace="admin"] .el-dialog__footer { border-top: 1px solid var(--sh
   .column-picker .el-transfer__button { transform: rotate(90deg); margin: 0; }
   .column-picker .el-transfer-panel__body { height: min(28dvh, 200px); }
 }
+
+/* 系统列表共用的筛选、操作和记录布局。 */
+.admin-workspace .directory-page > .el-form--inline {
+  align-items: end;
+  gap: 12px;
+  margin-bottom: 16px;
+  padding: 14px;
+  border-radius: 12px;
+  background: var(--shop-page);
+}
+.admin-workspace .directory-page > .el-form--inline > .el-form-item {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  width: auto;
+  margin: 0;
+}
+.directory-page > .el-form--inline .el-form-item__label {
+  height: auto;
+  line-height: 1.5;
+  margin: 0 0 5px;
+  padding: 0;
+  width: auto !important;
+  justify-content: flex-start;
+  color: var(--shop-muted);
+  font-size: 13px;
+}
+.directory-page > .el-form--inline .el-form-item__content { margin-left: 0 !important; min-width: 0; }
+.directory-page > .el-form--inline .el-form-item__content > :is(.el-input, .el-select) { width: 180px !important; }
+.directory-page > .el-form--inline .el-date-editor { width: 270px; }
+.directory-page > .el-row.mb8 { row-gap: 8px; align-items: center; margin-bottom: 14px; }
+.directory-page > .el-row.mb8 > .el-col { display: flex; }
+.directory-page > .el-table { font-variant-numeric: tabular-nums; }
+.directory-page .record-main { display: block; color: var(--shop-ink); font-weight: 600; overflow-wrap: anywhere; }
+.directory-page .record-note { display: block; color: var(--shop-muted); line-height: 1.6; font-size: 12px; overflow-wrap: anywhere; }
+.directory-page .record-actions { display: flex; justify-content: center; align-items: center; gap: 6px; flex-wrap: wrap; }
+.directory-page .record-actions .el-button { margin: 0; min-width: 30px; min-height: 32px; }
+.directory-page .record-actions .el-button:hover { background: var(--shop-accent-soft); border-radius: 8px; }
+.directory-page .is-inactive > td.el-table__cell { background: #fff8ed; }
+.directory-page .record-signal { color: #904305; font-weight: 600; }
+.directory-page .el-alert { margin-bottom: 12px; }
+.directory-page .el-table { --el-table-row-hover-bg-color: var(--shop-accent-soft); }
+@media (max-width: 700px) {
+  .admin-workspace .directory-page > .el-form--inline { padding: 10px; gap: 8px; }
+  .admin-workspace .directory-page > .el-form--inline > .el-form-item { width: 100% !important; }
+  .directory-page > .el-form--inline .el-form-item__content > :is(.el-input, .el-select, .el-date-editor) { width: 100% !important; }
+  .directory-page > .el-form--inline .el-form-item__content > .el-button { flex: 1; }
+  .directory-page .record-actions { gap: 3px; }
+  .directory-page .record-actions .el-button { min-width: 32px; font-size: 16px; }
+  .directory-page > .el-table .cell { padding-inline: 6px; }
+  .directory-page > .el-table .el-table__cell { padding-block: 12px; }
+}
