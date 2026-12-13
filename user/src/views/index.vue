@@ -6,7 +6,7 @@
         <!-- Logo区域 -->
         <div class="logo-area">
           <router-link to="/" class="logo" aria-label="ESHOP 首页">
-            <img src="@/assets/eshop.png" alt="ESHOP">
+            <span class="eshop-mark" aria-hidden="true"></span>
             <span class="brand-name">ESHOP</span>
           </router-link>
         </div>
@@ -16,8 +16,9 @@
           <!-- 功能链接 - 用户登录后显示 -->
           <div v-if="userInfo.name" class="user-links">
             <!-- 用户信息下拉菜单 -->
-            <el-dropdown class="user-dropdown">
+            <el-dropdown class="user-dropdown" trigger="click">
               <div class="user-info-link">
+                <el-icon><User /></el-icon>
                 <span class="user-name">{{ userInfo.name }}</span>
                 <el-icon class="dropdown-icon">
                   <ArrowDown />
@@ -62,11 +63,11 @@
             <!-- 在 index.vue 的功能链接部分，确保使用正确的路由 -->
             <div class="function-links">
               <router-link :to="{ path: '/user/cart' }" class="nav-link">
-                <span class="link-text">购物车</span>
+                <el-icon><ShoppingCart /></el-icon><span class="link-text">购物车</span>
               </router-link>
 
               <router-link :to="{ path: '/user/orders' }" class="nav-link">
-                <span class="link-text">我的订单</span>
+                <el-icon><List /></el-icon><span class="link-text">我的订单</span>
               </router-link>
 
               <router-link :to="{ path: '/user/favoriteShop' }" class="nav-link">
@@ -112,6 +113,7 @@
 
       <!-- 商品懒加载列表区域 -->
       <div class="lazy-products-section">
+        <div class="section-heading"><h2>逛逛好物</h2><RouterLink to="/products">全部商品 <span>›</span></RouterLink></div>
         <LazyProductList />
       </div>
     </main>
@@ -164,7 +166,7 @@
         </div>
 
         <div class="copyright">
-          <p>© 2025 ESHOP 版权所有</p>
+          <p>© ESHOP</p>
         </div>
       </div>
     </footer>
@@ -172,10 +174,11 @@
 </template>
 
 <script setup>
-import { ref, onMounted, onUnmounted, computed } from 'vue'
+import { ref, computed } from 'vue'
 import { useRouter } from 'vue-router'
 import { useStore } from 'vuex'
 import {
+  ShoppingCart,
   Search,
   ArrowDown,
   User,
@@ -187,6 +190,7 @@ import IndexBanner from '@/views/index/indexBanner.vue'
 import FeaturedProducts from '@/views/index/FeaturedProducts.vue'
 import LazyProductList from '@/views/index/LazyProductList.vue'
 
+defineOptions({ name: 'StoreHome' })
 const router = useRouter()
 const store = useStore()
 const searchKeyword = ref('')
@@ -214,36 +218,6 @@ const userInfo = computed(() => {
   }
   return {}
 })
-
-const showBackTop = ref(false)
-
-// 页面加载时获取数据
-onMounted(() => {
-  window.addEventListener('scroll', handleScroll, { passive: true })
-})
-
-onUnmounted(() => {
-  window.removeEventListener('scroll', handleScroll)
-})
-
-// 跳转到人工客服页面
-const goToCustomerService = () => {
-  if (!userInfo.value.name) {
-    router.push('/login')
-    return
-  }
-  router.push('/customer-service')
-}
-
-// 处理滚动事件
-const handleScroll = () => {
-  showBackTop.value = window.scrollY > 300
-}
-
-// 滚动到顶部
-const scrollToTop = () => {
-  window.scrollTo({ top: 0, behavior: 'smooth' })
-}
 
 const handleSearch = () => {
   if (searchKeyword.value.trim()) {
@@ -277,548 +251,3 @@ const logout = () => {
   }
 }
 </script>
-
-<style scoped>
-.main-header {
-  background: linear-gradient(135deg, #fff 0%, #f8f9fa 100%);
-  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.08);
-  padding: 0;
-  position: fixed;
-  top: 0;
-  left: 0;
-  right: 0;
-  z-index: 1000;
-  width: 100%;
-  height: 80px;
-  display: flex;
-  align-items: center;
-  backdrop-filter: blur(10px);
-  border-bottom: 1px solid rgba(255, 85, 0, 0.1);
-}
-
-.header-container {
-  max-width: 1500px;
-  margin: 0 auto;
-  padding: 0 40px;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  width: 100%;
-  height: 100%;
-}
-
-/* Logo区域 */
-.logo-area {
-  flex: 0 0 auto;
-  margin-right: 40px;
-}
-
-.logo {
-  display: flex;
-  align-items: center;
-  cursor: pointer;
-  gap: 12px;
-  transition: all 0.3s ease;
-  padding: 8px 12px;
-  border-radius: 12px;
-  text-decoration: none;
-}
-
-.logo:hover {
-  background: rgba(255, 85, 0, 0.05);
-  transform: translateY(-2px);
-}
-
-.logo img {
-  height: 45px;
-  width: auto;
-  filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.1));
-}
-
-.brand-name {
-  font-size: 28px;
-  font-weight: 700;
-  color: var(--shop-accent-strong);
-  background-clip: text;
-  letter-spacing: 1px;
-  text-shadow: 0 2px 4px rgba(255, 85, 0, 0.1);
-}
-
-/* 功能链接区域 */
-.nav-links-area {
-  flex: 1;
-  display: flex;
-  justify-content: flex-end;
-  margin-right: 40px;
-  min-width: 0;
-}
-
-/* 用户登录后的链接样式 */
-.user-links {
-  display: flex;
-  align-items: center;
-  gap: 30px;
-}
-
-/* 用户信息下拉菜单 */
-.user-dropdown {
-  cursor: pointer;
-}
-
-.user-info-link {
-  display: flex;
-  align-items: center;
-  padding: 8px 16px;
-  border-radius: 20px;
-  transition: all 0.3s ease;
-  background: rgba(255, 85, 0, 0.05);
-  border: 2px solid transparent;
-}
-
-.user-info-link:hover {
-  background: rgba(255, 85, 0, 0.1);
-  border-color: rgba(255, 85, 0, 0.2);
-  transform: translateY(-2px);
-  box-shadow: 0 4px 12px rgba(255, 85, 0, 0.15);
-}
-
-.user-name {
-  font-size: 15px;
-  color: var(--shop-accent);
-  font-weight: 600;
-  margin-right: 6px;
-}
-
-.dropdown-icon {
-  color: var(--shop-accent);
-  font-size: 14px;
-  transition: transform 0.3s ease;
-}
-
-.user-dropdown:hover .dropdown-icon {
-  transform: rotate(180deg);
-}
-
-/* 功能链接 */
-.function-links {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-/* 导航链接样式 */
-.nav-link {
-  position: relative;
-  display: flex;
-  align-items: center;
-  text-decoration: none;
-  color: #666;
-  font-size: 14px;
-  padding: 10px 16px;
-  border-radius: 20px;
-  transition: all 0.3s ease;
-  white-space: nowrap;
-  font-weight: 500;
-  background: transparent;
-  border: 2px solid transparent;
-}
-
-.nav-link:hover {
-  color: var(--shop-accent);
-  background: rgba(255, 85, 0, 0.08);
-  border-color: rgba(255, 85, 0, 0.15);
-  transform: translateY(-2px);
-  box-shadow: 0 4px 12px rgba(255, 85, 0, 0.1);
-}
-
-.nav-link.router-link-active {
-  color: #fff;
-  background: var(--shop-accent);
-  font-weight: 600;
-  box-shadow: 0 4px 12px var(--shop-accent-line);
-}
-
-.link-text {
-  display: inline-block;
-}
-
-/* 统一数量徽章样式 */
-.count-badge {
-  position: absolute;
-  top: -2px;
-  right: -2px;
-  background: linear-gradient(135deg, #ff3c00 0%, #ff0040 100%);
-  color: white;
-  border-radius: 12px;
-  min-width: 20px;
-  height: 20px;
-  font-size: 11px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 0 6px;
-  font-weight: 700;
-  z-index: 1;
-  box-shadow: 0 2px 8px rgba(255, 0, 64, 0.4);
-  animation: pulse 2s infinite;
-  border: 2px solid white;
-}
-
-/* 红点脉冲动画 */
-@keyframes pulse {
-  0% {
-    box-shadow: 0 0 0 0 rgba(255, 60, 0, 0.8);
-  }
-
-  70% {
-    box-shadow: 0 0 0 8px rgba(255, 60, 0, 0);
-  }
-
-  100% {
-    box-shadow: 0 0 0 0 rgba(255, 60, 0, 0);
-  }
-}
-
-/* 用户未登录样式 */
-.login-link {
-  display: flex;
-  align-items: center;
-  cursor: pointer;
-  padding: 10px 24px;
-  border-radius: 24px;
-  transition: all 0.3s ease;
-  background: var(--shop-accent);
-  box-shadow: 0 4px 12px var(--shop-accent-line);
-  text-decoration: none;
-}
-
-.login-link:hover {
-  background: var(--shop-accent-strong);
-  transform: translateY(-2px);
-  box-shadow: 0 6px 16px var(--shop-accent-line);
-}
-
-.login-text {
-  color: white;
-  font-size: 15px;
-  font-weight: 600;
-  letter-spacing: 0.5px;
-}
-
-/* 搜索框区域 */
-.search-area {
-  display: flex;
-  min-height: 44px;
-  margin: 0;
-  border: 1px solid var(--shop-line);
-  border-radius: 9px;
-  background: #fff;
-}
-
-.search-area:focus-within {
-  border-color: var(--shop-accent);
-  box-shadow: 0 0 0 2px var(--shop-accent-soft);
-}
-
-.search-input {
-  flex: 1;
-  min-width: 0;
-  border: 0;
-  padding: 0 12px;
-  background: transparent;
-  color: var(--shop-ink);
-  font: inherit;
-  outline: none;
-}
-
-.search-input::placeholder {
-  color: var(--shop-muted);
-}
-
-.search-btn {
-  display: grid;
-  place-items: center;
-  flex: 0 0 44px;
-  padding: 0;
-  background: var(--shop-accent);
-  color: #fff;
-  border: 0;
-  border-radius: 0 8px 8px 0;
-  cursor: pointer;
-  font-size: 18px;
-}
-
-.search-btn:hover {
-  background: var(--shop-accent-strong);
-}
-
-.search-btn:focus-visible {
-  outline: 2px solid #fff;
-  outline-offset: -4px;
-}
-
-/* Element Plus 下拉菜单样式覆盖 */
-:deep(.el-dropdown-menu) {
-  border: none;
-  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.12);
-  padding: 12px 0;
-  border-radius: 12px;
-  backdrop-filter: blur(10px);
-  background: rgba(255, 255, 255, 0.95);
-}
-
-:deep(.el-dropdown-menu__item) {
-  padding: 12px 20px;
-  font-size: 14px;
-  color: #333;
-  border-radius: 8px;
-  margin: 4px 8px;
-  transition: all 0.3s ease;
-}
-
-:deep(.el-dropdown-menu__item .el-icon) {
-  margin-right: 10px;
-  font-size: 16px;
-  color: #666;
-}
-
-:deep(.el-dropdown-menu__item:hover) {
-  color: var(--shop-accent);
-  background: linear-gradient(135deg, rgba(255, 85, 0, 0.08) 0%, rgba(255, 119, 0, 0.08) 100%);
-  transform: translateX(4px);
-}
-
-:deep(.el-dropdown-menu__item:hover .el-icon) {
-  color: var(--shop-accent);
-}
-
-:deep(.el-dropdown-menu__item--divided) {
-  border-top: 1px solid #f0f0f0;
-  margin-top: 8px;
-  padding-top: 16px;
-}
-
-/* 主体内容 - 添加顶部内边距以避开固定导航栏 */
-.main-content {
-  flex: 1;
-  width: 100%;
-  padding-top: 95px;
-}
-
-.banner-section {
-  margin-bottom: 30px;
-}
-
-/* 商品懒加载列表区域 */
-.lazy-products-section {
-  max-width: 1400px;
-  margin: 0 auto 40px;
-  padding: 0 20px;
-}
-
-/* 页脚样式 */
-.main-footer {
-  background: #f8f8f8;
-  border-top: 1px solid #eee;
-  padding: 40px 0 20px;
-}
-
-.footer-content {
-  max-width: 1500px;
-  margin: 0 auto;
-  padding: 0 20px;
-}
-
-.service-section {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 30px;
-  padding-bottom: 30px;
-  border-bottom: 1px solid #eee;
-  margin-bottom: 20px;
-}
-
-.service-item {
-  display: flex;
-  align-items: center;
-  gap: 15px;
-}
-
-.service-icon {
-  width: 50px;
-  height: 50px;
-  background: var(--shop-accent);
-  border-radius: 50%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: white;
-}
-
-.service-icon svg {
-  width: 24px;
-  height: 24px;
-}
-
-.service-text h3 {
-  margin: 0 0 5px 0;
-  font-size: 16px;
-  color: #333;
-}
-
-.service-text p {
-  margin: 0;
-  font-size: 12px;
-  color: #999;
-}
-
-.copyright {
-  text-align: center;
-  color: #999;
-  font-size: 12px;
-}
-
-/* 响应式设计 */
-@media (max-width: 1500px) {
-  .header-container {
-    padding: 0 15px;
-  }
-
-  .function-links {
-    gap: 10px;
-  }
-}
-
-@media (max-width: 992px) {
-  .header-container {
-    flex-wrap: wrap;
-    height: auto;
-    min-height: 70px;
-    padding: 10px 15px;
-  }
-
-  .logo-area {
-    flex: 0 0 auto;
-    margin-right: 20px;
-  }
-
-  .nav-links-area {
-    order: 3;
-    flex: 1 0 100%;
-    margin: 10px 0 0 0;
-    justify-content: center;
-  }
-
-  .user-links {
-    justify-content: center;
-    width: 100%;
-  }
-
-  .function-links {
-    justify-content: center;
-    flex-wrap: wrap;
-    gap: 15px 20px;
-  }
-}
-
-@media (max-width: 768px) {
-  .header-container {
-    padding: 8px 12px;
-  }
-
-  .brand-name {
-    font-size: 20px;
-  }
-
-  .user-links {
-    flex-direction: column;
-    align-items: center;
-    gap: 10px;
-  }
-
-  .function-links {
-    gap: 10px 15px;
-  }
-
-  .nav-link {
-    padding: 4px 6px;
-    font-size: 12px;
-  }
-
-  .search-input {
-    font-size: 16px;
-  }
-}
-
-@media (max-width: 640px) {
-  .header-container {
-    flex-direction: column;
-    gap: 10px;
-  }
-
-  .logo-area {
-    width: 100%;
-    text-align: center;
-    margin-right: 0;
-  }
-
-  .nav-links-area {
-    order: 2;
-    margin: 0;
-  }
-
-  .user-links {
-    width: 100%;
-  }
-
-  .function-links {
-    justify-content: space-between;
-    width: 100%;
-  }
-
-  .nav-link {
-    flex-direction: column;
-    padding: 5px 3px;
-    font-size: 11px;
-  }
-
-  .nav-link .link-text {
-    margin-bottom: 2px;
-  }
-
-  .count-badge {
-    top: -3px;
-    right: -3px;
-    min-width: 16px;
-    height: 16px;
-    font-size: 10px;
-  }
-}
-
-@media (max-width: 480px) {
-  .function-links {
-    gap: 5px 8px;
-  }
-
-  .nav-link {
-    padding: 4px 2px;
-    font-size: 10px;
-  }
-
-}
-
-/* 添加滚动时导航栏的动画效果 */
-.main-header {
-  transition: box-shadow 0.3s ease;
-}
-
-.main-header.scrolled {
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
-}
-
-/* 确保Element Plus组件在固定导航栏下正常工作 */
-:deep(.el-dropdown-menu) {
-  z-index: 1001;
-  /* 确保下拉菜单在导航栏上方 */
-}
-</style>

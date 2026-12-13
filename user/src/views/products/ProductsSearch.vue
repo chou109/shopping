@@ -1,7 +1,7 @@
 <template>
   <main class="product-search-page">
     <nav class="breadcrumb-nav" aria-label="当前位置">
-      <RouterLink to="/">首页</RouterLink>
+      <RouterLink class="market-brand" to="/"><span class="eshop-mark" aria-hidden="true"></span>ESHOP</RouterLink>
       <span aria-hidden="true">/</span>
       <span>商品与店铺</span>
     </nav>
@@ -13,6 +13,9 @@
         <button type="submit" class="primary-action">搜索</button>
       </form>
 
+      <div v-if="categoryError" class="category-error" role="alert">
+        分类暂时无法加载 <el-button link type="primary" @click="loadCategories">重试</el-button>
+      </div>
       <div class="catalog-bar">
         <div class="result-types" role="group" aria-label="结果类型">
           <button v-for="option in types" :key="option.value" type="button"
@@ -58,11 +61,14 @@
       </div>
     </section>
 
-    <section v-loading="loading" class="catalog-results" :data-browse-location="route.fullPath" :aria-busy="loading">
-      <el-alert v-if="searchError" :title="searchError" type="error" :closable="false" show-icon>
+    <section class="catalog-results" :data-browse-location="route.fullPath" :aria-busy="loading">
+      <div v-if="loading" class="catalog-skeleton" role="status" aria-label="正在加载搜索结果">
+        <el-skeleton v-for="n in 4" :key="n" :rows="2" animated />
+      </div>
+      <el-alert v-else-if="searchError" :title="searchError" type="error" :closable="false" show-icon>
         <el-button type="primary" link @click="loadSearchResults">重试</el-button>
       </el-alert>
-      <template v-else-if="!loading">
+      <template v-else>
         <p v-if="totalCount" class="result-count" role="status">共 {{ totalCount }} 条结果</p>
         <section v-if="products.length" aria-label="商品结果" class="product-section">
           <h2 v-if="shops.length">商品</h2>
@@ -71,7 +77,7 @@
               :to="{ path: '/product/detail', query: { id: item.id } }">
               <article class="product-card">
                 <div class="product-image">
-                  <img :src="getProductImageUrl(item.mainImage)" alt="" @error="handleImageError" />
+                  <img loading="lazy" :src="getProductImageUrl(item.mainImage)" alt="" @error="handleImageError" />
                 </div>
                 <div class="product-info">
                   <h3 class="product-name">{{ item.name }}</h3>
@@ -176,15 +182,25 @@ function categoryList(categories, parents = []) {
   })
 }
 
-getFrontCategoryTree().then(response => {
-  if (response.code === 200 && Array.isArray(response.data)) categoryOptions.value = categoryList(response.data)
-}).catch(() => {})
+const categoryError = ref(false)
+async function loadCategories() {
+  categoryError.value = false
+  try {
+    const { code, data } = await getFrontCategoryTree()
+    if (code !== 200 || !Array.isArray(data)) throw new Error('分类加载失败')
+    categoryOptions.value = categoryList(data)
+  } catch {
+    categoryError.value = true
+  }
+}
+loadCategories()
 
 function updateSearch(changes, page = 1) {
   return router.push({ path: route.path, query: { ...route.query, ...changes, page: page > 1 ? String(page) : undefined } })
 }
 
 function applyFilters() {
+  filtersOpen.value = false
   updateSearch({
     categoryId: draftCategoryId.value.startsWith('name:') ? undefined : draftCategoryId.value || undefined,
     category: draftCategoryId.value.startsWith('name:') ? draftCategoryId.value.slice(5) : undefined,
@@ -263,51 +279,3 @@ watch(() => route.fullPath, () => {
   loadSearchResults()
 }, { immediate: true })
 </script>
-
-<style scoped>
-.breadcrumb-nav { display: flex; align-items: center; gap: 9px; color: var(--shop-muted, #64748b); font-size: 13px; }
-.catalog-controls { display: grid; grid-template-columns: minmax(0, 1fr) minmax(240px, 460px); align-items: center; gap: 14px 20px; padding: 18px; background: #fff; border: 1px solid var(--shop-line, #e5e7eb); border-radius: 12px; }
-h1 { margin: 0; font-size: clamp(19px, 2vw, 25px); overflow-wrap: anywhere; }
-.catalog-search { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; }
-.catalog-controls :is(input, select, button), .catalog-pagination button { box-sizing: border-box; min-height: 36px; border: 1px solid #d9dfe6; border-radius: 7px; font: inherit; font-size: 13px; color: #263445; background: #fff; }
-.catalog-controls :is(input, select) { width: 100%; min-width: 0; padding: 5px 8px; }
-.catalog-controls button, .catalog-pagination button { padding: 5px 12px; cursor: pointer; }
-.catalog-controls button:disabled, .catalog-pagination button:disabled { cursor: default; opacity: .45; }
-.catalog-controls .primary-action { background: var(--shop-accent); color: #fff; border-color: var(--shop-accent); }
-.catalog-bar, .catalog-filters, .search-constraints { grid-column: 1 / -1; }
-.catalog-bar, .result-types, .search-constraints { display: flex; flex-wrap: wrap; gap: 8px; }
-.result-types [aria-pressed="true"], .search-constraints button { background: var(--shop-accent-soft); border-color: var(--shop-accent-line); color: var(--shop-accent-strong); }
-.search-constraints button { min-height: 30px; }
-.catalog-filters { display: flex; gap: 10px; align-items: end; }
-.catalog-filters label { display: grid; gap: 4px; flex: 1 1 0; min-width: 0; max-width: 235px; font-size: 13px; }
-.catalog-bar .filter-toggle { display: none; }
-.catalog-results { min-height: 220px; padding-top: 12px; }
-.result-count { margin: 0 0 12px; color: #556171; font-size: 13px; }
-.catalog-results h2 { margin: 0 0 8px; font-size: 16px; }
-.product-item, .shop-card { color: inherit; text-decoration: none; min-width: 0; }
-.product-item:focus-visible, .shop-card:focus-visible { outline: 2px solid var(--shop-accent); outline-offset: 3px; border-radius: 10px; }
-.product-card { height: 100%; overflow: hidden; }
-.product-image img { display: block; width: 100%; height: 100%; object-fit: contain; }
-.product-name { margin-top: 0; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow-wrap: anywhere; }
-.product-desc, .product-meta { font-size: 12px; color: #596577; }
-.product-desc { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.product-meta { margin-top: 5px; }
-.shop-section { margin: 14px 0; }
-.shop-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 270px), 1fr)); gap: 12px; }
-.shop-card { display: flex; gap: 12px; padding: 12px; align-items: center; background: #fff; border: 1px solid #e5e7eb; border-radius: 10px; }
-.shop-card img { width: 64px; aspect-ratio: 1; object-fit: contain; background: #f5f6f8; border-radius: 7px; flex: none; }
-.shop-info { min-width: 0; }
-.shop-info h3, .shop-info p { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; margin: 0 0 5px; }
-.shop-info h3 { font-size: 15px; }
-.shop-info p, .shop-info span { color: #596577; font-size: 12px; }
-.catalog-pagination { display: flex; justify-content: center; align-items: center; gap: 12px; margin: 18px 0 6px; font-size: 13px; }
-
-@media (max-width: 640px) {
-  .catalog-controls { grid-template-columns: minmax(0, 1fr); padding: 12px; gap: 10px; }
-  .catalog-bar { justify-content: space-between; }
-  .catalog-bar .filter-toggle { display: inline-block; }
-  .catalog-filters { display: none; }
-  .catalog-filters.is-open { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
-  .catalog-filters label { max-width: none; }
-}
-</style>

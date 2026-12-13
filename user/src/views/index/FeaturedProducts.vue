@@ -1,6 +1,8 @@
 <template>
   <section v-if="loading || loadError || hotProducts.length || phoneProducts.length" class="featured-sections">
-    <p v-if="loading" class="featured-loading" role="status">精选商品加载中…</p>
+    <div v-if="loading" class="catalog-skeleton" role="status" aria-label="正在加载精选商品">
+      <el-skeleton v-for="n in 4" :key="n" animated :rows="2" />
+    </div>
     <el-alert v-if="loadError" :title="loadError" type="warning" :closable="false" show-icon>
       <template #default>
         <el-button link type="primary" :disabled="loading" @click="loadFeaturedProducts">重试</el-button>
@@ -115,18 +117,3 @@ onBeforeUnmount(() => {
   loadRequestId += 1
 })
 </script>
-
-<style scoped>
-.featured-sections {
-  display: grid;
-  gap: 24px;
-  margin: 28px auto 40px;
-  width: 100%;
-}
-
-.featured-loading {
-  margin: 0;
-  color: #777;
-  text-align: center;
-}
-</style>
