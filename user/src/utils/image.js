@@ -19,7 +19,9 @@ export function getProductImageUrl(imagePath, fallback = DEFAULT_PRODUCT_IMAGE) 
   if (path.endsWith('/blind_box_mystery.jpg')) return BLIND_BOX_IMAGE
   if (/^(https?:\/\/|\/\/|data:image\/|blob:)/i.test(path)) return path
   const absolutePath = path.startsWith('/') ? path : `/${path}`
-  if (absolutePath.startsWith('/src/assets/') || absolutePath.includes('/src/assets/images/')) return absolutePath
+  if (absolutePath.startsWith('/assets/') || absolutePath.startsWith('/src/assets/') || absolutePath.includes('/src/assets/images/')) {
+    return absolutePath
+  }
 
   const basePath = import.meta.env.VITE_APP_BASE_API || '/dev-api'
   if (absolutePath.startsWith(`${basePath}/`)) return absolutePath

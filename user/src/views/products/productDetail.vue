@@ -291,24 +291,27 @@ const loadProductComments = async (productId = product.value.id, requestId = pro
       // 确保评论数组格式正确
       if (Array.isArray(comments)) {
         // 标准化评论数据结构，确保必要字段存在
-        const normalizeComment = (comment) => ({
-          commentId: comment.commentId || comment.id || 0,
-          productId: comment.productId || productId,
-          userId: comment.userId || 0,
-          parentId: comment.parentId || comment.pid || 0,
-          nickName: comment.nickName || comment.userName || comment.username || '',
-          userAvatar: comment.userAvatar || comment.avatar || DEFAULT_AVATAR_IMAGE,
-          avatar: comment.userAvatar || comment.avatar || DEFAULT_AVATAR_IMAGE,
-          content: comment.content || '',
-          score: comment.score || 0,
-          images: comment.images || comment.imgs || [],
-          likeCount: comment.likeCount || 0,
-          likedByCurrentUser: Boolean(comment.likedByCurrentUser),
-          replyCount: comment.replyCount || 0,
-          createTime: comment.createTime || comment.time || new Date().toISOString(),
-          isAnonymous: comment.isAnonymous || 0,
-          children: (comment.children || comment.replies || []).map(child => normalizeComment(child))
-        })
+        const normalizeComment = (comment) => {
+          const isAnonymous = Number(comment.isAnonymous) === 1
+          return {
+            commentId: comment.commentId || comment.id || 0,
+            productId: comment.productId || productId,
+            userId: comment.userId || 0,
+            parentId: comment.parentId || comment.pid || 0,
+            nickName: isAnonymous ? '匿名用户' : comment.nickName || comment.userName || comment.username || '',
+            avatar: isAnonymous ? DEFAULT_AVATAR_IMAGE
+              : getProductImageUrl(comment.userAvatar || comment.avatar, DEFAULT_AVATAR_IMAGE),
+            content: comment.content || '',
+            score: comment.score || 0,
+            images: comment.images || comment.imgs || [],
+            likeCount: comment.likeCount || 0,
+            likedByCurrentUser: Boolean(comment.likedByCurrentUser),
+            replyCount: comment.replyCount || 0,
+            createTime: comment.createTime || comment.time || new Date().toISOString(),
+            isAnonymous: isAnonymous ? 1 : 0,
+            children: (comment.children || comment.replies || []).map(child => normalizeComment(child))
+          }
+        }
 
         const normalizedComments = comments.map(comment => normalizeComment(comment))
 
@@ -990,8 +993,8 @@ watch(() => route.query.id, (newId, oldId) => {
                       <div class="comment-item">
                         <!-- 评论内容 -->
                         <div class="comment-header">
-                          <img :src="getProductImageUrl(comment.avatar)" :alt="comment.nickName" class="user-avatar"
-                            @error="handleImageError" />
+                          <img :src="comment.avatar" :alt="comment.nickName" class="user-avatar"
+                            @error="handleImageError($event, DEFAULT_AVATAR_IMAGE)" />
                           <div class="user-info">
                             <div class="user-name">{{ comment.isAnonymous === 1 ? '匿名用户' : (comment.nickName ||
                               `用户${comment.userId}`) }}</div>
@@ -1021,8 +1024,8 @@ watch(() => route.query.id, (newId, oldId) => {
                         <div v-if="comment.children && comment.children.length > 0" class="comment-replies">
                           <div v-for="reply in comment.children" :key="reply.commentId" class="reply-item">
                             <div class="reply-header">
-                              <img :src="getProductImageUrl(reply.userAvatar || reply.avatar)" :alt="reply.nickName"
-                                class="reply-avatar" @error="handleImageError" />
+                              <img :src="reply.avatar" :alt="reply.nickName"
+                                class="reply-avatar" @error="handleImageError($event, DEFAULT_AVATAR_IMAGE)" />
                               <div class="reply-user-info">
                                 <div class="reply-user-name">
                                   <span v-if="reply.userId === shopInfo.userId" class="shop-tag">商家</span>
@@ -1046,8 +1049,8 @@ watch(() => route.query.id, (newId, oldId) => {
                               <div v-for="subReply in reply.children" :key="subReply.commentId"
                                 class="sub-reply-item">
                                 <div class="sub-reply-header">
-                                  <img :src="getProductImageUrl(subReply.userAvatar || subReply.avatar)"
-                                    :alt="subReply.nickName" class="sub-reply-avatar" @error="handleImageError" />
+                                  <img :src="subReply.avatar"
+                                    :alt="subReply.nickName" class="sub-reply-avatar" @error="handleImageError($event, DEFAULT_AVATAR_IMAGE)" />
                                   <div class="sub-reply-user-info">
                                     <div class="sub-reply-user-name">
                                       <span v-if="subReply.userId === shopInfo.userId" class="shop-tag">商家</span>
