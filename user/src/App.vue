@@ -1,6 +1,6 @@
 <template>
   <el-config-provider :locale="locale" :size="size">
-    <div id="app">
+    <div class="workspace-root">
       <div v-if="!$route.matched.length" class="workspace-loading" role="status">正在进入工作区</div>
       <router-view v-else />
       <!-- 右侧固定侧边栏 -->
@@ -34,7 +34,8 @@ export default defineComponent({
 /* ========== 全局基础样式 ========== */
 html,
 body,
-#app {
+#app,
+.workspace-root {
   margin: 0;
   padding: 0;
   height: 100%;
@@ -206,7 +207,7 @@ img {
 
 <style scoped>
 /* App.vue 组件自身的样式 */
-#app {
+.workspace-root {
   min-height: 100vh;
   display: flex;
   flex-direction: column;

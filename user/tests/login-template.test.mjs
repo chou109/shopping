@@ -73,3 +73,13 @@ test('honors the server captcha switch on consumer login and registration forms'
   assert.match(loginSource, /this\.captchaEnabled && !value/)
   assert.match(registerSource, /if \(!captchaEnabled\.value\)/)
 })
+
+test('the workspace shell keeps the HTML mount point unique for all three entries', () => {
+  const entry = readFileSync(new URL('../index.html', import.meta.url), 'utf8')
+  const shell = readFileSync(new URL('../src/App.vue', import.meta.url), 'utf8')
+  const { descriptor } = parse(shell)
+  const ids = markup => Array.from(markup.matchAll(/\sid=["']([^"']+)["']/g), match => match[1])
+  const rootIds = ids(entry)
+  assert.ok(rootIds.includes('app'))
+  assert.deepEqual(ids(descriptor.template.content).filter(id => rootIds.includes(id)), [])
+})
