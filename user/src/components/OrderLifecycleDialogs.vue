@@ -8,8 +8,10 @@
     @update:model-value="emit('update:payVisible', $event)"
   >
     <div class="pay-dialog-content">
-      <p>订单金额：<strong>¥{{ formatPrice(order?.payment) }}</strong></p>
-      <p>支付方式：余额支付</p>
+      <span>订单金额</span>
+      <strong>¥{{ formatPrice(order?.payment) }}</strong>
+      <p>将从账户余额支付</p>
+      <span>订单号 {{ order?.orderNo }}</span>
     </div>
     <template #footer>
       <el-button :disabled="paying" @click="emit('update:payVisible', false)">取消</el-button>
@@ -25,7 +27,8 @@
     :show-close="!cancelling" :close-on-click-modal="false" :close-on-press-escape="!cancelling"
     @update:model-value="emit('update:cancelVisible', $event)"
   >
-    <el-form>
+    <el-form label-position="top">
+      <p class="cancel-order">订单号 {{ order?.orderNo }}</p>
       <el-form-item label="取消原因">
         <el-input
           :model-value="cancelReason"
@@ -49,7 +52,8 @@
     width="480px" align-center append-to-body
     @update:model-value="emit('update:logisticsVisible', $event)"
   >
-    <el-descriptions v-if="logisticsOrder" :column="1" border>
+    <OrderTimeline v-if="logisticsOrder" :order="logisticsOrder" />
+    <el-descriptions v-if="logisticsOrder" class="shipment" :column="1" border>
       <el-descriptions-item label="订单编号">{{ logisticsOrder.orderNo }}</el-descriptions-item>
       <el-descriptions-item label="订单状态">{{ logisticsOrder.statusDesc }}</el-descriptions-item>
       <el-descriptions-item label="发货时间">
@@ -74,11 +78,8 @@
   </el-dialog>
 </template>
 
-<style scoped>
-.tracking-number { overflow-wrap: anywhere; }
-</style>
-
 <script setup>
+import OrderTimeline from './OrderTimeline.vue'
 import {
   formatOrderPrice as formatPrice,
   formatOrderTime as formatTime
@@ -111,19 +112,12 @@ const emit = defineEmits([
 </script>
 
 <style scoped>
-.pay-dialog-content {
-  text-align: center;
-  padding: 20px 0;
-}
-
-.pay-dialog-content p {
-  margin: 10px 0;
-  font-size: 14px;
-  color: #666;
-}
-
-.pay-dialog-content strong {
-  color: var(--shop-accent);
-  font-size: 24px;
-}
+.pay-dialog-content { text-align: center; background: var(--shop-accent-soft); padding: 24px 12px; border-radius: 12px; }
+.pay-dialog-content strong { display: block; color: var(--shop-accent-strong); font-size: 30px; margin: 6px auto; }
+.pay-dialog-content p { margin: 8px auto; font-weight: 600; }
+.pay-dialog-content span, .cancel-order { font-size: 13px; color: var(--shop-muted); }
+.cancel-order { margin: 0 0 16px; }
+.order-timeline { margin: 12px auto 22px; }
+.shipment :deep(.el-descriptions__label) { width: 92px; }
+.tracking-number { font-weight: 650; overflow-wrap: anywhere; user-select: all; }
 </style>

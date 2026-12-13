@@ -43,6 +43,8 @@ public class OrderCartCheckoutServiceTest {
         List<Long> ids = java.util.Collections.singletonList(102L);
         OrderInfo order = fixture.service.createOrderFromCart(7L, 9L, ids, BigDecimal.TEN, "checkout-2");
         OrderInfo retry = fixture.service.createOrderFromCart(7L, 9L, ids, new BigDecimal("10.00"), "checkout-2");
+        assertEquals(0L, order.getCreateTime().getTime() % 1000);
+        assertEquals(30 * 60 * 1000L, order.getExpireTime().getTime() - order.getCreateTime().getTime());
         assertEquals(order.getOrderNo(), retry.getOrderNo());
         try {
             fixture.service.createDirectOrder(7L, 101L, 1, 9L, BigDecimal.TEN, "checkout-2");

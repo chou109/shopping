@@ -94,7 +94,7 @@ public class OrderInfo extends BaseEntity
 
     /** 支付时间 */
     @Schema(title = "支付时间")
-    @JsonFormat(pattern = "yyyy-MM-dd")
+    @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss")
     @Excel(name = "支付时间", width = 30, dateFormat = "yyyy-MM-dd")
     private Date paymentTime;
 

@@ -1,6 +1,7 @@
 <template>
   <el-dialog v-model="visible" class="shop-workflow-dialog" title="申请退款" width="600px" align-center append-to-body
     :show-close="!loading" :close-on-click-modal="false" :close-on-press-escape="!loading">
+    <p class="refund-origin">订单号 {{ order?.orderNo }}</p>
     <el-alert :title="order?.status === 20 ? '售后审核通过后，款项全额退回账户余额。' : '请等处理方提供退货地址，寄回商品后在订单里登记物流。'" type="warning" :closable="false" show-icon />
     <el-form ref="formRef" :model="form" :rules="rules" label-position="top" class="refund-form" :disabled="loading">
       <el-form-item label="商品信息">
@@ -32,7 +33,7 @@
           <el-option label="其他原因" value="其他原因" />
         </el-select>
       </el-form-item>
-      <el-form-item label="补充说明"><el-input v-model="form.description" type="textarea" maxlength="400" show-word-limit placeholder="可填写商品问题或退货情况" /></el-form-item>
+      <el-form-item label="补充说明"><el-input v-model="form.description" type="textarea" :rows="3" maxlength="400" show-word-limit placeholder="可填写商品问题或退货情况" /></el-form-item>
       <el-form-item label="退款金额">
         <div class="refund-amount">¥{{ formatPrice(order?.payment) }}</div>
       </el-form-item>
@@ -81,15 +82,15 @@ const submit = async () => {
 </script>
 
 <style scoped>
-.refund-form { margin-top: 18px; }
-.refund-product-info { max-height: 200px; overflow-y: auto; padding: 10px; background: #fafafa; border-radius: 6px; }
-.refund-product-item { display: flex; align-items: center; gap: 16px; padding: 12px 0; border-bottom: 1px solid #f0f0f0; }
-.refund-product-item:last-child { border-bottom: none; }
-.product-image { width: 60px; height: 60px; flex-shrink: 0; border-radius: 4px; overflow: hidden; }
-.product-image img { width: 100%; height: 100%; object-fit: cover; }
-.product-info { flex: 1; min-width: 0; }
-.product-name { margin-bottom: 4px; overflow: hidden; color: #333; font-size: 13px; text-overflow: ellipsis; white-space: nowrap; }
-.product-spec { margin-bottom: 4px; color: #999; font-size: 12px; }
-.product-quantity { color: #666; font-size: 12px; }
-.refund-amount { padding: 10px 0; color: var(--shop-accent); font-size: 20px; font-weight: 700; }
+.refund-origin { margin: 0 0 14px; color: var(--shop-muted); font-size: 13px; }
+.refund-form { margin-top: 16px; }
+.refund-form .el-form-item:last-child { margin: 0; }
+.refund-form :deep(.el-select__wrapper) { min-height: 40px; }
+.refund-product-info { width: 100%; background: var(--shop-page); border-radius: 12px; padding: 12px; }
+.refund-product-item { display: grid; grid-template-columns: 60px 1fr; gap: 12px; align-items: center; line-height: 1.6; }
+.refund-product-item + .refund-product-item { margin-top: 12px; }
+.product-image img { display: block; width: 60px; height: 60px; border-radius: 8px; object-fit: contain; }
+.product-name { color: var(--shop-ink); font-weight: 600; }
+.product-spec, .product-quantity { color: var(--shop-muted); font-size: 13px; }
+.refund-amount { font-size: 23px; font-weight: 700; color: var(--shop-accent); }
 </style>

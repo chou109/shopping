@@ -11,6 +11,7 @@ import com.neuedu.common.utils.SecurityUtils;
 import org.springframework.security.access.AccessDeniedException;
 import com.neuedu.system.service.IProductService;
 
+import java.util.Calendar;
 import java.util.Collections;
 import java.util.Objects;
 import java.util.UUID;
@@ -158,7 +159,8 @@ public class RefundRecordServiceImpl extends ServiceImpl<RefundRecordMapper, Ref
     }
 
     private int createRefund(OrderInfo order, String reason, Long operator, boolean platform) {
-        Date now = DateUtils.getNowDate();
+        // 平台介入使用数据库 NOW()，售后申请也按整秒记录，避免出现介入早于申请。
+        Date now = DateUtils.truncate(DateUtils.getNowDate(), Calendar.SECOND);
         RefundRecord refund = new RefundRecord();
         refund.setRefundNo("R" + UUID.randomUUID().toString().replace("-", ""));
         refund.setOrderNo(order.getOrderNo());
@@ -283,7 +285,7 @@ public class RefundRecordServiceImpl extends ServiceImpl<RefundRecordMapper, Ref
             if (lines.isEmpty() && !unassigned) throw new ServiceException("订单没有商品明细");
         }
         Long operator = SecurityUtils.getUserId();
-        Date refundTime = approve ? DateUtils.getNowDate() : null;
+        Date refundTime = approve ? DateUtils.truncate(DateUtils.getNowDate(), Calendar.SECOND) : null;
         int changed = refundRecordMapper.transitionRefundStatus(refundNo, status,
                 OrderStatusConstants.getRefundStatusDesc(status), opinion, refundTime, refund.getRefundStatus(), operator);
         if (changed != 1) throw new ServiceException("售后状态已变化，请刷新后重试");

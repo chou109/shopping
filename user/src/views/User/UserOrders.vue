@@ -2,42 +2,10 @@
   <div class="user-orders">
     <!-- 订单状态标签页 -->
     <el-tabs v-model="activeTab" @tab-change="handleTabChange">
-      <el-tab-pane label="全部订单" name="all">
+      <el-tab-pane v-for="(label, name) in tabs" :key="name" :label="label" :name="name">
         <template #label>
-          <span>全部订单</span>
-        </template>
-      </el-tab-pane>
-      <el-tab-pane label="待付款" name="waitPay">
-        <template #label>
-          <span>待付款</span>
-          <el-badge v-if="orderCounts.waitPay > 0" :value="orderCounts.waitPay" :max="99" class="tab-badge" />
-        </template>
-      </el-tab-pane>
-      <el-tab-pane label="待发货" name="waitShip">
-        <template #label>
-          <span>待发货</span>
-          <el-badge v-if="orderCounts.waitShip > 0" :value="orderCounts.waitShip" :max="99" class="tab-badge" />
-        </template>
-      </el-tab-pane>
-      <el-tab-pane label="待收货" name="waitReceive">
-        <template #label>
-          <span>待收货</span>
-          <el-badge v-if="orderCounts.waitReceive > 0" :value="orderCounts.waitReceive" :max="99" class="tab-badge" />
-        </template>
-      </el-tab-pane>
-      <el-tab-pane label="待评价" name="waitReview">
-        <template #label>
-          <span>待评价</span>
-        </template>
-      </el-tab-pane>
-      <el-tab-pane label="已完成" name="completed">
-        <template #label>
-          <span>已完成</span>
-        </template>
-      </el-tab-pane>
-      <el-tab-pane label="已取消" name="cancelled">
-        <template #label>
-          <span>已取消</span>
+          {{ label }}
+          <el-badge v-if="orderCounts[name]" :value="orderCounts[name]" :max="99" class="tab-badge" />
         </template>
       </el-tab-pane>
     </el-tabs>
@@ -55,6 +23,7 @@
         </el-empty>
       </div>
 
+      <el-skeleton v-else-if="loading && !orderList.length" :rows="5" animated />
       <div v-else-if="orderList.length === 0" class="empty-orders">
         <el-empty description="暂无订单">
           <el-button type="primary" @click="goShopping">去购物</el-button>
@@ -74,9 +43,15 @@
             </div>
           </div>
 
+          <OrderTimeline :order="order" />
+          <div v-if="order.status === 10 && order.expireTime" class="pay-until">
+            请在 {{ formatTime(order.expireTime) }} 前付款
+          </div>
+          <div v-if="order.cancelReason && !order.refundTime" class="cancel-reason">取消原因 {{ order.cancelReason }}</div>
           <div v-if="order.refund" class="order-after-sales">
             <el-tag :type="order.refund.refundStatus === 3 ? 'success' : 'warning'">{{ order.refund.refundStatusDesc }}</el-tag>
             <span v-if="order.refund.platformRequestedAt">平台售后</span>
+            <span v-if="order.refund.refundReason">申请原因 {{ order.refund.refundReason }}</span>
             <span v-if="order.refund.merchantOpinion">商家原意见 {{ order.refund.merchantOpinion }}</span>
             <span v-if="order.refund.auditOpinion && (!order.refund.merchantOpinion || ![1, 2].includes(order.refund.refundStatus))">
               {{ order.refund.platformRequestedAt ? '平台处理说明' : '商家处理说明' }} {{ order.refund.auditOpinion }}
@@ -128,7 +103,7 @@
             <div class="order-summary">
               <div class="total-info">
                 共 <span class="count">{{ getTotalQuantity(order) }}</span> 件商品，
-                实付：<span class="total-price">¥{{ formatPrice(order.payment) }}</span>
+                {{ orderAmountLabel(order) }} <span class="total-price">¥{{ formatPrice(order.payment) }}</span>
               </div>
               <OrderActions
                 :order="order"
@@ -157,7 +132,7 @@
 
       <!-- 分页 -->
       <div class="pagination-container" v-if="total > pageSize">
-        <el-pagination v-model:current-page="pageNum" v-model:page-size="pageSize" :total="total"
+        <el-pagination size="small" v-model:current-page="pageNum" v-model:page-size="pageSize" :total="total"
           :page-sizes="[10, 20, 50]" layout="prev, pager, next, total" :pager-count="5" @size-change="handleSizeChange"
           @current-change="handleCurrentChange" />
       </div>
@@ -187,7 +162,7 @@
         <el-form-item label="物流单号">
           <el-input v-model="returnShipment.trackingNo" aria-label="退货物流单号" maxlength="80" />
         </el-form-item>
-        <el-button type="primary" native-type="submit" :loading="savingReturnShipment">提交退货物流</el-button>
+        <el-button class="return-submit" type="primary" native-type="submit" :loading="savingReturnShipment">提交退货物流</el-button>
       </el-form>
     </el-dialog>
 
@@ -200,6 +175,8 @@
 <script setup>
 import { ref, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
+import { useListReturn } from '@/composables/useListReturn.mjs'
+import OrderTimeline from '@/components/OrderTimeline.vue'
 import OrderRefundDialog from '@/components/OrderRefundDialog.vue'
 import OrderReviewDialog from '@/components/OrderReviewDialog.vue'
 import OrderActions from '@/components/OrderActions.vue'
@@ -217,6 +194,7 @@ import { getProductImageUrl, handleImageError } from '@/utils/image'
 import { submitOrderReviewBatch } from '@/utils/orderReview.mjs'
 import { useOrderList } from '@/composables/useOrderList.mjs'
 import {
+  orderAmountLabel,
   formatOrderPrice as formatPrice,
   formatOrderTime as formatTime,
   getOrderStatusClass as getStatusClass,
@@ -224,6 +202,10 @@ import {
 } from '@/utils/orderDisplay.mjs'
 
 const router = useRouter()
+const tabs = {
+  all: '全部订单', waitPay: '待付款', waitShip: '待发货', waitReceive: '待收货',
+  waitReview: '待评价', completed: '已完成', cancelled: '取消与退款'
+}
 
 const {
   activeTab,
@@ -242,6 +224,11 @@ const {
   handleSizeChange,
   handleCurrentChange
 } = useOrderList(getMyOrders)
+const { saved, restoreScroll } = useListReturn(() => ({ tab: activeTab.value, page: pageNum.value }))
+if (saved) {
+  activeTab.value = saved.tab
+  pageNum.value = saved.page
+}
 
 const refreshOrderState = async () => {
   await Promise.all([loadOrders(), loadOrderCounts()])
@@ -499,303 +486,78 @@ const handleDeleteOrder = async (order) => {
   }
 }
 
-onMounted(() => {
-  loadOrders()
+onMounted(async () => {
   loadOrderCounts()
+  await loadOrders()
+  await restoreScroll()
 })
 </script>
 
 <style scoped>
-.user-orders {
-  padding: 0;
-  min-height: 100%;
+.user-orders > :deep(.el-tabs) {
+  padding: 0 18px; margin-bottom: 16px; background: white; border: 1px solid var(--shop-line); border-radius: 14px;
 }
-
-.el-tabs {
-  background: white;
-  padding: 0 20px;
-  border-radius: 8px;
-  margin-bottom: 16px;
-  position: sticky;
-  top: 70px;
-  z-index: 10;
-}
-
-:deep(.el-tabs__header) {
-  margin-bottom: 0;
-}
-
-.tab-badge {
-  margin-left: 4px;
-}
-
-.orders-container {
-  min-height: 400px;
-}
-
-.empty-orders {
-  background: transparent;
-  padding: 60px 20px;
-  border-radius: 8px;
-  text-align: center;
-}
-
-.order-list {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-}
-
-.order-after-sales {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex-wrap: wrap;
-  padding: 10px 14px;
-  font-size: 13px;
-  overflow-wrap: anywhere;
-}
-.order-return-note {
-  flex-basis: 100%;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-}
-
-.order-card {
-  background: #fff;
-  border-radius: 8px;
-  overflow: hidden;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
-}
-
-.order-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding: 16px 20px;
-  background: #fafafa;
-  border-bottom: 1px solid #f0f0f0;
-}
-
-.order-info {
-  display: flex;
-  align-items: center;
-  gap: 20px;
-}
-
-.order-no {
-  font-size: 14px;
-  color: #333;
-  font-weight: 500;
-}
-
-.order-time {
-  font-size: 13px;
-  color: #999;
-}
-
-.order-status {
-  font-size: 14px;
-  font-weight: 600;
-  padding: 4px 12px;
-  border-radius: 4px;
-}
-
-.status-wait-pay {
-  color: var(--shop-accent);
-  background: var(--shop-accent-soft);
-}
-
-.status-wait-ship {
-  color: var(--shop-accent);
-  background: var(--shop-accent-soft);
-}
-
-.status-wait-receive {
-  color: #e6a23c;
-  background: #fdf6ec;
-}
-
-.status-wait-review {
-  color: var(--shop-accent-strong);
-  background: var(--shop-accent-soft);
-}
-
-.status-completed {
-  color: #67c23a;
-  background: #f0f9eb;
-}
-
-.status-cancelled {
-  color: #909399;
-  background: #f4f4f5;
-}
-
-.order-products {
-  padding: 16px 20px;
-}
-
-.product-item {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-  padding: 12px;
-  border-radius: 6px;
-  margin-bottom: 8px;
-  cursor: pointer;
-  transition: background 0.3s;
-  color: inherit;
-  text-decoration: none;
-}
-
-.product-item:hover {
-  background: #f9f9f9;
-}
-
-.product-item:focus-visible {
-  outline: 2px solid var(--shop-accent);
-  outline-offset: 2px;
-}
-
-.product-item:last-child {
-  margin-bottom: 0;
-}
-
-.product-image {
-  width: 80px;
-  height: 80px;
-  border-radius: 6px;
-  overflow: hidden;
-  flex-shrink: 0;
-}
-
-.product-image img {
-  width: 100%;
-  height: 100%;
-  object-fit: contain;
-}
-
-.product-info {
-  flex: 1;
-  min-width: 0;
-}
-
-.product-name {
-  font-size: 14px;
-  color: #333;
-  font-weight: 500;
-  margin-bottom: 6px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-}
-
-.product-spec {
-  font-size: 12px;
-  color: #999;
-}
-
-.blind-box-tag {
-  margin-right: 6px;
-  vertical-align: middle;
-}
-
-.product-price {
-  text-align: right;
-  min-width: 100px;
-}
-
-.product-price .price {
-  color: #333;
-  font-size: 14px;
-}
-
-.product-price .quantity {
-  color: #999;
-  font-size: 12px;
-  margin-left: 4px;
-}
-
-.product-subtotal {
-  color: var(--shop-accent);
-  font-size: 14px;
-  font-weight: 600;
-  min-width: 100px;
-  text-align: right;
-}
-
-.order-footer {
-  padding: 16px 20px;
-  border-top: 1px solid #f0f0f0;
-  background: #fafafa;
-}
-
-.order-address {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 13px;
-  color: #666;
-  margin-bottom: 12px;
-}
-
-.order-address .el-icon {
-  color: var(--shop-accent);
-}
-
-.address-detail {
-  color: #999;
-  margin-left: 8px;
-}
-
-.order-summary {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-}
-
-.total-info {
-  font-size: 14px;
-  color: #666;
-}
-
-.total-info .count {
-  color: var(--shop-accent);
-  font-weight: 600;
-}
-
-.total-info .total-price {
-  color: var(--shop-accent);
-  font-size: 18px;
-  font-weight: 700;
-}
-
-.pagination-container {
-  margin-top: 20px;
-  display: flex;
-  justify-content: center;
-  background: transparent;
-  padding: 16px;
-  border-radius: 8px;
-}
-
-.order-help { display: flex; flex-wrap: wrap; gap: 8px 16px; margin-top: 6px; font-size: 13px; }
-.order-help a { color: var(--shop-accent-strong); }
-.order-help a:hover { text-decoration: underline; }
-.order-info, .order-address, .order-summary { flex-wrap: wrap; gap: 8px; min-width: 0; overflow-wrap: anywhere; }
-.order-header { flex-wrap: wrap; gap: 8px; }
-@media (max-width: 768px) {
-  .order-header, .order-footer, .order-products { padding: 9px; }
-  .product-item { display: grid; grid-template-columns: 54px minmax(0, 1fr) auto; padding: 5px; gap: 6px; }
-  .product-image { width: 54px; height: 54px; grid-row: span 2; }
-  .product-price { min-width: 0; grid-column: 2; text-align: left; }
-  .product-subtotal { min-width: 0; grid-column: 3; grid-row: 2; }
-  .product-info { grid-column: 2 / -1; }
-  .order-no, .order-time, .order-status, .total-info { font-size: 12px; }
-  .total-info .total-price { font-size: 15px; }
-  .pagination-container { padding-inline: 0; }
-  .pagination-container :deep(.el-pagination) { flex-wrap: wrap; justify-content: center; }
+.user-orders :deep(.el-tabs__header) { margin: 0; }
+.user-orders :deep(.el-tabs__item) { height: 52px; padding-inline: 16px; }
+.user-orders :deep(.el-tabs__nav-wrap::after) { display: none; }
+.user-orders :deep(.el-tabs__nav-prev), .user-orders :deep(.el-tabs__nav-next) { line-height: 52px; }
+.tab-badge { margin-left: 6px; }
+.tab-badge :deep(.el-badge__content) { background: var(--shop-accent-soft); color: var(--shop-accent-strong); font-weight: 650; }
+.orders-container { min-height: 200px; }
+.order-list { display: grid; gap: 18px; }
+.order-card { border-radius: var(--shop-radius); border: 1px solid var(--shop-line); padding: 0 clamp(14px,2.4cqi,28px); background: white; overflow-wrap: anywhere; animation: var(--shop-enter); }
+.order-header, .order-info, .order-address, .order-summary, .order-help { display: flex; align-items: center; gap: 8px 18px; }
+.order-header, .order-summary { justify-content: space-between; }
+.order-header { border-bottom: 1px solid var(--shop-line); padding: 15px 0; }
+.order-info, .order-address, .order-summary { flex-wrap: wrap; }
+.order-no { font-weight: 600; }
+.order-time, .product-spec, .quantity, .order-address, .cancel-reason { color: var(--shop-muted); font-size: 13px; }
+.order-status { flex: none; border-radius: 18px; padding: 5px 12px; background: var(--shop-accent-soft); color: var(--shop-accent-strong); font-weight: 650; font-size: 13px; }
+.status-completed { color: #0c6a58; background: #e9f6f1; }
+.status-cancelled { color: var(--shop-muted); background: var(--shop-page); }
+.order-timeline { margin: 18px auto; max-width: 650px; }
+.pay-until { font-size: 13px; color: var(--shop-accent-strong); }
+.order-after-sales { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; padding: 14px; background: #fffaef; border: 1px solid #f7e5bf; color: #67471b; border-radius: 10px; line-height: 1.65; }
+.order-after-sales span:not(.el-tag) { flex-basis: 100%; }
+.order-return-note { white-space: pre-line; }
+.return-submit { width: 100%; min-height: 42px; }
+.product-item { display: grid; grid-template-columns: 84px minmax(0,1fr) auto auto; align-items: center; gap: 16px; padding: 14px 0; }
+.product-item + .product-item { border-top: 1px solid var(--shop-line); }
+.product-image { width: 100%; aspect-ratio: 1; overflow: hidden; background: var(--shop-page); border-radius: 10px; }
+.product-image img { width: 100%; height: 100%; object-fit: contain; mix-blend-mode: multiply; padding: 5px; transition: transform .3s var(--shop-ease); }
+.product-item:hover img { transform: scale(1.05); }
+.product-name { font-size: 15px; font-weight: 600; line-height: 1.55; }
+.product-price { white-space: nowrap; }
+.quantity { margin-left: 6px; }
+.product-subtotal { text-align: right; font-weight: 650; min-width: 88px; }
+.order-footer { border-top: 1px solid var(--shop-line); padding: 14px 0 18px; }
+.order-address { gap: 4px 8px; margin-bottom: 12px; }
+.order-summary { gap: 12px; }
+.total-info { font-size: 14px; }
+.total-price { color: var(--shop-accent); font-weight: 700; font-size: 21px; }
+.order-help { margin-top: 14px; justify-content: flex-end; }
+.order-help a { font-size: 13px; color: var(--shop-muted); }
+.order-help a:hover { text-decoration: underline; color: var(--shop-accent); }
+.pagination-container { display: flex; justify-content: center; padding: 18px 0; }
+.pagination-container :deep(.el-pagination) { flex-wrap: wrap; }
+@container (max-width: 640px) {
+  .user-orders > :deep(.el-tabs) { padding-inline: 8px; margin-bottom: 12px; }
+  .user-orders :deep(.el-tabs__item) { padding-inline: 10px; }
+  .order-header { gap: 6px; padding: 12px 0; }
+  .order-info { gap: 4px; }
+  .order-time { width: 100%; }
+  .order-status { padding: 4px 8px; }
+  .order-no, .order-time { font-size: 12px; }
+  .order-card { padding-inline: 12px; }
+  .order-timeline { margin: 16px auto 8px; }
+  .product-item { grid-template-columns: 62px minmax(0,1fr) auto; gap: 4px 10px; }
+  .product-image { grid-row: 1/3; }
+  .product-info { grid-column: 2/-1; }
+  .product-name { font-size: 14px; }
+  .product-price, .quantity { font-size: 12px; }
+  .product-subtotal { min-width: auto; }
+  .order-summary { justify-content: flex-end; }
+  .order-help a { padding-block: 5px; }
+  .order-after-sales { margin-top: 12px; font-size: 13px; }
 }
 </style>

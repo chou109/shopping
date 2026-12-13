@@ -48,6 +48,8 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
             <id property="id" column="latest_refund_id" />
             <result property="refundNo" column="latest_refund_no" />
             <result property="refundStatus" column="latest_refund_status" />
+            <result property="createTime" column="latest_refund_created" />
+            <result property="refundReason" column="latest_refund_reason" />
             <result property="refundStatusDesc" column="latest_refund_desc" />
             <result property="auditOpinion" column="latest_refund_opinion" />
             <result property="merchantOpinion" column="latest_merchant_opinion" />
@@ -121,6 +123,7 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
             <include refid="orderFulfillmentShop"/>
         end as buyer_support_shop_id,
         rr.id as latest_refund_id, rr.refund_no as latest_refund_no, rr.refund_status as latest_refund_status,
+        rr.create_time as latest_refund_created, rr.refund_reason as latest_refund_reason,
         rr.refund_status_desc as latest_refund_desc, rr.audit_opinion as latest_refund_opinion,
         rr.merchant_opinion as latest_merchant_opinion,
         rr.platform_requested_at as latest_refund_platform_at,
@@ -383,7 +386,8 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
             <if test="isBlindBox != null">is_blind_box,</if>
         </trim>
         <trim prefix="values (" suffix=")" suffixOverrides=",">
-            <if test="createTime != null">#{createTime},</if>
+            <!-- 自动填充的 createTime 含毫秒，DATETIME(0) 会进位。与支付和平台介入同用数据库整秒。 -->
+            <if test="createTime != null">now(),</if>
             <if test="updateTime != null">#{updateTime},</if>
             <if test="createUser != null">#{createUser},</if>
             <if test="updateUser != null">#{updateUser},</if>

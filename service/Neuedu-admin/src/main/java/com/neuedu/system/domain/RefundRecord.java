@@ -100,7 +100,7 @@ public class RefundRecord extends BaseEntity
 
     /** 退款时间 */
     @Schema(title = "退款时间")
-    @JsonFormat(pattern = "yyyy-MM-dd")
+    @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss")
     @Excel(name = "退款时间", width = 30, dateFormat = "yyyy-MM-dd")
     private Date refundTime;
 

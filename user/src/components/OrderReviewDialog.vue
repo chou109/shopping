@@ -8,13 +8,13 @@
           <div class="product-name">{{ item.productName }}</div>
         </div>
         <div class="review-score">
-          <span class="label">商品评分：</span>
-          <el-rate v-model="item.score" :texts="['很差', '较差', '一般', '较好', '非常好']" :disabled="loading" show-text />
+          <span class="label">商品评分</span>
+          <el-rate :aria-label="`${item.productName}的评分`" v-model="item.score" :texts="['很差', '较差', '一般', '较好', '非常好']" :disabled="loading" show-text />
         </div>
         <div class="review-content">
           <el-input v-model="item.content" type="textarea" :rows="3"
             :aria-label="`评价${item.productName || '商品'}`" :disabled="loading"
-            placeholder="请分享您的购物体验，帮助其他买家做出更好的选择~" maxlength="500" show-word-limit />
+            placeholder="说说商品的使用体验，给其他买家一点参考" maxlength="500" show-word-limit />
         </div>
         <div class="review-anonymous">
           <el-checkbox v-model="item.isAnonymous" :disabled="loading">匿名评价</el-checkbox>
@@ -63,13 +63,12 @@ const submit = () => {
 </script>
 
 <style scoped>
-.review-item { margin-bottom: 16px; padding: 20px; background: #fafafa; border-radius: 8px; }
-.review-item:last-child { margin-bottom: 0; }
-.review-product { display: flex; align-items: center; gap: 12px; margin-bottom: 16px; padding-bottom: 16px; border-bottom: 1px solid #eee; }
-.review-product .product-img { width: 60px; height: 60px; border: 1px solid #eee; border-radius: 6px; object-fit: cover; }
-.review-product .product-name { flex: 1; color: #333; font-size: 14px; font-weight: 500; }
-.review-score { display: flex; flex-wrap: wrap; align-items: center; margin-bottom: 16px; }
-.review-score .label { margin-right: 12px; color: #666; font-size: 14px; }
-.review-content { margin-bottom: 12px; }
-.review-anonymous { display: flex; justify-content: flex-end; }
+.review-item + .review-item { margin-top: 20px; padding-top: 18px; border-top: 1px solid var(--shop-line); }
+.review-product { display: grid; grid-template-columns: 68px 1fr; align-items: center; gap: 14px; padding: 12px; background: var(--shop-page); border-radius: 12px; }
+.product-img { width: 68px; height: 68px; border-radius: 9px; object-fit: contain; }
+.product-name { color: var(--shop-ink); font-weight: 600; line-height: 1.6; }
+.review-score { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; margin: 14px 0; }
+.review-score :deep(.el-rate) { --el-rate-icon-size: 24px; --el-rate-icon-margin: 6px; }
+.review-content :deep(textarea) { padding: 12px 12px 26px; line-height: 1.6; }
+.review-anonymous { margin-top: 8px; }
 </style>

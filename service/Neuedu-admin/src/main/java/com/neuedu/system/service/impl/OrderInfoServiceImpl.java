@@ -71,6 +71,13 @@ public class OrderInfoServiceImpl extends ServiceImpl<OrderInfoMapper, OrderInfo
     // 订单超时时间（分钟）
     private static final int ORDER_EXPIRE_MINUTES = 30;
 
+    private static void initializeOrderTimes(OrderInfo order) {
+        // MySQL DATETIME(0) 会四舍五入毫秒。与支付 SQL 的 NOW() 一致，建单时先截到整秒。
+        Date createdAt = DateUtils.truncate(DateUtils.getNowDate(), Calendar.SECOND);
+        order.setCreateTime(createdAt);
+        order.setExpireTime(DateUtils.addMinutes(createdAt, ORDER_EXPIRE_MINUTES));
+    }
+
 
     /**
      * 查询订单
@@ -282,11 +289,7 @@ public class OrderInfoServiceImpl extends ServiceImpl<OrderInfoMapper, OrderInfo
         orderInfo.setPayment(totalAmount);
         orderInfo.setPostage(BigDecimal.ZERO); // 这里可以计算邮费
 
-        // 设置订单超时时间（30分钟后）
-        Date expireTime = DateUtils.addMinutes(DateUtils.getNowDate(), ORDER_EXPIRE_MINUTES);
-        orderInfo.setExpireTime(expireTime);
-
-        orderInfo.setCreateTime(DateUtils.getNowDate());
+        initializeOrderTimes(orderInfo);
         orderInfoMapper.insertOrderInfo(orderInfo);
 
         // 7. 创建订单明细
@@ -314,7 +317,7 @@ public class OrderInfoServiceImpl extends ServiceImpl<OrderInfoMapper, OrderInfo
                 orderDetail.setActivityMainImage(cartItem.getProductMainImage());
             }
 
-            orderDetail.setCreateTime(DateUtils.getNowDate());
+            orderDetail.setCreateTime(orderInfo.getCreateTime());
             orderDetails.add(orderDetail);
 
             // 记录状态变更
@@ -445,11 +448,7 @@ public class OrderInfoServiceImpl extends ServiceImpl<OrderInfoMapper, OrderInfo
         orderInfo.setPayment(totalAmount);
         orderInfo.setPostage(BigDecimal.ZERO);
 
-        // 设置订单超时时间（30分钟后）
-        Date expireTime = DateUtils.addMinutes(DateUtils.getNowDate(), ORDER_EXPIRE_MINUTES);
-        orderInfo.setExpireTime(expireTime);
-
-        orderInfo.setCreateTime(DateUtils.getNowDate());
+        initializeOrderTimes(orderInfo);
         orderInfoMapper.insertOrderInfo(orderInfo);
 
         // 7. 创建订单明细
@@ -467,7 +466,7 @@ public class OrderInfoServiceImpl extends ServiceImpl<OrderInfoMapper, OrderInfo
         orderDetail.setDeleteFlag(0);
         orderDetail.setStatus(OrderStatusConstants.WAIT_PAY);
         orderDetail.setStatusDesc(OrderStatusConstants.getOrderStatusDesc(OrderStatusConstants.WAIT_PAY));
-        orderDetail.setCreateTime(DateUtils.getNowDate());
+        orderDetail.setCreateTime(orderInfo.getCreateTime());
 
         orderDetailService.insertOrderDetail(orderDetail);
 
@@ -566,16 +565,12 @@ public class OrderInfoServiceImpl extends ServiceImpl<OrderInfoMapper, OrderInfo
         orderInfo.setPayment(totalAmount);
         orderInfo.setPostage(BigDecimal.ZERO);
 
-        // 设置订单超时时间（30分钟后）
-        Date expireTime = DateUtils.addMinutes(DateUtils.getNowDate(), ORDER_EXPIRE_MINUTES);
-        orderInfo.setExpireTime(expireTime);
-
         // 如果有盲盒标记，设置为盲盒订单
         if (remark != null && remark.contains("盲盒")) {
             orderInfo.setIsBlindBox(true);
         }
 
-        orderInfo.setCreateTime(DateUtils.getNowDate());
+        initializeOrderTimes(orderInfo);
         orderInfoMapper.insertOrderInfo(orderInfo);
 
         // 7. 创建订单明细
@@ -595,7 +590,7 @@ public class OrderInfoServiceImpl extends ServiceImpl<OrderInfoMapper, OrderInfo
         orderDetail.setDeleteFlag(0);
         orderDetail.setStatus(OrderStatusConstants.WAIT_PAY);
         orderDetail.setStatusDesc(OrderStatusConstants.getOrderStatusDesc(OrderStatusConstants.WAIT_PAY));
-        orderDetail.setCreateTime(DateUtils.getNowDate());
+        orderDetail.setCreateTime(orderInfo.getCreateTime());
 
         orderDetailService.insertOrderDetail(orderDetail);
 
@@ -784,7 +779,7 @@ public class OrderInfoServiceImpl extends ServiceImpl<OrderInfoMapper, OrderInfo
         change.setId(order.getId());
         change.setStatus(OrderStatusConstants.WAIT_RECEIVE);
         change.setStatusDesc(OrderStatusConstants.getOrderStatusDesc(change.getStatus()));
-        change.setShipTime(DateUtils.getNowDate());
+        change.setShipTime(DateUtils.truncate(DateUtils.getNowDate(), Calendar.SECOND));
         change.setShippingCompany(carrier);
         change.setTrackingNo(tracking);
         change.setUpdateTime(change.getShipTime());
@@ -828,7 +823,7 @@ public class OrderInfoServiceImpl extends ServiceImpl<OrderInfoMapper, OrderInfo
         // 更新订单状态为待评价
         orderInfo.setStatus(OrderStatusConstants.WAIT_REVIEW);
         orderInfo.setStatusDesc(OrderStatusConstants.getOrderStatusDesc(OrderStatusConstants.WAIT_REVIEW));
-        orderInfo.setReceiveTime(DateUtils.getNowDate());
+        orderInfo.setReceiveTime(DateUtils.truncate(DateUtils.getNowDate(), Calendar.SECOND));
         int result = orderInfoMapper.updateOrderInfo(orderInfo);
 
         if (result > 0 && orderStatusRecordService != null) {

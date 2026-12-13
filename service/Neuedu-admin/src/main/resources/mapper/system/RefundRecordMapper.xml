@@ -150,7 +150,8 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
             <if test="platformRequestedAt != null">platform_requested_at,</if>
          </trim>
         <trim prefix="values (" suffix=")" suffixOverrides=",">
-            <if test="createTime != null">#{createTime},</if>
+            <!-- 自动填充的 createTime 含毫秒，DATETIME(0) 会进位。与支付和平台介入同用数据库整秒。 -->
+            <if test="createTime != null">now(),</if>
             <if test="updateTime != null">#{updateTime},</if>
             <if test="createUser != null">#{createUser},</if>
             <if test="updateUser != null">#{updateUser},</if>

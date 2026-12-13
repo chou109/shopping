@@ -6,7 +6,8 @@
       </span>
       <el-button
         v-else
-        size="small"
+        :plain="action.type === 'warning'"
+        :text="action.type === 'danger'"
         :type="action.type"
         :loading="(action.id === 'delete' && deletingOrderIds.has(order.id)) || (action.id === 'confirm-receipt' && receiptSubmitting && receiptActionOrderNo === order.orderNo)"
         :disabled="action.id === 'confirm-receipt' && receiptActionOrderNo !== null && receiptActionOrderNo !== order.orderNo"
@@ -48,20 +49,11 @@ const actions = computed(() => getOrderActions(props.order))
 </script>
 
 <style scoped>
-.order-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  align-items: center;
-}
-
-.order-actions > .el-button { margin: 0; }
-
-.no-refund-tip {
-  color: #909399;
-  font-size: 12px;
-  padding: 5px 10px;
-  background: #f4f4f5;
-  border-radius: 4px;
+.order-actions { display: flex; align-items: center; justify-content: flex-end; gap: 8px; flex-wrap: wrap; }
+.order-actions .el-button { margin: 0; min-height: 38px; padding: 0 14px; }
+.no-refund-tip { color: var(--shop-muted); font-size: 13px; }
+@container (max-width: 540px) {
+  .order-actions { gap: 6px; }
+  .order-actions .el-button { font-size: 13px; padding-inline: 10px; }
 }
 </style>
