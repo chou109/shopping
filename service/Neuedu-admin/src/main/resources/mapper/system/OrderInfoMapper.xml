@@ -50,6 +50,7 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
             <result property="refundStatus" column="latest_refund_status" />
             <result property="refundStatusDesc" column="latest_refund_desc" />
             <result property="auditOpinion" column="latest_refund_opinion" />
+            <result property="merchantOpinion" column="latest_merchant_opinion" />
             <result property="platformRequestedAt" column="latest_refund_platform_at" />
             <result property="returnInstructions" column="latest_refund_return_instructions" />
             <result property="returnCarrier" column="latest_refund_return_carrier" />
@@ -121,6 +122,7 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
         end as buyer_support_shop_id,
         rr.id as latest_refund_id, rr.refund_no as latest_refund_no, rr.refund_status as latest_refund_status,
         rr.refund_status_desc as latest_refund_desc, rr.audit_opinion as latest_refund_opinion,
+        rr.merchant_opinion as latest_merchant_opinion,
         rr.platform_requested_at as latest_refund_platform_at,
         rr.return_instructions as latest_refund_return_instructions,
         rr.return_carrier as latest_refund_return_carrier,
@@ -250,6 +252,28 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
         insert into order_checkout_request(user_id, request_id, request_hash, order_no)
         values(#{userId}, #{requestId}, sha2(#{snapshot}, 256), #{orderNo})
     </insert>
+
+    <resultMap type="OrderInfo" id="RefundOrder" extends="OrderInfoRow">
+        <collection property="orderDetails" ofType="OrderDetail" notNullColumn="line_id">
+            <id property="id" column="line_id" />
+            <result property="productId" column="product_id" />
+            <result property="productName" column="product_name" />
+            <result property="currentUnitPrice" column="current_unit_price" />
+            <result property="quantity" column="quantity" />
+            <result property="totalPrice" column="total_price" />
+        </collection>
+    </resultMap>
+
+    <!-- 平台只读取已介入订单的付款、物流和下单时的商品快照。 -->
+    <select id="selectPlatformRefundOrder" resultMap="RefundOrder">
+        select oi.id, oi.order_no, oi.payment, oi.payment_time, oi.status, oi.status_desc,
+               oi.shipping_company, oi.tracking_no, oi.ship_time, oi.receive_time,
+               od.id as line_id, od.product_id, od.product_name, od.current_unit_price, od.quantity, od.total_price
+        from refund_record rr join order_info oi on oi.order_no = rr.order_no and oi.delete_flag = 0
+        left join order_detail od on od.order_no = oi.order_no and od.delete_flag = 0
+        where rr.refund_no = #{refundNo} and rr.platform_requested_at is not null and rr.delete_flag = 0
+        order by od.id
+    </select>
 
     <select id="lockOrderForFulfillment" resultMap="OrderInfoRow">
         select * from order_info where order_no = #{orderNo} and delete_flag = 0 for update

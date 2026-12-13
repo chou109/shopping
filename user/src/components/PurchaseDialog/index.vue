@@ -10,6 +10,8 @@
     :before-close="handleDialogClose"
   >
     <div class="purchase-container">
+      <el-alert v-if="order?.isBlindBox" type="warning" :closable="false"
+        title="每人限购一次。提交订单后即占用名额，付款后不支持退款。" />
       <div class="purchase-content">
         <!-- 左侧订单信息 -->
         <div class="order-section">

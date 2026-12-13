@@ -6,6 +6,7 @@ import com.neuedu.common.core.domain.AjaxResult;
 import com.neuedu.common.core.page.TableDataInfo;
 import com.neuedu.common.enums.BusinessType;
 import com.neuedu.system.domain.RefundRecord;
+import com.neuedu.system.domain.OrderInfo;
 import com.neuedu.system.domain.RefundReview;
 import com.neuedu.system.mapper.OrderInfoMapper;
 import com.neuedu.system.service.IRefundRecordService;
@@ -33,6 +34,12 @@ public class PlatformRefundController extends BaseController {
         query.setRefundStatus(status);
         startPage();
         return getDataTable(refunds.selectRefundRecordList(query));
+    }
+
+    @GetMapping("/{refundNo}/order")
+    public AjaxResult order(@PathVariable String refundNo) {
+        OrderInfo order = orders.selectPlatformRefundOrder(refundNo);
+        return order == null ? error("订单不存在或未转交平台") : success(order);
     }
 
     @PutMapping("/{refundNo}/review")

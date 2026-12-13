@@ -5,6 +5,7 @@ import com.neuedu.common.utils.SecurityUtils;
 
 import com.neuedu.common.core.domain.entity.SysUser;
 import com.neuedu.system.service.IProductService;
+import com.neuedu.system.service.IRefundRecordService;
 import com.neuedu.system.service.IShopService;
 import com.neuedu.system.service.ISysUserService;
 import com.neuedu.system.constants.OrderStatusConstants;
@@ -48,6 +49,8 @@ public class ProductCommentServiceImpl extends ServiceImpl<ProductCommentMapper,
     private ISysUserService sysUserService;
     @Autowired
     private OrderInfoMapper orderInfoMapper;
+    @Autowired
+    private IRefundRecordService refundRecordService;
     /**
      * 查询商品评论
      * 
@@ -215,6 +218,9 @@ public class ProductCommentServiceImpl extends ServiceImpl<ProductCommentMapper,
         }
         if (!OrderStatusConstants.WAIT_REVIEW.equals(order.getStatus())) {
             throw new ServiceException("当前订单状态不允许评价");
+        }
+        if (refundRecordService.hasPendingRefund(order.getOrderNo())) {
+            throw new ServiceException("售后处理中，暂不能评价");
         }
 
         Product product = productService.selectProductByIdIncludingArchived(comment.getProductId());

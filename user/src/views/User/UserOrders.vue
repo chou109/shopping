@@ -77,7 +77,10 @@
           <div v-if="order.refund" class="order-after-sales">
             <el-tag :type="order.refund.refundStatus === 3 ? 'success' : 'warning'">{{ order.refund.refundStatusDesc }}</el-tag>
             <span v-if="order.refund.platformRequestedAt">平台售后</span>
-            <span v-if="order.refund.auditOpinion">处理说明：{{ order.refund.auditOpinion }}</span>
+            <span v-if="order.refund.merchantOpinion">商家原意见 {{ order.refund.merchantOpinion }}</span>
+            <span v-if="order.refund.auditOpinion && (!order.refund.merchantOpinion || ![1, 2].includes(order.refund.refundStatus))">
+              {{ order.refund.platformRequestedAt ? '平台处理说明' : '商家处理说明' }} {{ order.refund.auditOpinion }}
+            </span>
             <span v-if="order.refund.returnInstructions" class="order-return-note">退货地址与说明：{{ order.refund.returnInstructions }}</span>
             <span v-if="order.refund.returnTrackingNo">退货物流：{{ order.refund.returnCarrier }} {{ order.refund.returnTrackingNo }}</span>
             <el-button v-if="order.refund.returnInstructions && [1, 2].includes(order.refund.refundStatus)"

@@ -145,7 +145,21 @@ public class ProductCommentOrderAuthorizationTest {
         assertEquals(1, inserts[0]);
     }
 
+    @Test
+    public void pendingRefundBlocksNewReviews() {
+        authenticate(42L);
+        ProductCommentServiceImpl service = service(order(OrderStatusConstants.WAIT_REVIEW), (method, args) -> {
+            if ("insertProductComment".equals(method)) fail("review published during refund");
+            return defaultValue(method);
+        }, true);
+        expectServiceException(() -> service.publishComment(comment()));
+    }
+
     private static ProductCommentServiceImpl service(OrderInfo lockedOrder, ProductCommentCall commentCall) {
+        return service(lockedOrder, commentCall, false);
+    }
+
+    private static ProductCommentServiceImpl service(OrderInfo lockedOrder, ProductCommentCall commentCall, boolean pending) {
         ProductCommentMapper comments = proxy(ProductCommentMapper.class, (method, args) -> commentCall.invoke(method, args));
         Product archivedProduct = new Product();
         archivedProduct.setDeleteFlag(1);
@@ -158,6 +172,9 @@ public class ProductCommentOrderAuthorizationTest {
             Field field = ProductCommentServiceImpl.class.getDeclaredField("orderInfoMapper");
             field.setAccessible(true);
             field.set(service, orders);
+            Field refunds = ProductCommentServiceImpl.class.getDeclaredField("refundRecordService");
+            refunds.setAccessible(true);
+            refunds.set(service, proxy(IRefundRecordService.class, (method, args) -> pending));
         } catch (ReflectiveOperationException error) {
             throw new AssertionError(error);
         }

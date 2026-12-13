@@ -370,7 +370,7 @@ onMounted(() => {
                 <el-icon>
                   <CircleCheck />
                 </el-icon>
-                <span>特殊商品不可退货</span>
+                <span>盲盒下单后占用限购次数，付款后不支持退款</span>
               </div>
             </div>
 

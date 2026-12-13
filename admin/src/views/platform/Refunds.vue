@@ -24,6 +24,9 @@
       <el-table-column prop="refundReason" label="申请原因" min-width="205" show-overflow-tooltip />
       <el-table-column prop="refundAmount" label="退款金额（元）" width="125" />
       <el-table-column prop="refundStatusDesc" label="处理状态" width="115" />
+      <el-table-column label="处理人" width="110">
+        <template #default="{ row }">{{ pending(row) ? '待裁定' : '平台 #' + row.updateUser }}</template>
+      </el-table-column>
       <el-table-column label="操作" width="112">
         <template #default="{ row }"><el-button link type="primary" @click="open(row)">{{ pending(row) ? '处理' : '查看' }}</el-button></template>
       </el-table-column>
@@ -48,16 +51,32 @@
         <el-button type="primary" native-type="submit" :loading="saving">接手售后</el-button>
       </el-form>
       <template v-else-if="selected">
+        <div v-if="orderFailed" role="alert">
+          订单资料加载失败
+          <el-button link type="primary" @click="loadOrder(selected)">重新加载</el-button>
+        </div>
+        <el-skeleton v-else-if="!order" :rows="3" animated />
+        <div v-else class="refund-order">
+          <strong>{{ order.statusDesc }} · 实付 ¥{{ order.payment }}</strong>
+          <p v-for="line in order.orderDetails" :key="line.id">{{ line.productName }} · ¥{{ line.currentUnitPrice }} × {{ line.quantity }}</p>
+          <p v-if="order.trackingNo">发货物流 {{ order.shippingCompany }} {{ order.trackingNo }}</p>
+        </div>
         <el-descriptions :column="1" border>
           <el-descriptions-item label="订单编号">{{ selected.orderNo }}</el-descriptions-item>
           <el-descriptions-item label="退款单号">{{ selected.refundNo }}</el-descriptions-item>
           <el-descriptions-item label="申请原因">{{ selected.refundReason }}</el-descriptions-item>
           <el-descriptions-item label="退款金额">¥{{ selected.refundAmount }}</el-descriptions-item>
-          <el-descriptions-item v-if="selected.auditOpinion" label="此前处理说明">{{ selected.auditOpinion }}</el-descriptions-item>
+          <el-descriptions-item v-if="selected.merchantOpinion" label="商家原意见">
+            {{ selected.merchantOpinion }} <span v-if="selected.merchantReviewerId"> · 商家 #{{ selected.merchantReviewerId }}</span>
+          </el-descriptions-item>
+          <el-descriptions-item v-if="selected.auditOpinion && (!pending(selected) || !selected.merchantOpinion)"
+            :label="pending(selected) ? '此前处理说明' : '平台裁定'">
+            {{ selected.auditOpinion }} <span v-if="!pending(selected)"> · 平台 #{{ selected.updateUser }}</span>
+          </el-descriptions-item>
           <el-descriptions-item v-if="selected.returnTrackingNo" label="退货物流">{{ selected.returnCarrier }} {{ selected.returnTrackingNo }}</el-descriptions-item>
           <el-descriptions-item v-if="selected.returnInstructions && !pending(selected)" label="退货说明">{{ selected.returnInstructions }}</el-descriptions-item>
         </el-descriptions>
-        <el-form v-if="pending(selected)" class="refund-form" label-position="top" :disabled="saving" @submit.prevent="save">
+        <el-form v-if="pending(selected)" class="refund-form" label-position="top" :disabled="saving || !order" @submit.prevent="save">
           <el-form-item v-if="selected.returnRequired && !selected.returnTrackingNo" label="退货地址与说明">
             <el-input v-model="returnInstructions" type="textarea" aria-label="退货地址与说明" maxlength="500"
               placeholder="填写收件人、电话、地址和寄回要求" />
@@ -74,7 +93,7 @@
           <el-checkbox v-if="selected.returnRequired && draft.status === 3" v-model="draft.returned">已核实商品退回</el-checkbox>
         </el-form>
       </template>
-      <template #footer><el-button v-if="pending(selected)" type="primary" :loading="saving" @click="save">提交处理结果</el-button></template>
+      <template #footer><el-button v-if="pending(selected)" type="primary" :disabled="!order" :loading="saving" @click="save">提交处理结果</el-button></template>
     </el-dialog>
   </div>
 </template>
@@ -84,7 +103,7 @@ import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import {
-  listPlatformRefunds, listUnassignedPaidOrders, openUnassignedRefund, reviewPlatformRefund, sendPlatformReturnInstructions
+  getPlatformRefundOrder, listPlatformRefunds, listUnassignedPaidOrders, openUnassignedRefund, reviewPlatformRefund, sendPlatformReturnInstructions
 } from '@/api/system/platform'
 
 const queue = ref('refunds')
@@ -101,6 +120,8 @@ const failed = ref(false)
 const saving = ref(false)
 const visible = ref(false)
 const selected = ref(null)
+const order = ref(null)
+const orderFailed = ref(false)
 const exceptionSelected = computed(() => selected.value != null && !selected.value.refundNo)
 const draft = reactive({ status: null, opinion: '', returned: false })
 const returnInstructions = ref('')
@@ -139,15 +160,27 @@ watch(routeOrderNo, value => {
   search()
 })
 
+async function loadOrder(item) {
+  order.value = null
+  orderFailed.value = false
+  try {
+    const { data } = await getPlatformRefundOrder(item.refundNo)
+    if (selected.value.refundNo === item.refundNo) order.value = data
+  } catch {
+    if (selected.value.refundNo === item.refundNo) orderFailed.value = true
+  }
+}
+
 function open(item) {
   selected.value = item
+  if (item.refundNo) loadOrder(item)
   returnInstructions.value = item.returnInstructions || ''
   Object.assign(draft, { status: null, opinion: '', returned: false })
   visible.value = true
 }
 
 async function save() {
-  if (saving.value) return
+  if (saving.value || !order.value) return
   if (!draft.status || !draft.opinion.trim() || (draft.status === 3 && selected.value.returnRequired && !draft.returned)) {
     ElMessage.warning('请选择处理结果、填写说明，并确认退货状态')
     return

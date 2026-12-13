@@ -16,6 +16,7 @@ export function getProductImageUrl(imagePath, fallback = DEFAULT_PRODUCT_IMAGE) 
   if (typeof imagePath !== 'string' || !imagePath.trim()) return fallback
 
   const path = imagePath.trim()
+  if (path.endsWith('/blind_box_mystery.jpg')) return BLIND_BOX_IMAGE
   if (/^(https?:\/\/|\/\/|data:image\/|blob:)/i.test(path)) return path
   const absolutePath = path.startsWith('/') ? path : `/${path}`
   if (absolutePath.startsWith('/src/assets/') || absolutePath.includes('/src/assets/images/')) return absolutePath

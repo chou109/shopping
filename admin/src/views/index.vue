@@ -130,7 +130,10 @@
               <el-empty v-else-if="hotProducts.length === 0" description="暂无热门商品" />
               <div v-else v-for="product in hotProducts" :key="product.id" class="product-item">
                 <div class="product-image">
-                  <el-image :src="getProductImage(product.mainImage)" fit="cover" style="width: 60px; height: 60px; border-radius: 8px;">
+                  <div v-if="product.mainImage?.endsWith('/blind_box_mystery.jpg')" class="image-placeholder" aria-label="盲盒">
+                    <el-icon><Present /></el-icon>
+                  </div>
+                  <el-image v-else :src="getProductImage(product.mainImage)" fit="cover" style="width: 60px; height: 60px; border-radius: 8px;">
                     <template #error>
                       <div class="image-placeholder">
                         <el-icon><Picture /></el-icon>
@@ -203,6 +206,7 @@ import { ref, onMounted, onUnmounted, nextTick, computed } from 'vue'
 import { useRouter } from 'vue-router'
 import echarts from '@/utils/echarts'
 import {
+  Present,
   ShoppingCart, List, Shop, User,
   Plus, Edit, Setting, Picture, TrendCharts,
   Money, Star, Document, Upload, Download, Search

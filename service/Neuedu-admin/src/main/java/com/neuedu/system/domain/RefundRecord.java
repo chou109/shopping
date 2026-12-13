@@ -89,6 +89,10 @@ public class RefundRecord extends BaseEntity
     @Excel(name = "审核意见")
     private String auditOpinion;
 
+    private String merchantOpinion;
+
+    private Long merchantReviewerId;
+
     /** 退款方式：1-原路退回 2-余额退回 */
     @Schema(title = "退款方式：1-原路退回 2-余额退回")
     @Excel(name = "退款方式：1-原路退回 2-余额退回")

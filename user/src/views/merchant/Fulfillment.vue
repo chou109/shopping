@@ -19,6 +19,7 @@
           <div>
             <strong>{{ item.orderNo }}</strong>
             <p v-if="refunds">{{ item.refundReason }}</p>
+            <p v-if="refunds && item.platformRequestedAt && [3, 5].includes(item.refundStatus)">平台裁定 {{ item.auditOpinion }}</p>
             <p v-else>{{ item.createTime }}</p>
           </div>
           <div>
@@ -49,6 +50,7 @@
           <span class="merchant-tracking-number">{{ detail.trackingNo }}</span>
         </el-descriptions-item>
         <el-descriptions-item v-if="detail.refund" label="售后">{{ detail.refund.refundStatusDesc }} {{ detail.refund.auditOpinion }}</el-descriptions-item>
+        <el-descriptions-item v-if="detail.refund?.merchantOpinion" label="本店原意见">{{ detail.refund.merchantOpinion }}</el-descriptions-item>
       </el-descriptions>
     </el-dialog>
 

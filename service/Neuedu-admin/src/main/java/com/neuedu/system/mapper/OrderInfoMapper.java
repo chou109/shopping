@@ -60,6 +60,8 @@ public interface OrderInfoMapper extends BaseMapper<OrderInfo>
 
     OrderInfo lockOrderForFulfillment(@Param("orderNo") String orderNo);
 
+    OrderInfo selectPlatformRefundOrder(@Param("refundNo") String refundNo);
+
     Long selectFulfillmentShopId(@Param("orderNo") String orderNo);
 
     List<OrderInfo> selectUnassignedPaidOrders(@Param("orderNo") String orderNo);

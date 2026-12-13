@@ -26,6 +26,8 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
         <result property="returnCarrier" column="return_carrier" />
         <result property="returnTrackingNo" column="return_tracking_no" />
         <result property="returnRequired" column="return_required" />
+        <result property="merchantOpinion" column="merchant_opinion" />
+        <result property="merchantReviewerId" column="merchant_reviewer_id" />
     </resultMap>
 
     <sql id="selectRefundRecordVo">
@@ -106,7 +108,9 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
     </update>
 
     <update id="requestPlatform">
-        update refund_record set platform_requested_at = now(), refund_status = 2,
+        update refund_record set merchant_opinion = audit_opinion,
+            merchant_reviewer_id = if(refund_status in (4, 5), update_user, null),
+            platform_requested_at = now(), refund_status = 2,
             refund_status_desc = '平台处理中', update_user = #{operatorId}, update_time = now()
         where id = #{id} and platform_requested_at is null and refund_status in (1, 2, 4, 5) and delete_flag = 0
     </update>
