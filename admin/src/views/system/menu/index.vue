@@ -1,5 +1,6 @@
 <template>
-   <div class="app-container">
+   <div class="app-container directory-page">
+      <WorkspaceHeading title="菜单与权限标识" :count="loading || listError ? undefined : total" unit="个" description="展开目录查看页面和按钮。隐藏只影响侧栏，停用会影响角色权限。" />
       <el-form :model="queryParams" ref="queryRef" :inline="true" v-show="showSearch">
          <el-form-item label="菜单名称" prop="menuName">
             <el-input
@@ -30,19 +31,17 @@
          <el-col :span="1.5">
             <el-button
                type="primary"
-               plain
                icon="Plus"
                @click="handleAdd"
                v-hasPermi="['system:menu:add']"
             >新增</el-button>
          </el-col>
          <el-col :span="1.5">
-            <el-button 
-               type="info"
-               plain
+            <el-button
+               type="default"
                icon="Sort"
                @click="toggleExpandAll"
-            >展开/折叠</el-button>
+            >{{ isExpandAll ? '全部折叠' : '全部展开' }}</el-button>
          </el-col>
          <right-toolbar v-model:showSearch="showSearch" @queryTable="getList"></right-toolbar>
       </el-row>
@@ -52,46 +51,56 @@
          </template>
       </el-alert>
 
-      <el-table
-         v-if="refreshTable"
+      <el-table :row-class-name="({ row }) => row.status === '1' ? 'is-inactive' : ''"
+         v-if="refreshTable && !listError"
          v-loading="loading"
          :data="menuList"
          row-key="menuId"
          :default-expand-all="isExpandAll"
+         :indent="compact ? 8 : 18"
          :tree-props="{ children: 'children', hasChildren: 'hasChildren' }"
       >
-         <el-table-column prop="menuName" label="菜单名称" :show-overflow-tooltip="true" width="160"></el-table-column>
-         <el-table-column prop="icon" label="图标" align="center" width="100">
-            <template #default="scope">
-               <svg-icon :icon-class="scope.row.icon" />
+         <el-table-column prop="menuName" label="菜单与权限" min-width="172">
+            <template #default="{ row }">
+               <svg-icon v-if="row.icon && row.icon !== '#'" :icon-class="row.icon" />
+               <b> {{ row.menuName }}</b>
+               <span class="record-note">
+                  {{ menuTypes[row.menuType] }} · 排序 {{ row.orderNum }}
+                  <span v-if="row.status === '1'" class="record-signal"> · 停用</span>
+                  <span v-else-if="row.menuType !== 'F' && row.visible === '1'"> · 已隐藏</span>
+               </span>
+               <span v-if="compact" class="record-note">{{ row.perms || row.component || row.path }}</span>
             </template>
          </el-table-column>
-         <el-table-column prop="orderNum" label="排序" width="60"></el-table-column>
-         <el-table-column prop="perms" label="权限标识" :show-overflow-tooltip="true"></el-table-column>
-         <el-table-column prop="component" label="组件路径" :show-overflow-tooltip="true"></el-table-column>
-         <el-table-column prop="status" label="状态" width="80">
-            <template #default="scope">
-               <dict-tag :options="sys_normal_disable" :value="scope.row.status" />
+         <el-table-column v-if="!compact" label="权限标识 / 组件路径" min-width="168">
+            <template #default="{ row }">
+               <span class="record-main">{{ row.perms || row.path || '—' }}</span>
+               <span class="record-note">{{ row.component }}</span>
             </template>
          </el-table-column>
-         <el-table-column label="创建时间" align="center" prop="createTime">
-            <template #default="scope">
-               <span>{{ parseTime(scope.row.createTime) }}</span>
+         <el-table-column v-if="!compact" prop="status" label="状态" width="90">
+            <template #default="{ row }">
+               <dict-tag :options="sys_normal_disable" :value="row.status" />
             </template>
          </el-table-column>
-         <el-table-column label="操作" align="center" width="210" class-name="small-padding fixed-width">
+         <el-table-column v-if="!compact" label="创建时间" align="center" prop="createTime" width="126">
+            <template #default="{ row }">{{ parseTime(row.createTime) || '—' }}</template>
+         </el-table-column>
+         <el-table-column label="操作" align="center" :width="compact ? 84 : 226">
             <template #default="scope">
-               <el-button link type="primary" icon="Edit" @click="handleUpdate(scope.row)" v-hasPermi="['system:menu:edit']">修改</el-button>
-               <el-button link type="primary" icon="Plus" @click="handleAdd(scope.row)" v-hasPermi="['system:menu:add']">新增</el-button>
-               <el-button link type="primary" icon="Delete" @click="handleDelete(scope.row)" v-hasPermi="['system:menu:remove']">删除</el-button>
+               <div class="record-actions">
+                  <el-button link type="primary" icon="Edit" @click="handleUpdate(scope.row)" v-hasPermi="['system:menu:edit']">修改</el-button>
+                  <el-button v-if="scope.row.menuType !== 'F'" link type="primary" icon="Plus" @click="handleAdd(scope.row)" v-hasPermi="['system:menu:add']">新增</el-button>
+                  <el-button link type="danger" icon="Delete" @click="handleDelete(scope.row)" v-hasPermi="['system:menu:remove']">删除</el-button>
+               </div>
             </template>
          </el-table-column>
       </el-table>
 
       <!-- 添加或修改菜单对话框 -->
-      <el-dialog :title="title" v-model="open" width="680px" append-to-body>
-         <el-form ref="menuRef" :model="form" :rules="rules" label-width="100px">
-            <el-row>
+      <el-dialog :title="title" v-model="open" width="680px" append-to-body align-center :show-close="!saving" :close-on-click-modal="false" :close-on-press-escape="!saving" destroy-on-close>
+         <el-form ref="menuRef" :model="form" :rules="rules" label-position="top" :disabled="saving">
+            <el-row :gutter="16">
                <el-col :span="24">
                   <el-form-item label="上级菜单">
                      <el-alert v-if="menuOptionsError" :title="menuOptionsError" type="error" :closable="false" show-icon>
@@ -101,7 +110,7 @@
                      </el-alert>
                      <el-tree-select
                         v-model="form.parentId"
-                        :data="menuOptions"
+                        :data="parentOptions" filterable
                         :loading="menuOptionsLoading"
                         :disabled="menuOptionsLoading || Boolean(menuOptionsError)"
                         :props="{ value: 'menuId', label: 'menuName', children: 'children' }"
@@ -114,9 +123,9 @@
                <el-col :span="24">
                   <el-form-item label="菜单类型" prop="menuType">
                      <el-radio-group v-model="form.menuType">
-                        <el-radio label="M">目录</el-radio>
-                        <el-radio label="C">菜单</el-radio>
-                        <el-radio label="F">按钮</el-radio>
+                        <el-radio value="M">目录</el-radio>
+                        <el-radio value="C">菜单</el-radio>
+                        <el-radio value="F">按钮</el-radio>
                      </el-radio-group>
                   </el-form-item>
                </el-col>
@@ -124,13 +133,13 @@
                   <el-form-item label="菜单图标" prop="icon">
                      <el-popover
                         placement="bottom-start"
-                        :width="540"
-                        v-model:visible="showChooseIcon"
+                        ref="iconPopover"
+                        width="min(540px, calc(100vw - 32px))"
                         trigger="click"
-                        @show="showSelectIcon"
+                        @show="iconSelectRef?.reset()"
                      >
                         <template #reference>
-                           <el-input v-model="form.icon" placeholder="点击选择图标" @blur="showSelectIcon" v-click-outside="hideSelectIcon" readonly>
+                           <el-input v-model="form.icon" placeholder="点击选择图标" @keydown.enter.prevent="$event.target.click()" readonly>
                               <template #prefix>
                                  <svg-icon
                                     v-if="form.icon"
@@ -166,8 +175,8 @@
                         </span>
                      </template>
                      <el-radio-group v-model="form.isFrame">
-                        <el-radio label="0">是</el-radio>
-                        <el-radio label="1">否</el-radio>
+                        <el-radio value="0">是</el-radio>
+                        <el-radio value="1">否</el-radio>
                      </el-radio-group>
                   </el-form-item>
                </el-col>
@@ -195,7 +204,7 @@
                         </span>
                      </template>
                      <el-input v-model="form.component" placeholder="请输入组件路径" >
-                        <template #prepend>src/view/</template>
+                        <template #prepend>src/views/</template>
                      </el-input>
                   </el-form-item>
                </el-col>
@@ -236,8 +245,8 @@
                         </span>
                      </template>
                      <el-radio-group v-model="form.isCache">
-                        <el-radio label="0">缓存</el-radio>
-                        <el-radio label="1">不缓存</el-radio>
+                        <el-radio value="0">缓存</el-radio>
+                        <el-radio value="1">不缓存</el-radio>
                      </el-radio-group>
                   </el-form-item>
                </el-col>
@@ -255,16 +264,16 @@
                         <el-radio
                            v-for="dict in sys_show_hide"
                            :key="dict.value"
-                           :label="dict.value"
+                           :value="dict.value"
                         >{{ dict.label }}</el-radio>
                      </el-radio-group>
                   </el-form-item>
                </el-col>
-               <el-col :span="12" v-if="form.menuType != 'F'">
+               <el-col :span="12">
                   <el-form-item>
                      <template #label>
                         <span>
-                           <el-tooltip content="选择停用则路由将不会出现在侧边栏，也不能被访问" placement="top">
+                           <el-tooltip content="选择停用后，不再向角色授予该菜单或按钮权限" placement="top">
                               <el-icon><question-filled /></el-icon>
                            </el-tooltip>
                            菜单状态
@@ -274,7 +283,7 @@
                         <el-radio
                            v-for="dict in sys_normal_disable"
                            :key="dict.value"
-                           :label="dict.value"
+                           :value="dict.value"
                         >{{ dict.label }}</el-radio>
                      </el-radio-group>
                   </el-form-item>
@@ -283,8 +292,8 @@
          </el-form>
          <template #footer>
             <div class="dialog-footer">
-               <el-button type="primary" @click="submitForm">确 定</el-button>
-               <el-button @click="cancel">取 消</el-button>
+               <el-button type="primary" :disabled="menuOptionsLoading || Boolean(menuOptionsError)" :loading="saving" @click="submitForm">保存</el-button>
+               <el-button :disabled="saving" @click="cancel">取消</el-button>
             </div>
          </template>
       </el-dialog>
@@ -292,26 +301,30 @@
 </template>
 
 <script setup name="Menu">
+import WorkspaceHeading from '@/components/WorkspaceHeading'
+import { useMediaQuery } from '@vueuse/core'
 import { addMenu, delMenu, getMenu, listMenu, updateMenu } from "@/api/system/menu";
 import SvgIcon from "@/components/SvgIcon";
 import IconSelect from "@/components/IconSelect";
-import { ClickOutside as vClickOutside } from 'element-plus'
 
+const compact = useMediaQuery('(max-width: 1040px)');
 const { proxy } = getCurrentInstance();
 const { sys_show_hide, sys_normal_disable } = proxy.useDict("sys_show_hide", "sys_normal_disable");
 
 const menuList = ref([]);
+const total = ref(0);
 const open = ref(false);
 const loading = ref(true);
 const listError = ref("");
-const showSearch = ref(true);
+const showSearch = ref(!compact.value);
 const title = ref("");
 const menuOptions = ref([]);
 const menuOptionsLoading = ref(false);
 const menuOptionsError = ref("");
 const isExpandAll = ref(false);
 const refreshTable = ref(true);
-const showChooseIcon = ref(false);
+const menuTypes = { M: '目录', C: '页面', F: '按钮' };
+const iconPopover = ref(null);
 const iconSelectRef = ref(null);
 let menuListRequestId = 0;
 let menuOptionsRequestId = 0;
@@ -320,7 +333,7 @@ const data = reactive({
   form: {},
   queryParams: {
     menuName: undefined,
-    visible: undefined
+    status: undefined
   },
   rules: {
     menuName: [{ required: true, message: "菜单名称不能为空", trigger: "blur" }],
@@ -331,6 +344,14 @@ const data = reactive({
 
 const { queryParams, form, rules } = toRefs(data);
 
+// 上级不能是按钮、当前菜单或其下级。
+const parentOptions = computed(() => {
+  const eligible = items => items
+    .filter(item => item.menuType !== 'F' && item.menuId !== form.value.menuId)
+    .map(item => item.children ? { ...item, children: eligible(item.children) } : item);
+  return eligible(menuOptions.value);
+});
+
 /** 查询菜单列表 */
 async function getList() {
   const requestId = ++menuListRequestId;
@@ -340,6 +361,7 @@ async function getList() {
     const response = await listMenu(queryParams.value);
     if (requestId !== menuListRequestId) return;
     if (!Array.isArray(response.data)) throw new Error("菜单列表数据格式异常");
+    total.value = response.data.length;
     menuList.value = proxy.handleTree(response.data, "menuId");
   } catch (error) {
     if (requestId === menuListRequestId) {
@@ -393,23 +415,9 @@ function reset() {
   };
   proxy.resetForm("menuRef");
 }
-/** 展示下拉图标 */
-function showSelectIcon() {
-  iconSelectRef.value.reset();
-  showChooseIcon.value = true;
-}
-/** 选择图标 */
 function selected(name) {
   form.value.icon = name;
-  showChooseIcon.value = false;
-}
-/** 图标外层点击隐藏下拉列表 */
-function hideSelectIcon(event) {
-  var elem = event.relatedTarget || event.srcElement || event.target || event.currentTarget;
-  var className = elem.className;
-  if (className !== "el-input__inner") {
-    showChooseIcon.value = false;
-  }
+  iconPopover.value?.hide();
 }
 /** 搜索按钮操作 */
 function handleQuery() {
@@ -451,24 +459,23 @@ async function handleUpdate(row) {
   });
 }
 /** 提交按钮 */
-function submitForm() {
-  proxy.$refs["menuRef"].validate(valid => {
-    if (valid) {
-      if (form.value.menuId != undefined) {
-        updateMenu(form.value).then(response => {
-          proxy.$modal.msgSuccess("修改成功");
-          open.value = false;
-          getList();
-        });
-      } else {
-        addMenu(form.value).then(response => {
-          proxy.$modal.msgSuccess("新增成功");
-          open.value = false;
-          getList();
-        });
-      }
-    }
-  });
+const saving = ref(false);
+async function submitForm() {
+  if (saving.value || menuOptionsLoading.value || menuOptionsError.value || !proxy.$refs.menuRef) return;
+  saving.value = true;
+  try {
+    if (!await proxy.$refs.menuRef.validate().catch(() => false)) return;
+    const editing = form.value.menuId != null;
+    if (editing) await updateMenu(form.value);
+    else await addMenu(form.value);
+    proxy.$modal.msgSuccess(editing ? "修改成功" : "新增成功");
+    open.value = false;
+    await getList();
+  } catch {
+    // 请求失败时保留表单以便重试。
+  } finally {
+    saving.value = false;
+  }
 }
 /** 删除按钮操作 */
 function handleDelete(row) {

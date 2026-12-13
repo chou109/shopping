@@ -1,20 +1,13 @@
 <template>
   <div class="icon-body">
-    <el-input
-      v-model="iconName"
-      style="position: relative;"
-      clearable
-      placeholder="请输入图标名称"
-      @clear="filterIcons"
-      @input="filterIcons"
-    >
-      <template #suffix><el-icon><Search /></el-icon></template>
-    </el-input>
+    <el-input v-model="iconName" clearable placeholder="请输入图标名称" prefix-icon="Search" />
     <div class="icon-list">
-      <button type="button" v-for="(item, index) in iconList" :key="index" :aria-label="`选择图标：${item}`" @click="selectedIcon(item)">
-        <svg-icon :icon-class="item" style="height: 30px;width: 16px;" />
+      <button v-for="item in iconList" :key="item" type="button" :title="item"
+        :aria-label="`选择图标：${item}`" @click="emit('selected', item)">
+        <svg-icon :icon-class="item" />
         <span>{{ item }}</span>
       </button>
+      <el-empty v-if="!iconList.length" description="没有匹配的图标" :image-size="48" />
     </div>
   </div>
 </template>
@@ -22,64 +15,45 @@
 <script setup>
 import icons from './requireIcons'
 
-const iconName = ref('');
-const iconList = ref(icons);
-const emit = defineEmits(['selected']);
-
-function filterIcons() {
-  iconList.value = icons
-  if (iconName.value) {
-    iconList.value = icons.filter(item => item.indexOf(iconName.value) !== -1)
-  }
-}
-
-function selectedIcon(name) {
-  emit('selected', name)
-  document.body.click()
-}
-
-function reset() {
-  iconName.value = ''
-  iconList.value = icons
-}
-
-defineExpose({
-  reset
+const emit = defineEmits(['selected'])
+const iconName = ref('')
+const iconList = computed(() => {
+  const query = iconName.value.trim().toLowerCase()
+  return icons.filter(item => item.toLowerCase().includes(query))
 })
+
+defineExpose({ reset: () => { iconName.value = '' } })
 </script>
 
-<style lang='scss' scoped>
-.icon-body {
-  width: 100%;
-  padding: 10px;
-  .icon-list {
-    height: 200px;
-    overflow-y: scroll;
-    button {
-      display: flex;
-      align-items: center;
-      height: 30px;
-      line-height: 30px;
-      margin-bottom: -5px;
-      padding: 0;
-      border: 0;
-      background: transparent;
-      color: inherit;
-      cursor: pointer;
-      width: 33%;
-      float: left;
-      text-align: left;
-      &:focus-visible {
-        outline: 2px solid var(--el-color-primary);
-        outline-offset: -2px;
-      }
-    }
-    span {
-      display: inline-block;
-      vertical-align: -0.15em;
-      fill: currentColor;
-      overflow: hidden;
-    }
-  }
+<style scoped>
+.icon-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(115px, 1fr));
+  align-content: start;
+  gap: 4px;
+  margin-top: 8px;
+  max-height: min(240px, 35dvh);
+  overflow-y: auto;
+  overscroll-behavior: contain;
 }
+.icon-list button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  min-height: 40px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+.icon-list button:hover, .icon-list button:focus-visible {
+  background: var(--shop-accent-soft);
+  color: var(--shop-accent-strong);
+}
+.icon-list .svg-icon { flex-shrink: 0; font-size: 16px; }
+.icon-list span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.icon-list .el-empty { grid-column: 1 / -1; padding-block: 8px; }
 </style>
