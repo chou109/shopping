@@ -18,8 +18,9 @@
         </el-badge>
       </div>
 
+      <RouterLink v-if="pendingOnly" to="/platform/support" class="pending-back">待受理 · 查看全部会话</RouterLink>
       <div class="session-list" v-loading="loadingSession">
-        <button v-for="session in sessionList" :key="session.sessionId" type="button" :disabled="sending"
+        <button v-for="session in visibleSessions" :key="session.sessionId" type="button" :disabled="sending"
           :class="['session-item', { active: currentSession?.sessionId === session.sessionId }]"
           :aria-pressed="currentSession?.sessionId === session.sessionId"
           :aria-label="`打开与${session.userName || '用户'}的会话，未读${session.unreadCount || 0}条`"
@@ -48,7 +49,7 @@
           <span>{{ sessionError }}</span>
           <el-button link type="primary" :disabled="loadingSession" @click="loadSessions()">重试</el-button>
         </div>
-        <div class="empty-session" v-if="sessionList.length === 0 && !loadingSession && !sessionError">
+        <div class="empty-session" v-if="visibleSessions.length === 0 && !loadingSession && !sessionError">
           <el-empty description="暂无会话" :image-size="100" />
         </div>
       </div>
@@ -169,6 +170,7 @@
 </template>
 
 <script setup name="CustomerServiceAdmin">
+import { useRoute } from 'vue-router'
 import { ref, computed, onMounted, nextTick, onUnmounted } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import useUserStore from '@/store/modules/user'
@@ -183,7 +185,10 @@ import {
 import { CustomerMessageDataError, readCustomerMessageList } from '@/utils/customerMessageData.mjs'
 
 // 响应式数据
+const route = useRoute()
+const pendingOnly = computed(() => route.query.state === 'pending')
 const sessionList = ref([])
+const visibleSessions = computed(() => pendingOnly.value ? sessionList.value.filter(item => item.handoff?.state === 'pending') : sessionList.value)
 const currentSession = ref(null)
 const messageList = ref([])
 const inputMessage = ref('')
@@ -502,6 +507,7 @@ onUnmounted(() => {
 </script>
 
 <style scoped lang="scss">
+.pending-back { display: block; color: var(--shop-accent); padding: 12px 14px; }
 .customer-service-admin {
   display: grid;
   grid-template-columns: minmax(200px, 28%) minmax(0, 1fr);

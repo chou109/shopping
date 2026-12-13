@@ -1,638 +1,137 @@
 package com.neuedu.system.controller;
 
-import java.math.BigDecimal;
-import java.text.SimpleDateFormat;
-import java.util.*;
-
-import com.neuedu.common.utils.SecurityUtils;
-import lombok.RequiredArgsConstructor;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.web.bind.annotation.*;
 import com.neuedu.common.core.controller.BaseController;
 import com.neuedu.common.core.domain.AjaxResult;
-import com.neuedu.system.constants.OrderStatusConstants;
-import com.neuedu.system.domain.*;
-import com.neuedu.system.service.*;
+import com.neuedu.common.core.page.TableDataInfo;
+import com.neuedu.common.exception.ServiceException;
+import com.neuedu.system.mapper.DashboardMapper;
+import com.neuedu.system.service.IProductService;
+import com.neuedu.system.service.IShopService;
 import io.swagger.v3.oas.annotations.tags.Tag;
-import io.swagger.v3.oas.annotations.Operation;
+import lombok.RequiredArgsConstructor;
+import org.springframework.format.annotation.DateTimeFormat;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.web.bind.annotation.*;
 
-/**
- * 首页统计Dashboard Controller
- * 根据用户角色返回不同的统计数据：
- * - 超级管理员(user_id=1)：查看所有店铺的统计信息
- * - 商家(user_id=2)：只查看自己店铺的统计信息
- * 
- * @author system
- * @date 2025-12-28
- */
+import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.time.LocalDate;
+import java.util.*;
+
 @RestController
 @RequestMapping("/system/dashboard")
-@Tag(name = "【首页统计】Dashboard")
-@RequiredArgsConstructor(onConstructor = @__(@Autowired))
-public class DashboardController extends BaseController
-{
-    private final IProductService productService;
-    private final IOrderInfoService orderInfoService;
-    private final IShopService shopService;
-    private final IUserService userService;
-    private final ICategoryService categoryService;
+@PreAuthorize("hasAuthority('admin')")
+@Tag(name = "平台经营看板")
+@RequiredArgsConstructor
+public class DashboardController extends BaseController {
+    private final DashboardMapper dashboard;
+    private final IProductService products;
+    private final IShopService shops;
 
-    /**
-     * 获取首页统计数据
-     * 根据当前登录用户角色返回不同的数据
-     */
-    @Operation(summary = "获取首页统计数据")
+    private static final List<String> GROUPS = Arrays.asList("10", "20", "30", "40", "50", "60", "refunded");
+
     @GetMapping("/statistics")
-    public AjaxResult getStatistics()
-    {
-        Long userId = SecurityUtils.getUserId();
-        Map<String, Object> result = new HashMap<>();
-        
-        // 判断用户角色
-        boolean isAdmin = (userId != null && userId == 1L);
-        
-        if (isAdmin) {
-            // 超级管理员：获取所有数据
-            result = getAdminStatistics();
-        } else {
-            // 商家：只获取自己店铺的数据
-            result = getMerchantStatistics(userId);
-        }
-        
-        return success(result);
+    public AjaxResult getStatistics() {
+        Map<String, Object> summary = dashboard.summary();
+        summary.put("role", "admin");
+        return success(summary);
     }
 
-    /**
-     * 获取统计卡片数据
-     */
-    @Operation(summary = "获取统计卡片数据")
     @GetMapping("/stats-cards")
-    public AjaxResult getStatsCards()
-    {
-        Long userId = SecurityUtils.getUserId();
-        boolean isAdmin = (userId != null && userId == 1L);
-        
-        List<Map<String, Object>> statsCards = new ArrayList<>();
-        
-        if (isAdmin) {
-            // 管理员视角
-            // 1. 总商品数
-            Product productQuery = new Product();
-            List<Product> allProducts = productService.selectProductList(productQuery);
-            int totalProducts = allProducts != null ? allProducts.size() : 0;
-            
-            // 2. 总订单数
-            OrderInfo orderQuery = new OrderInfo();
-            List<OrderInfo> allOrders = orderInfoService.selectOrderInfoList(orderQuery);
-            int totalOrders = allOrders != null ? allOrders.size() : 0;
-            
-            // 3. 总销售额
-            BigDecimal totalSales = totalSales(allOrders);
-            
-            // 4. 总店铺数
-            Shop shopQuery = new Shop();
-            List<Shop> allShops = shopService.selectShopList(shopQuery);
-            int totalShops = allShops != null ? allShops.size() : 0;
-            
-            // 5. 总用户数
-            User userQuery = new User();
-            List<User> allUsers = userService.selectUserList(userQuery);
-            int totalUsers = allUsers != null ? allUsers.size() : 0;
-            
-            statsCards.add(createStatsCard("总商品数", String.valueOf(totalProducts), "ShoppingCart", 
-                    "linear-gradient(135deg, #1890ff, #36cfc9)"));
-            statsCards.add(createStatsCard("订单数量", String.valueOf(totalOrders), "List", 
-                    "linear-gradient(135deg, #52c41a, #95de64)"));
-            statsCards.add(createStatsCard("销售总额", "¥" + totalSales.setScale(2, BigDecimal.ROUND_HALF_UP), "Money", 
-                    "linear-gradient(135deg, #faad14, #ffc53d)"));
-            statsCards.add(createStatsCard("店铺数量", String.valueOf(totalShops), "Shop", 
-                    "linear-gradient(135deg, #722ed1, #b37feb)"));
-            
-        } else {
-            // 商家视角 - 根据店铺ID筛选
-            Shop myShop = shopService.selectShopByUserId(userId);
-            
-            if (myShop != null) {
-                Long myShopId = myShop.getId();
-                
-                // 1. 我的商品数 - 通过shopId筛选
-                Product productQuery = new Product();
-                productQuery.setShopId(myShopId);
-                List<Product> myProducts = productService.selectProductList(productQuery);
-                int myProductCount = myProducts != null ? myProducts.size() : 0;
-                
-                // 2. 我的订单数（待发货 status=20）
-                int pendingOrders = 0;
-                OrderInfo orderQuery = new OrderInfo();
-                List<OrderInfo> allOrders = orderInfoService.selectOrderInfoList(orderQuery);
-                if (allOrders != null && myProducts != null) {
-                    Set<Long> myProductIds = new HashSet<>();
-                    for (Product p : myProducts) {
-                        myProductIds.add(p.getId());
-                    }
-                    for (OrderInfo order : allOrders) {
-                        if (order.getStatus() != null && order.getStatus() == 20) { // 待发货
-                            if (order.getOrderDetails() != null) {
-                                for (OrderDetail detail : order.getOrderDetails()) {
-                                    if (myProductIds.contains(detail.getProductId())) {
-                                        pendingOrders++;
-                                        break;
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-                
-                // 3. 店铺销量
-                Long salesCount = myShop.getSalesCount() != null ? myShop.getSalesCount() : 0L;
-                
-                // 4. 店铺评分
-                BigDecimal shopScore = myShop.getShopScore() != null ? myShop.getShopScore() : BigDecimal.ZERO;
-                
-                statsCards.add(createStatsCard("我的商品", String.valueOf(myProductCount), "ShoppingCart", 
-                        "linear-gradient(135deg, #1890ff, #36cfc9)"));
-                statsCards.add(createStatsCard("待发货订单", String.valueOf(pendingOrders), "List", 
-                        "linear-gradient(135deg, #f5222d, #ff7875)"));
-                statsCards.add(createStatsCard("店铺销量", String.valueOf(salesCount), "TrendCharts", 
-                        "linear-gradient(135deg, #52c41a, #95de64)"));
-                statsCards.add(createStatsCard("店铺评分", shopScore.setScale(1, BigDecimal.ROUND_HALF_UP) + "分", "Star", 
-                        "linear-gradient(135deg, #faad14, #ffc53d)"));
-            } else {
-                // 没有店铺
-                statsCards.add(createStatsCard("我的商品", "0", "ShoppingCart", 
-                        "linear-gradient(135deg, #1890ff, #36cfc9)"));
-                statsCards.add(createStatsCard("待发货订单", "0", "List", 
-                        "linear-gradient(135deg, #f5222d, #ff7875)"));
-                statsCards.add(createStatsCard("店铺销量", "0", "TrendCharts", 
-                        "linear-gradient(135deg, #52c41a, #95de64)"));
-                statsCards.add(createStatsCard("店铺评分", "0分", "Star", 
-                        "linear-gradient(135deg, #faad14, #ffc53d)"));
-            }
-        }
-        
-        return success(statsCards);
+    public AjaxResult getStatsCards() {
+        Map<String, Object> summary = dashboard.summary();
+        BigDecimal sales = new BigDecimal(summary.get("totalSales").toString());
+        return success(Arrays.asList(
+                createStatsCard("总商品数", summary.get("totalProducts").toString(), "ShoppingCart", "#3154c9"),
+                createStatsCard("订单数量", summary.get("totalOrders").toString(), "List", "#087665"),
+                createStatsCard("销售总额", "¥" + sales.setScale(2, RoundingMode.HALF_UP), "Money", "#a84c17"),
+                createStatsCard("店铺数量", summary.get("totalShops").toString(), "Shop", "#654aba")
+        ));
     }
 
-    /**
-     * 获取销售趋势数据
-     */
-    @Operation(summary = "获取销售趋势数据")
     @GetMapping("/sales-trend")
-    public AjaxResult getSalesTrend(@RequestParam(defaultValue = "week") String timeRange)
-    {
-        Long userId = SecurityUtils.getUserId();
-        boolean isAdmin = (userId != null && userId == 1L);
-        
-        // 根据时间范围计算日期
-        Calendar calendar = Calendar.getInstance();
-        SimpleDateFormat sdf = new SimpleDateFormat("yyyy-MM-dd");
-        
+    public AjaxResult getSalesTrend(@RequestParam(defaultValue = "week") String timeRange) {
+        int days;
+        switch (timeRange) {
+            case "month": days = 30; break;
+            case "quarter": days = 90; break;
+            case "year": days = 365; break;
+            default: days = 7;
+        }
+        LocalDate start = LocalDate.now().minusDays(days - 1L);
+        return success(salesTrend(start, days, dashboard.salesTrend(start)));
+    }
+
+    static Map<String, Object> salesTrend(LocalDate start, int days, List<Map<String, Object>> rows) {
+        Map<String, Map<String, Object>> byDay = new HashMap<>();
+        for (Map<String, Object> row : rows) byDay.put(row.get("saleDate").toString(), row);
         List<String> dates = new ArrayList<>();
-        List<BigDecimal> amounts = new ArrayList<>();
-        List<Integer> orderCounts = new ArrayList<>();
-        
-        int days = 7; // 默认一周
-        if ("month".equals(timeRange)) {
-            days = 30;
-        } else if ("quarter".equals(timeRange)) {
-            days = 90;
-        } else if ("year".equals(timeRange)) {
-            days = 365;
+        List<Object> amounts = new ArrayList<>();
+        List<Object> counts = new ArrayList<>();
+        for (int i = 0; i < days; i++) {
+            String day = start.plusDays(i).toString();
+            Map<String, Object> row = byDay.getOrDefault(day, Collections.emptyMap());
+            dates.add(day);
+            amounts.add(row.getOrDefault("amount", BigDecimal.ZERO));
+            counts.add(row.getOrDefault("orders", 0));
         }
-        
-        // 获取订单列表
-        OrderInfo orderQuery = new OrderInfo();
-        List<OrderInfo> allOrders = orderInfoService.selectOrderInfoList(orderQuery);
-        
-        // 如果是商家，过滤自己店铺的商品订单
-        Set<Long> myProductIds = new HashSet<>();
-        if (!isAdmin) {
-            Shop myShop = shopService.selectShopByUserId(userId);
-            if (myShop != null) {
-                Product productQuery = new Product();
-                productQuery.setShopId(myShop.getId());
-                List<Product> myProducts = productService.selectProductList(productQuery);
-                if (myProducts != null) {
-                    for (Product p : myProducts) {
-                        myProductIds.add(p.getId());
-                    }
-                }
-            }
-        }
-        
-        // 按日期统计
-        Map<String, BigDecimal> dailyAmounts = new HashMap<>();
-        Map<String, Integer> dailyOrders = new HashMap<>();
-        
-        for (int i = days - 1; i >= 0; i--) {
-            calendar.setTime(new Date());
-            calendar.add(Calendar.DAY_OF_MONTH, -i);
-            String dateStr = sdf.format(calendar.getTime());
-            dates.add(dateStr);
-            dailyAmounts.put(dateStr, BigDecimal.ZERO);
-            dailyOrders.put(dateStr, 0);
-        }
-        
-        if (allOrders != null) {
-            for (OrderInfo order : allOrders) {
-                if (order.getCreateTime() == null || !countsAsSale(order)) {
-                    continue; // 跳过未支付订单
-                }
-                
-                String orderDate = sdf.format(order.getCreateTime());
-                if (!dailyAmounts.containsKey(orderDate)) {
-                    continue;
-                }
-                
-                // 商家只统计自己商品的订单
-                if (!isAdmin) {
-                    boolean isMyOrder = false;
-                    if (order.getOrderDetails() != null) {
-                        for (OrderDetail detail : order.getOrderDetails()) {
-                            if (myProductIds.contains(detail.getProductId())) {
-                                isMyOrder = true;
-                                break;
-                            }
-                        }
-                    }
-                    if (!isMyOrder) continue;
-                }
-                
-                BigDecimal currentAmount = dailyAmounts.get(orderDate);
-                dailyAmounts.put(orderDate, currentAmount.add(order.getPayment()));
-                dailyOrders.put(orderDate, dailyOrders.get(orderDate) + 1);
-            }
-        }
-        
-        for (String date : dates) {
-            amounts.add(dailyAmounts.get(date));
-            orderCounts.add(dailyOrders.get(date));
-        }
-        
         Map<String, Object> result = new HashMap<>();
         result.put("dates", dates);
         result.put("amounts", amounts);
-        result.put("orderCounts", orderCounts);
-        
-        return success(result);
+        result.put("orderCounts", counts);
+        return result;
     }
 
-    /**
-     * 获取热门商品
-     */
-    @Operation(summary = "获取热门商品")
     @GetMapping("/hot-products")
-    public AjaxResult getHotProducts(@RequestParam(defaultValue = "5") Integer limit)
-    {
-        Long userId = SecurityUtils.getUserId();
-        boolean isAdmin = (userId != null && userId == 1L);
-        
-        List<Product> hotProducts;
-        if (isAdmin) {
-            hotProducts = productService.selectHotProductList(limit);
-        } else {
-            // 商家只看自己店铺的热门商品
-            Shop myShop = shopService.selectShopByUserId(userId);
-            if (myShop != null) {
-                Product query = new Product();
-                query.setShopId(myShop.getId());
-                query.setHotFlag(1);
-                List<Product> myHotProducts = productService.selectProductList(query);
-                hotProducts = myHotProducts != null ? myHotProducts.subList(0, Math.min(limit, myHotProducts.size())) : new ArrayList<>();
-            } else {
-                hotProducts = new ArrayList<>();
-            }
-        }
-        
-        return success(hotProducts);
+    public AjaxResult getHotProducts(@RequestParam(defaultValue = "5") int limit) {
+        return success(products.selectHotProductList(Math.min(50, Math.max(1, limit))));
     }
 
-    /**
-     * 获取最新订单
-     */
-    @Operation(summary = "获取最新订单")
     @GetMapping("/recent-orders")
-    public AjaxResult getRecentOrders(@RequestParam(defaultValue = "5") Integer limit)
-    {
-        Long userId = SecurityUtils.getUserId();
-        boolean isAdmin = (userId != null && userId == 1L);
-        
-        OrderInfo orderQuery = new OrderInfo();
-        List<OrderInfo> allOrders = orderInfoService.selectOrderInfoList(orderQuery);
-        List<OrderInfo> recentOrders = new ArrayList<>();
-        
-        if (allOrders != null) {
-            // 按时间倒序排序
-            allOrders.sort((o1, o2) -> {
-                if (o1.getCreateTime() == null) return 1;
-                if (o2.getCreateTime() == null) return -1;
-                return o2.getCreateTime().compareTo(o1.getCreateTime());
-            });
-            
-            if (isAdmin) {
-                recentOrders = allOrders.subList(0, Math.min(limit, allOrders.size()));
-            } else {
-                // 商家只看自己店铺商品的订单
-                Shop myShop = shopService.selectShopByUserId(userId);
-                Set<Long> myProductIds = new HashSet<>();
-                if (myShop != null) {
-                    Product productQuery = new Product();
-                    productQuery.setShopId(myShop.getId());
-                    List<Product> myProducts = productService.selectProductList(productQuery);
-                    if (myProducts != null) {
-                        for (Product p : myProducts) {
-                            myProductIds.add(p.getId());
-                        }
-                    }
-                }
-                
-                for (OrderInfo order : allOrders) {
-                    if (recentOrders.size() >= limit) break;
-                    if (order.getOrderDetails() != null) {
-                        for (OrderDetail detail : order.getOrderDetails()) {
-                            if (myProductIds.contains(detail.getProductId())) {
-                                recentOrders.add(order);
-                                break;
-                            }
-                        }
-                    }
-                }
-            }
-        }
-        
-        return success(recentOrders);
+    public AjaxResult getRecentOrders(@RequestParam(defaultValue = "5") int limit) {
+        return success(dashboard.orderRows("all", null, null, Math.min(50, Math.max(1, limit))));
     }
 
-    /**
-     * 获取分类统计
-     */
-    @Operation(summary = "获取分类统计")
+    @GetMapping("/orders")
+    public TableDataInfo orders(@RequestParam(defaultValue = "all") String group,
+                                @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate day,
+                                @RequestParam(required = false) String orderNo) {
+        if (!"all".equals(group) && !"sales".equals(group) && !GROUPS.contains(group)) {
+            throw new ServiceException("请选择有效的订单状态");
+        }
+        startPage();
+        return getDataTable(dashboard.orderRows(group, day, orderNo, null));
+    }
+
     @GetMapping("/category-stats")
-    public AjaxResult getCategoryStats()
-    {
-        Long userId = SecurityUtils.getUserId();
-        boolean isAdmin = (userId != null && userId == 1L);
-        
-        // 获取分类列表
-        List<Category> categories = categoryService.selectCategoryList(new Category());
-        
-        // 获取商品列表
-        Product productQuery = new Product();
-        if (!isAdmin) {
-            Shop myShop = shopService.selectShopByUserId(userId);
-            if (myShop != null) {
-                productQuery.setShopId(myShop.getId());
-            }
-        }
-        List<Product> products = productService.selectProductList(productQuery);
-        
-        // 统计每个分类的商品数量
-        Map<Long, Integer> categoryCount = new HashMap<>();
-        Map<Long, String> categoryNames = new HashMap<>();
-        
-        if (categories != null) {
-            for (Category cat : categories) {
-                categoryCount.put(cat.getId(), 0);
-                categoryNames.put(cat.getId(), cat.getName());
-            }
-        }
-        
-        if (products != null) {
-            for (Product product : products) {
-                if (product.getCategoryId() != null && categoryCount.containsKey(product.getCategoryId())) {
-                    categoryCount.put(product.getCategoryId(), categoryCount.get(product.getCategoryId()) + 1);
-                }
-            }
-        }
-        
-        List<Map<String, Object>> result = new ArrayList<>();
-        for (Map.Entry<Long, Integer> entry : categoryCount.entrySet()) {
-            if (entry.getValue() > 0) {
-                Map<String, Object> item = new HashMap<>();
-                item.put("categoryId", entry.getKey());
-                item.put("categoryName", categoryNames.get(entry.getKey()));
-                item.put("productCount", entry.getValue());
-                result.add(item);
-            }
-        }
-        
-        // 按数量排序
-        result.sort((a, b) -> ((Integer) b.get("productCount")).compareTo((Integer) a.get("productCount")));
-        
-        // 只返回前10个
-        if (result.size() > 10) {
-            result = result.subList(0, 10);
-        }
-        
-        return success(result);
+    public AjaxResult getCategoryStats() {
+        return success(dashboard.categoryStats());
     }
 
-    /**
-     * 获取订单状态分布
-     */
-    @Operation(summary = "获取订单状态分布")
     @GetMapping("/order-status-distribution")
-    public AjaxResult getOrderStatusDistribution()
-    {
-        Long userId = SecurityUtils.getUserId();
-        boolean isAdmin = (userId != null && userId == 1L);
-        
-        OrderInfo orderQuery = new OrderInfo();
-        List<OrderInfo> allOrders = orderInfoService.selectOrderInfoList(orderQuery);
-        
-        // 如果是商家，过滤自己店铺的商品订单
-        Set<Long> myProductIds = new HashSet<>();
-        if (!isAdmin) {
-            Shop myShop = shopService.selectShopByUserId(userId);
-            if (myShop != null) {
-                Product productQuery = new Product();
-                productQuery.setShopId(myShop.getId());
-                List<Product> myProducts = productService.selectProductList(productQuery);
-                if (myProducts != null) {
-                    for (Product p : myProducts) {
-                        myProductIds.add(p.getId());
-                    }
-                }
-            }
+    public AjaxResult getOrderStatusDistribution() {
+        Map<String, Object> counts = new HashMap<>();
+        for (Map<String, Object> row : dashboard.orderDistribution()) {
+            counts.put(row.get("statusGroup").toString(), row.get("orders"));
         }
-        
-        // 统计各状态订单数量
-        Map<Integer, Integer> statusCount = new HashMap<>();
-        statusCount.put(10, 0); // 待付款
-        statusCount.put(20, 0); // 待发货
-        statusCount.put(30, 0); // 待收货
-        statusCount.put(40, 0); // 待评价
-        statusCount.put(50, 0); // 交易完成
-        statusCount.put(60, 0); // 已取消
-        int refunded = 0;
-        
-        if (allOrders != null) {
-            for (OrderInfo order : allOrders) {
-                // 商家只统计自己商品的订单
-                if (!isAdmin) {
-                    boolean isMyOrder = false;
-                    if (order.getOrderDetails() != null) {
-                        for (OrderDetail detail : order.getOrderDetails()) {
-                            if (myProductIds.contains(detail.getProductId())) {
-                                isMyOrder = true;
-                                break;
-                            }
-                        }
-                    }
-                    if (!isMyOrder) continue;
-                }
-                
-                Integer status = order.getStatus();
-                if (order.getRefundTime() != null) {
-                    refunded++;
-                } else if (status != null && statusCount.containsKey(status)) {
-                    statusCount.put(status, statusCount.get(status) + 1);
-                }
-            }
-        }
-        
+        String[] labels = {"待付款", "待发货", "待收货", "待评价", "交易完成", "已取消", "已退款"};
+        String[] colors = {"#b6751e", "#3154c9", "#7257c3", "#268790", "#178355", "#77829b", "#c44940"};
         List<Map<String, Object>> result = new ArrayList<>();
-        result.add(createStatusItem("待付款", statusCount.get(10), "#faad14"));
-        result.add(createStatusItem("待发货", statusCount.get(20), "#1890ff"));
-        result.add(createStatusItem("待收货", statusCount.get(30), "#722ed1"));
-        result.add(createStatusItem("待评价", statusCount.get(40), "#13c2c2"));
-        result.add(createStatusItem("交易完成", statusCount.get(50), "#52c41a"));
-        result.add(createStatusItem("已取消", statusCount.get(60), "#8c8c8c"));
-        result.add(createStatusItem("已退款", refunded, "#d46b08"));
-        
+        for (int i = 0; i < GROUPS.size(); i++) {
+            String key = GROUPS.get(i);
+            Map<String, Object> item = new HashMap<>();
+            item.put("group", key);
+            item.put("name", labels[i]);
+            item.put("color", colors[i]);
+            item.put("value", counts.getOrDefault(key, 0));
+            result.add(item);
+        }
         return success(result);
     }
 
-    /**
-     * 获取店铺信息（商家端）
-     */
-    @Operation(summary = "获取我的店铺信息")
     @GetMapping("/my-shop")
-    public AjaxResult getMyShop()
-    {
-        Long userId = SecurityUtils.getUserId();
-        Shop myShop = shopService.selectShopByUserId(userId);
-        return success(myShop);
-    }
-
-    // ========== 私有辅助方法 ==========
-
-    private Map<String, Object> getAdminStatistics() {
-        Map<String, Object> result = new HashMap<>();
-        
-        // 获取总商品数
-        Product productQuery = new Product();
-        List<Product> allProducts = productService.selectProductList(productQuery);
-        result.put("totalProducts", allProducts != null ? allProducts.size() : 0);
-        
-        // 获取总订单数
-        OrderInfo orderQuery = new OrderInfo();
-        List<OrderInfo> allOrders = orderInfoService.selectOrderInfoList(orderQuery);
-        result.put("totalOrders", allOrders != null ? allOrders.size() : 0);
-        
-        // 获取总销售额
-        BigDecimal totalSales = totalSales(allOrders);
-        result.put("totalSales", totalSales);
-        
-        // 获取总店铺数
-        Shop shopQuery = new Shop();
-        List<Shop> allShops = shopService.selectShopList(shopQuery);
-        result.put("totalShops", allShops != null ? allShops.size() : 0);
-        
-        // 获取总用户数
-        User userQuery = new User();
-        List<User> allUsers = userService.selectUserList(userQuery);
-        result.put("totalUsers", allUsers != null ? allUsers.size() : 0);
-        
-        result.put("role", "admin");
-        return result;
-    }
-
-    private Map<String, Object> getMerchantStatistics(Long userId) {
-        Map<String, Object> result = new HashMap<>();
-        
-        // 获取我的店铺
-        Shop myShop = shopService.selectShopByUserId(userId);
-        if (myShop != null) {
-            result.put("shopName", myShop.getShopName());
-            result.put("shopScore", myShop.getShopScore());
-            result.put("salesCount", myShop.getSalesCount());
-            result.put("followerCount", myShop.getFollowerCount());
-        }
-        
-        // 获取我的商品数 - 通过shopId筛选
-        Product productQuery = new Product();
-        if (myShop != null) {
-            productQuery.setShopId(myShop.getId());
-        }
-        List<Product> myProducts = productService.selectProductList(productQuery);
-        result.put("totalProducts", myProducts != null ? myProducts.size() : 0);
-        
-        // 获取相关订单统计
-        int pendingOrders = 0; // 待发货(status=20)
-        int todayOrders = 0; // 今日订单
-        BigDecimal todaySales = BigDecimal.ZERO;
-        
-        OrderInfo orderQuery = new OrderInfo();
-        List<OrderInfo> allOrders = orderInfoService.selectOrderInfoList(orderQuery);
-        
-        if (allOrders != null && myProducts != null) {
-            Set<Long> myProductIds = new HashSet<>();
-            for (Product p : myProducts) {
-                myProductIds.add(p.getId());
-            }
-            
-            SimpleDateFormat sdf = new SimpleDateFormat("yyyy-MM-dd");
-            String today = sdf.format(new Date());
-            
-            for (OrderInfo order : allOrders) {
-                boolean isMyOrder = false;
-                if (order.getOrderDetails() != null) {
-                    for (OrderDetail detail : order.getOrderDetails()) {
-                        if (myProductIds.contains(detail.getProductId())) {
-                            isMyOrder = true;
-                            break;
-                        }
-                    }
-                }
-                
-                if (isMyOrder) {
-                    // 待发货订单 (status=20)
-                    if (order.getStatus() != null && order.getStatus() == 20) {
-                        pendingOrders++;
-                    }
-                    
-                    // 今日订单
-                    if (order.getCreateTime() != null && today.equals(sdf.format(order.getCreateTime()))) {
-                        todayOrders++;
-                        if (countsAsSale(order)) {
-                            todaySales = todaySales.add(order.getPayment());
-                        }
-                    }
-                }
-            }
-        }
-        
-        result.put("pendingOrders", pendingOrders);
-        result.put("todayOrders", todayOrders);
-        result.put("todaySales", todaySales);
-        result.put("role", "merchant");
-        
-        return result;
-    }
-
-    // 取消和整单退款共用状态 60，不计入销售额和有效订单趋势。
-    private static boolean countsAsSale(OrderInfo order) {
-        Integer status = order.getStatus();
-        return order.getPayment() != null && order.getRefundTime() == null
-                && status != null && status >= OrderStatusConstants.WAIT_SHIP && status <= OrderStatusConstants.COMPLETED;
-    }
-
-    static BigDecimal totalSales(List<OrderInfo> orders) {
-        if (orders == null) return BigDecimal.ZERO;
-        return orders.stream().filter(DashboardController::countsAsSale)
-                .map(OrderInfo::getPayment).reduce(BigDecimal.ZERO, BigDecimal::add);
+    public AjaxResult getMyShop() {
+        return success(shops.selectShopByUserId(getUserId()));
     }
 
     static Map<String, Object> createStatsCard(String title, String value, String icon, String color) {
@@ -642,13 +141,5 @@ public class DashboardController extends BaseController
         card.put("icon", icon);
         card.put("color", color);
         return card;
-    }
-
-    private Map<String, Object> createStatusItem(String name, Integer value, String color) {
-        Map<String, Object> item = new HashMap<>();
-        item.put("name", name);
-        item.put("value", value != null ? value : 0);
-        item.put("color", color);
-        return item;
     }
 }

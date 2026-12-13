@@ -1,30 +1,53 @@
 package com.neuedu.system.controller;
 
-import com.neuedu.system.domain.OrderInfo;
+import com.neuedu.common.exception.ServiceException;
+import org.apache.ibatis.builder.xml.XMLMapperBuilder;
+import org.apache.ibatis.session.Configuration;
 import org.junit.Test;
 
+import java.io.InputStream;
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.util.Arrays;
-import java.util.Date;
+import java.util.Collections;
+import java.util.HashMap;
 import java.util.Map;
 
-import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.*;
 
 public class DashboardControllerTest {
     @Test
-    public void salesExcludeUnpaidCancelledAndRefundedOrders() {
-        OrderInfo refund = order(60);
-        refund.setRefundTime(new Date());
-        assertEquals(new BigDecimal("240.00"), DashboardController.totalSales(Arrays.asList(
-                order(10), order(20), order(30), order(40), order(50), order(60), refund)));
+    public void salesExcludeUnpaidCancelledAndRefundedOrders() throws Exception {
+        Configuration config = new Configuration();
+        String path = "mapper/system/DashboardMapper.xml";
+        try (InputStream xml = getClass().getClassLoader().getResourceAsStream(path)) {
+            new XMLMapperBuilder(xml, config, path, config.getSqlFragments()).parse();
+        }
+        String namespace = "com.neuedu.system.mapper.DashboardMapper.";
+        String sql = config.getMappedStatement(namespace + "orderRows", false)
+                .getBoundSql(Collections.singletonMap("group", "sales")).getSql().toLowerCase();
+        assertTrue(sql.contains("oi.status in (20, 30, 40, 50) and oi.refund_time is null"));
+        assertFalse(sql.contains("receive_phone") || sql.contains("address") || sql.contains("oi.*"));
+        assertTrue(config.getMappedStatement(namespace + "salesTrend", false).getBoundSql(null)
+                .getSql().contains("oi.status in (20, 30, 40, 50) and oi.refund_time is null"));
     }
 
-    private OrderInfo order(int status) {
-        OrderInfo order = new OrderInfo();
-        order.setStatus(status);
-        order.setPayment(new BigDecimal("60.00"));
-        return order;
+    @Test
+    public void trendFillsMissingDaysWithoutShiftingOrdersToThePreviousDay() {
+        Map<String, Object> data = new HashMap<>();
+        data.put("saleDate", "2026-12-01");
+        data.put("amount", new BigDecimal("89.50"));
+        data.put("orders", 2);
+        Map<String, Object> trend = DashboardController.salesTrend(LocalDate.of(2026, 11, 30), 3,
+                Collections.singletonList(data));
+        assertEquals(Arrays.asList("2026-11-30", "2026-12-01", "2026-12-02"), trend.get("dates"));
+        assertEquals(Arrays.asList(0, 2, 0), trend.get("orderCounts"));
+        assertEquals(Arrays.asList(BigDecimal.ZERO, data.get("amount"), BigDecimal.ZERO), trend.get("amounts"));
+    }
+
+    @Test(expected = ServiceException.class)
+    public void invalidOrderFilterCannotSilentlyReturnAllOrders() {
+        new DashboardController(null, null, null).orders("unknown", null, null);
     }
 
     @Test

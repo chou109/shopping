@@ -1,1021 +1,348 @@
 <template>
   <div class="dashboard-container">
-    <!-- 页面标题 -->
-    <h1 class="page-title">{{ pageTitle }}</h1>
-    <div v-if="dashboardErrors.statistics" class="dashboard-error" role="alert">
-      <span>{{ dashboardErrors.statistics }}</span>
-      <el-button link type="primary" :disabled="loading.statistics" @click="loadStatistics">重试</el-button>
+    <header class="overview-heading">
+      <div><h1>经营概览</h1><p>全平台 · {{ today }} · {{ user.name }}</p></div>
+      <el-button :icon="Refresh" :loading="updating" @click="reload">刷新数据</el-button>
+    </header>
+    <div v-if="summary.error" class="overview-error" role="alert">
+      {{ summary.error }} <el-button link type="primary" @click="summary.load">重试</el-button>
     </div>
-    
-    <!-- 用户欢迎区域 -->
-    <div class="welcome-section">
-      <el-card shadow="never" class="welcome-card">
-        <div class="welcome-content">
-          <div class="user-info">
-            <el-avatar :size="64" :src="userInfo.avatar" class="user-avatar">
-              {{ userInfo.name ? userInfo.name.charAt(0) : 'U' }}
-            </el-avatar>
-            <div class="user-details">
-              <h2 class="greeting">{{ getGreeting() }}，{{ userInfo.name }}，欢迎回来！</h2>
-              <p class="user-role">{{ userInfo.position }} | {{ userInfo.dept }}</p>
-              <p class="role-badge" v-if="statistics.role">
-                <el-tag type="danger" size="small">
-                  平台管理员
-                </el-tag>
-                <span v-if="statistics.shopName" class="shop-name">{{ statistics.shopName }}</span>
-              </p>
-            </div>
-          </div>
-          <div class="quick-actions">
-            <el-button type="primary" @click="handleAction('product')">
-              <el-icon><ShoppingCart /></el-icon>
-              商品推荐
-            </el-button>
-            <el-button @click="handleAction('order')">
-              <el-icon><List /></el-icon>
-              平台售后
-            </el-button>
-            <el-button @click="handleAction('shop')">
-              <el-icon><Shop /></el-icon>
-              店铺管理
-            </el-button>
-            <el-button v-hasPermi="['system:user:list']" @click="handleAction('user')">
-              <el-icon><User /></el-icon>
-              用户管理
-            </el-button>
-          </div>
-        </div>
-      </el-card>
-    </div>
+    <el-skeleton v-else-if="!summary.data" animated :rows="3" />
+    <template v-else>
+      <section class="overview-metrics" aria-label="经营数据">
+        <button class="revenue" type="button" @click="details.open('销售明细', { group: 'sales' })">
+          <span><el-icon><Wallet /></el-icon>销售总额</span>
+          <strong>¥{{ money(summary.data.totalSales) }}</strong>
+          <small>已剔除未付款、取消与退款</small>
+        </button>
+        <button type="button" @click="details.open('订单明细')">
+          <span><el-icon><Tickets /></el-icon>订单数量</span>
+          <strong>{{ count(summary.data.totalOrders) }}</strong><small>全部订单</small>
+        </button>
+        <button type="button" @click="navigate('product')">
+          <span><el-icon><Goods /></el-icon>总商品数</span>
+          <strong>{{ count(summary.data.totalProducts) }}</strong><small>商品推荐</small>
+        </button>
+        <button type="button" @click="navigate('shop')">
+          <span><el-icon><Shop /></el-icon>店铺数量</span>
+          <strong>{{ count(summary.data.totalShops) }}</strong><small>店铺管理</small>
+        </button>
+        <button v-hasPermi="['system:user:list']" type="button" @click="navigate('user')">
+          <span><el-icon><User /></el-icon>账号数量</span>
+          <strong>{{ count(summary.data.totalUsers) }}</strong><small>用户管理</small>
+        </button>
+      </section>
+      <nav class="overview-queue" aria-label="平台待办">
+        <h2>平台待办</h2>
+        <RouterLink :to="{ path: '/platform/support', query: { state: 'pending' } }">
+          <el-icon><ChatLineRound /></el-icon>待受理咨询<b>{{ summary.data.pendingSupport }}</b>
+        </RouterLink>
+        <RouterLink :to="{ path: getDashboardActionRoute('order'), query: { status: '2' } }">
+          <el-icon><RefreshLeft /></el-icon>待处理售后<b>{{ summary.data.pendingRefunds }}</b>
+        </RouterLink>
+        <RouterLink :to="{ path: getDashboardActionRoute('order'), query: { queue: 'unassigned' } }">
+          <el-icon><Warning /></el-icon>订单归属异常<b>{{ summary.data.unassignedOrders }}</b>
+        </RouterLink>
+      </nav>
+    </template>
 
-    <!-- 统计数据卡片 -->
-    <div class="stats-section">
-      <el-row :gutter="20">
-        <el-col :xs="24" :sm="12" :md="6" v-for="stat in statsData" :key="stat.title">
-          <el-card shadow="never" class="stat-card" :loading="loading.stats">
-            <div class="stat-content">
-              <div class="stat-icon" >
-                <el-icon :size="28">
-                  <component :is="getIconComponent(stat.icon)" />
-                </el-icon>
-              </div>
-              <div class="stat-info">
-                <div class="stat-title">{{ stat.title }}</div>
-                <div class="stat-value">{{ stat.value }}</div>
-              </div>
-            </div>
-          </el-card>
-        </el-col>
-      </el-row>
-      <div v-if="dashboardErrors.stats" class="dashboard-error" role="alert">
-        <span>{{ dashboardErrors.stats }}</span>
-        <el-button link type="primary" :disabled="loading.stats" @click="loadStatsCards">重试</el-button>
-      </div>
-    </div>
-
-    <!-- 图表区域 -->
-    <div class="charts-section">
-      <el-row :gutter="20">
-        <el-col :xs="24" :lg="16">
-          <el-card shadow="never">
-            <template #header>
-              <div class="chart-header">
-                <h3>销售趋势</h3>
-                <el-select v-model="timeRange" size="small" style="width: 120px" @change="loadSalesTrend">
-                  <el-option label="本周" value="week" />
-                  <el-option label="本月" value="month" />
-                  <el-option label="本季" value="quarter" />
-                  <el-option label="本年" value="year" />
-                </el-select>
-              </div>
-            </template>
-            <div ref="salesChart" class="chart-container" v-loading="loading.salesTrend"></div>
-            <div v-if="dashboardErrors.salesTrend" class="dashboard-error" role="alert">
-              <span>{{ dashboardErrors.salesTrend }}</span>
-              <el-button link type="primary" :disabled="loading.salesTrend" @click="loadSalesTrend">重试</el-button>
-            </div>
-          </el-card>
-        </el-col>
-        <el-col :xs="24" :lg="8">
-          <el-card shadow="never">
-            <template #header>
-              <h3>订单状态分布</h3>
-            </template>
-            <div ref="orderStatusChart" class="chart-container" v-loading="loading.orderStatus"></div>
-            <div v-if="dashboardErrors.orderStatus" class="dashboard-error" role="alert">
-              <span>{{ dashboardErrors.orderStatus }}</span>
-              <el-button link type="primary" :disabled="loading.orderStatus" @click="loadOrderStatus">重试</el-button>
-            </div>
-          </el-card>
-        </el-col>
-      </el-row>
-    </div>
-
-    <!-- 热门商品与最新订单 -->
-    <div class="content-section">
-      <el-row :gutter="20">
-        <el-col :xs="24" :lg="12">
-          <el-card shadow="never">
-            <template #header>
-              <div class="card-header">
-                <h3>热门商品</h3>
-                <el-button type="primary" link @click="handleAction('product')" >查看全部</el-button>
-              </div>
-            </template>
-            <div class="products-list" v-loading="loading.hotProducts">
-              <div v-if="dashboardErrors.hotProducts" class="dashboard-error" role="alert">
-                <span>{{ dashboardErrors.hotProducts }}</span>
-                <el-button link type="primary" :disabled="loading.hotProducts" @click="loadHotProducts">重试</el-button>
-              </div>
-              <el-empty v-else-if="hotProducts.length === 0" description="暂无热门商品" />
-              <div v-else v-for="product in hotProducts" :key="product.id" class="product-item">
-                <div class="product-image">
-                  <div v-if="product.mainImage?.endsWith('/blind_box_mystery.jpg')" class="image-placeholder" aria-label="盲盒">
-                    <el-icon><Present /></el-icon>
-                  </div>
-                  <el-image v-else :src="getProductImage(product.mainImage)" fit="cover" style="width: 60px; height: 60px; border-radius: 8px;">
-                    <template #error>
-                      <div class="image-placeholder">
-                        <el-icon><Picture /></el-icon>
-                      </div>
-                    </template>
-                  </el-image>
-                </div>
-                <div class="product-info">
-                  <div class="product-name">{{ product.name }}</div>
-                  <div class="product-price">¥{{ product.price }}</div>
-                </div>
-                <div class="product-stats">
-                  <el-tag type="success" size="small">库存: {{ product.stock }}</el-tag>
-                  <el-tag v-if="product.hotFlag === 1" type="danger" size="small">热门</el-tag>
-                </div>
-              </div>
-            </div>
-          </el-card>
-        </el-col>
-        <el-col :xs="24" :lg="12">
-          <el-card shadow="never">
-            <template #header>
-              <div class="card-header">
-                <h3>最新订单</h3>
-                <el-button type="primary" link @click="handleAction('order')">平台售后</el-button>
-              </div>
-            </template>
-            <div class="orders-list" v-loading="loading.recentOrders">
-              <div v-if="dashboardErrors.recentOrders" class="dashboard-error" role="alert">
-                <span>{{ dashboardErrors.recentOrders }}</span>
-                <el-button link type="primary" :disabled="loading.recentOrders" @click="loadRecentOrders">重试</el-button>
-              </div>
-              <el-empty v-else-if="recentOrders.length === 0" description="暂无订单" />
-              <div v-else v-for="order in recentOrders" :key="order.id" class="order-item">
-                <div class="order-info">
-                  <div class="order-no">{{ order.orderNo }}</div>
-                  <div class="order-time">{{ formatTime(order.createTime) }}</div>
-                </div>
-                <div class="order-amount">¥{{ order.payment }}</div>
-                <div class="order-status">
-                  <el-tag :type="getOrderStatusType(order.status)" size="small">
-                    {{ order.statusDesc || getOrderStatusText(order.status) }}
-                  </el-tag>
-                </div>
-              </div>
-            </div>
-          </el-card>
-        </el-col>
-      </el-row>
-    </div>
-
-    <!-- 分类统计 -->
-    <div class="category-section">
-      <el-card shadow="never">
-        <template #header>
-          <h3>商品分类分布</h3>
+    <div class="overview-grid">
+      <DashboardPanel :report="trend" class="overview-trend">
+        <template #actions>
+          <el-select v-model="range" aria-label="销售时间范围" @change="trend.load">
+            <el-option v-for="item in ranges" :key="item.key" :value="item.key" :label="item.label" />
+          </el-select>
         </template>
-        <div ref="categoryChart" class="chart-container" v-loading="loading.categoryStats"></div>
-        <div v-if="dashboardErrors.categoryStats" class="dashboard-error" role="alert">
-          <span>{{ dashboardErrors.categoryStats }}</span>
-          <el-button link type="primary" :disabled="loading.categoryStats" @click="loadCategoryStats">重试</el-button>
+        <div class="trend-totals">
+          <strong>¥{{ money(rangeTotal) }}</strong>
+          <span>{{ count(rangeOrders) }} 笔 · 按下单日</span>
+          <el-button link type="primary" @click="daily = !daily">{{ daily ? '查看图表' : '每日明细' }}</el-button>
         </div>
-      </el-card>
+        <div v-if="daily" class="daily-orders">
+          <button v-for="(date, i) in trend.data.dates" :key="date" type="button" @click="openDay(date)">
+            <span>{{ date }}</span><span>{{ trend.data.orderCounts[i] }} 笔</span><b>¥{{ money(trend.data.amounts[i]) }}</b>
+          </button>
+        </div>
+        <div v-else ref="chartRoot" class="sales-chart" role="img" aria-label="每日销售额折线和成交笔数柱状图" />
+      </DashboardPanel>
+
+      <DashboardPanel :report="distribution">
+        <template #actions><el-button link type="primary" @click="details.open('订单明细')">全部订单</el-button></template>
+        <div class="status-breakdown">
+          <div class="status-ring" :style="{ background: ring }" aria-hidden="true">
+            <div><b>{{ count(distributionTotal) }}</b><span>订单</span></div>
+          </div>
+          <div class="status-list">
+            <button v-for="item in distribution.data" :key="item.group" type="button" @click="details.open(item.name + '订单', { group: item.group })">
+              <i :style="{ background: item.color }"></i>{{ item.name }}<b>{{ item.value }}</b>
+            </button>
+          </div>
+        </div>
+      </DashboardPanel>
+
+      <DashboardPanel :report="recent">
+        <template #actions><RouterLink :to="getDashboardActionRoute('order')">平台售后</RouterLink></template>
+        <button v-for="item in recent.data" :key="item.orderNo" type="button" class="recent-order"
+          @click="details.open('订单明细', { orderNo: item.orderNo })">
+          <span><b>{{ item.orderNo }}</b><small>{{ item.createTime }}</small></span>
+          <span><b>¥{{ money(item.payment) }}</b><small>{{ item.statusGroup === 'refunded' ? '已退款' : item.statusDesc }}</small></span>
+        </button>
+      </DashboardPanel>
+
+      <DashboardPanel :report="hot">
+        <template #actions><RouterLink :to="getDashboardActionRoute('product')">管理推荐</RouterLink></template>
+        <RouterLink v-for="item in hot.data" :key="item.id" class="popular-product"
+          :to="{ path: getDashboardActionRoute('product'), query: { name: item.name } }">
+          <el-icon v-if="item.isBlindBox || item.mainImage?.endsWith('/blind_box_mystery.jpg')" class="gift-product"><Present /></el-icon>
+          <el-image v-else :src="productImage(item.mainImage)" fit="contain"><template #error><el-icon><Goods /></el-icon></template></el-image>
+          <span><b>{{ item.name }}</b><small>优先级 {{ item.recommendationRank ?? 0 }} · 库存 {{ item.stock }}</small></span>
+          <strong>¥{{ money(item.price) }}</strong>
+        </RouterLink>
+      </DashboardPanel>
+
+      <DashboardPanel :report="categories" class="overview-categories">
+        <template #actions><span>按商品数排序 · 前 10 名</span></template>
+        <div class="category-ranking">
+          <RouterLink v-for="item in categories.data" :key="item.categoryId"
+            :to="{ path: getDashboardActionRoute('product'), query: { categoryId: item.categoryId, category: item.categoryName } }">
+            <span>{{ item.categoryName }}</span><b>{{ item.productCount }} 款</b>
+            <i><em :style="{ width: item.productCount / categories.data[0].productCount * 100 + '%' }"></em></i>
+          </RouterLink>
+        </div>
+      </DashboardPanel>
     </div>
+    <OrderBreakdown ref="details" />
   </div>
 </template>
 
 <script setup>
-import { ref, onMounted, onUnmounted, nextTick, computed } from 'vue'
+import { computed, onActivated, onBeforeUnmount, onDeactivated, onMounted, reactive, ref, watch } from 'vue'
+import { useResizeObserver } from '@vueuse/core'
 import { useRouter } from 'vue-router'
+import { Wallet, Tickets, Goods, Present, Shop, User, ChatLineRound, RefreshLeft, Warning, Refresh } from '@element-plus/icons-vue'
 import echarts from '@/utils/echarts'
-import {
-  Present,
-  ShoppingCart, List, Shop, User,
-  Plus, Edit, Setting, Picture, TrendCharts,
-  Money, Star, Document, Upload, Download, Search
-} from '@element-plus/icons-vue'
-import {
-  getStatistics,
-  getStatsCards,
-  getSalesTrend,
-  getHotProducts,
-  getRecentOrders,
-  getCategoryStats,
-  getOrderStatusDistribution
-} from '@/api/system/dashboard'
-import { getDashboardActionRoute } from '@/utils/dashboardRoutes.mjs'
-import {
-  DashboardDataError,
-  readDashboardArray,
-  readDashboardObject,
-  readDashboardSalesTrend
-} from '@/utils/dashboardData.mjs'
 import useUserStore from '@/store/modules/user'
+import {
+  getStatistics, getSalesTrend, getHotProducts, getRecentOrders, getCategoryStats, getOrderStatusDistribution
+} from '@/api/system/dashboard'
+import { DashboardDataError, readDashboardArray, readDashboardObject, readDashboardSalesTrend } from '@/utils/dashboardData.mjs'
+import { getDashboardActionRoute } from '@/utils/dashboardRoutes.mjs'
+import DashboardPanel from './platform/DashboardPanel.vue'
+import OrderBreakdown from './platform/OrderBreakdown.vue'
 
-const dashboardColor = name => getComputedStyle(document.documentElement).getPropertyValue(name).trim()
-
+const user = useUserStore()
 const router = useRouter()
-const userStore = useUserStore()
+const navigate = action => router.push(getDashboardActionRoute(action))
+const details = ref(null)
+const today = ref('')
+const range = ref('week')
+const ranges = [{ key: 'week', label: '近 7 天' }, { key: 'month', label: '近 30 天' },
+  { key: 'quarter', label: '近 90 天' }, { key: 'year', label: '近一年' }]
+const daily = ref(false)
+const count = value => Number(value).toLocaleString('zh-CN')
+const money = value => Number(value).toLocaleString('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+const productImage = path => !path || /^https?:/.test(path) ? path : import.meta.env.VITE_APP_BASE_API + path
+let active = false
 
-// 加载状态
-const loading = ref({
-  statistics: false,
-  stats: false,
-  salesTrend: false,
-  hotProducts: false,
-  recentOrders: false,
-  categoryStats: false,
-  orderStatus: false
-})
-const dashboardErrors = ref({
-  statistics: '',
-  stats: '',
-  salesTrend: '',
-  hotProducts: '',
-  recentOrders: '',
-  categoryStats: '',
-  orderStatus: ''
-})
-const requestVersions = Object.create(null)
-let dashboardActive = false
-
-// 用户信息
-const userInfo = computed(() => {
-  return {
-    name: userStore.name || '用户',
-    avatar: userStore.avatar || '',
-    position: '平台管理员',
-    dept: '运营部门'
-  }
-})
-
-// 页面标题
-const pageTitle = computed(() => {
-  return '平台管理控制台'
-})
-
-// 统计数据
-const statistics = ref({})
-const statsData = ref([])
-
-// 时间范围
-const timeRange = ref('week')
-
-// 图表实例
-const salesChart = ref(null)
-const orderStatusChart = ref(null)
-const categoryChart = ref(null)
-let salesChartInstance = null
-let orderStatusChartInstance = null
-let categoryChartInstance = null
-
-// 数据
-const hotProducts = ref([])
-const recentOrders = ref([])
-const categoryStats = ref([])
-const orderStatusData = ref([])
-const salesTrendData = ref({ dates: [], amounts: [], orderCounts: [] })
-
-// 获取问候语
-const getGreeting = () => {
-  const hour = new Date().getHours()
-  if (hour < 6) return '凌晨好'
-  if (hour < 9) return '早上好'
-  if (hour < 12) return '上午好'
-  if (hour < 14) return '中午好'
-  if (hour < 17) return '下午好'
-  if (hour < 19) return '傍晚好'
-  return '晚上好'
-}
-
-// 获取图标组件
-const getIconComponent = (iconName) => {
-  const iconMap = {
-    'ShoppingCart': ShoppingCart,
-    'List': List,
-    'Money': Money,
-    'Shop': Shop,
-    'User': User,
-    'TrendCharts': TrendCharts,
-    'Star': Star
-  }
-  return iconMap[iconName] || ShoppingCart
-}
-
-// 获取商品图片
-const getProductImage = (imagePath) => {
-  if (!imagePath) return ''
-  if (imagePath.startsWith('http')) return imagePath
-  return import.meta.env.VITE_APP_BASE_API + imagePath
-}
-
-// 格式化时间
-const formatTime = (time) => {
-  if (!time) return ''
-  const date = new Date(time)
-  const now = new Date()
-  const diff = now - date
-  
-  if (diff < 60000) return '刚刚'
-  if (diff < 3600000) return Math.floor(diff / 60000) + '分钟前'
-  if (diff < 86400000) return Math.floor(diff / 3600000) + '小时前'
-  if (diff < 604800000) return Math.floor(diff / 86400000) + '天前'
-  
-  return date.toLocaleDateString()
-}
-
-// 获取订单状态类型
-const getOrderStatusType = (status) => {
-  const typeMap = {
-    10: 'warning',  // 待付款
-    20: 'primary',  // 待发货
-    30: 'info',     // 待收货
-    40: '',         // 待评价
-    50: 'success',  // 交易完成
-    60: 'danger'    // 已取消
-  }
-  return typeMap[status] || 'info'
-}
-
-// 获取订单状态文本
-const getOrderStatusText = (status) => {
-  const textMap = {
-    10: '待付款',
-    20: '待发货',
-    30: '待收货',
-    40: '待评价',
-    50: '交易完成',
-    60: '已取消'
-  }
-  return textMap[status] || '未知'
-}
-
-const loadDashboardSection = async (key, label, request, parse, apply) => {
-  const requestVersion = (requestVersions[key] || 0) + 1
-  requestVersions[key] = requestVersion
-  dashboardErrors.value[key] = ''
-  loading.value[key] = true
-
-  const isCurrent = () => dashboardActive && requestVersions[key] === requestVersion
-  try {
-    const data = parse(await request())
-    if (isCurrent()) apply(data)
-  } catch (error) {
-    if (isCurrent()) {
-      dashboardErrors.value[key] = error instanceof DashboardDataError
-        ? error.message
-        : `${label}加载失败，请检查网络后重试`
+function report(title, request, parse = readDashboardArray) {
+  let version = 0
+  const state = reactive({ title, data: null, loading: false, error: '', load })
+  async function load() {
+    const current = ++version
+    state.loading = true
+    state.error = ''
+    try {
+      const data = parse(await request(), title)
+      if (current === version && active) state.data = data
+    } catch (error) {
+      if (current === version && active) state.error = error instanceof DashboardDataError ? error.message : title + '加载失败'
+    } finally {
+      if (current === version) state.loading = false
     }
-  } finally {
-    if (isCurrent()) loading.value[key] = false
   }
+  return state
 }
-
-const loadStatistics = () => loadDashboardSection(
-  'statistics', '统计信息', getStatistics, readDashboardObject,
-  data => { statistics.value = data }
-)
-
-const loadStatsCards = () => loadDashboardSection(
-  'stats', '统计卡片', getStatsCards,
-  response => readDashboardArray(response, '统计卡片'),
-  data => { statsData.value = data }
-)
-
-const loadSalesTrend = () => {
-  const range = timeRange.value
-  return loadDashboardSection(
-    'salesTrend', '销售趋势', () => getSalesTrend(range), readDashboardSalesTrend,
-    data => {
-      salesTrendData.value = data
-      renderSalesChart()
-    }
-  )
+const summary = report('经营数据', getStatistics, readDashboardObject)
+const trend = report('销售趋势', () => getSalesTrend(range.value), readDashboardSalesTrend)
+const distribution = report('订单状态', getOrderStatusDistribution)
+const recent = report('最近订单', () => getRecentOrders(5))
+const hot = report('热门商品', () => getHotProducts(5))
+const categories = report('商品分类', getCategoryStats)
+const reports = [summary, trend, distribution, recent, hot, categories]
+const updating = computed(() => reports.some(item => item.loading))
+function reload() {
+  today.value = new Date().toLocaleDateString('zh-CN', { year: 'numeric', month: 'long', day: 'numeric' })
+  reports.forEach(item => item.load())
 }
-
-const loadHotProducts = () => loadDashboardSection(
-  'hotProducts', '热门商品', () => getHotProducts(5),
-  response => readDashboardArray(response, '热门商品'),
-  data => { hotProducts.value = data }
-)
-
-const loadRecentOrders = () => loadDashboardSection(
-  'recentOrders', '最新订单', () => getRecentOrders(5),
-  response => readDashboardArray(response, '最新订单'),
-  data => { recentOrders.value = data }
-)
-
-const loadCategoryStats = () => loadDashboardSection(
-  'categoryStats', '商品分类统计', getCategoryStats,
-  response => readDashboardArray(response, '商品分类统计'),
-  data => {
-    categoryStats.value = data
-    renderCategoryChart()
-  }
-)
-
-const loadOrderStatus = () => loadDashboardSection(
-  'orderStatus', '订单状态分布', getOrderStatusDistribution,
-  response => readDashboardArray(response, '订单状态分布'),
-  data => {
-    orderStatusData.value = data
-    renderOrderStatusChart()
-  }
-)
-
-// 渲染销售图表
-const renderSalesChart = () => {
-  if (!salesChart.value) return
-  
-  if (!salesChartInstance) {
-    salesChartInstance = echarts.init(salesChart.value)
-  }
-  
-  const data = salesTrendData.value
-  const dates = data.dates || []
-  const amounts = data.amounts || []
-  const orderCounts = data.orderCounts || []
-  
-  // 格式化日期显示
-  const formattedDates = dates.map(d => {
-    if (!d) return ''
-    const date = new Date(d)
-    return (date.getMonth() + 1) + '/' + date.getDate()
+const sum = values => (values || []).reduce((total, n) => total + Number(n), 0)
+const rangeTotal = computed(() => sum(trend.data?.amounts))
+const rangeOrders = computed(() => sum(trend.data?.orderCounts))
+const distributionTotal = computed(() => sum(distribution.data?.map(item => item.value)))
+const ring = computed(() => {
+  if (!distributionTotal.value) return 'var(--shop-line)'
+  let end = 0
+  const arcs = distribution.data.map(item => {
+    const start = end
+    end += item.value / distributionTotal.value * 100
+    return item.color + ' ' + start + '% ' + end + '%'
   })
-  
-  const option = {
-    tooltip: {
-      trigger: 'axis',
-      axisPointer: { type: 'cross' }
-    },
-    legend: {
-      data: ['销售额', '订单数']
-    },
-    grid: {
-      left: '3%',
-      right: '4%',
-      bottom: '3%',
-      top: '15%',
-      containLabel: true
-    },
-    xAxis: {
-      type: 'category',
-      data: formattedDates,
-      axisLine: { lineStyle: { color: '#e8e8e8' } }
-    },
+  return 'conic-gradient(' + arcs.join(',') + ')'
+})
+
+const chartRoot = ref(null)
+let chart
+function openDay(day) {
+  details.value.open(day + ' 销售明细', { group: 'sales', day })
+}
+function renderChart() {
+  if (!chartRoot.value || !trend.data) {
+    chart?.dispose()
+    chart = null
+    return
+  }
+  if (!chart) {
+    chart = echarts.init(chartRoot.value)
+    chart.on('click', item => openDay(item.name))
+  }
+  chart.setOption({
+    animation: !window.matchMedia('(prefers-reduced-motion: reduce)').matches,
+    animationDuration: 420,
+    color: ['#3154c9', '#86caca'],
+    tooltip: { trigger: 'axis', confine: true },
+    legend: { top: 0, right: 0, itemWidth: 14, itemHeight: 9 },
+    grid: { left: 2, right: 4, top: 48, bottom: 4, containLabel: true },
+    xAxis: { type: 'category', data: trend.data.dates, axisLabel: { formatter: date => date.slice(5) } },
     yAxis: [
-      {
-        type: 'value',
-        name: '销售额',
-        axisLine: { lineStyle: { color: dashboardColor('--shop-accent') } },
-        splitLine: { lineStyle: { color: '#f0f0f0' } }
-      },
-      {
-        type: 'value',
-        name: '订单数',
-        axisLine: { lineStyle: { color: dashboardColor('--shop-muted') } }
-      }
+      { type: 'value', minInterval: 1, splitLine: { lineStyle: { color: '#e8edf6' } } },
+      { type: 'value', minInterval: 1, splitLine: { show: false } }
     ],
     series: [
-      {
-        name: '销售额',
-        type: 'bar',
-        data: amounts,
-        itemStyle: {
-          color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
-            { offset: 0, color: dashboardColor('--el-color-primary-light-5') },
-            { offset: 1, color: dashboardColor('--shop-accent') }
-          ])
-        }
-      },
-      {
-        name: '订单数',
-        type: 'line',
-        yAxisIndex: 1,
-        data: orderCounts,
-        smooth: true,
-        itemStyle: { color: dashboardColor('--shop-muted') }
-      }
+      { name: '销售额（元）', type: 'line', data: trend.data.amounts, smooth: 0.18, symbolSize: 7,
+        lineStyle: { width: 3 }, areaStyle: { color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
+          { offset: 0, color: '#3154c940' }, { offset: 1, color: '#3154c902' }
+        ]) } },
+      { name: '订单（笔）', type: 'bar', data: trend.data.orderCounts, yAxisIndex: 1, barMaxWidth: 24,
+        itemStyle: { borderRadius: [5, 5, 0, 0] } }
     ]
-  }
-  
-  salesChartInstance.setOption(option)
+  })
 }
-
-// 渲染订单状态图表
-const renderOrderStatusChart = () => {
-  if (!orderStatusChart.value) return
-  
-  if (!orderStatusChartInstance) {
-    orderStatusChartInstance = echarts.init(orderStatusChart.value)
-  }
-  
-  const data = orderStatusData.value.map(item => ({
-    name: item.name,
-    value: item.value,
-    itemStyle: { color: item.color }
-  }))
-  
-  const option = {
-    tooltip: {
-      trigger: 'item',
-      formatter: '{b}: {c} ({d}%)'
-    },
-    legend: {
-      orient: 'vertical',
-      left: 'right',
-      top: 'center'
-    },
-    series: [
-      {
-        type: 'pie',
-        radius: ['40%', '70%'],
-        avoidLabelOverlap: false,
-        itemStyle: {
-          borderRadius: 10,
-          borderColor: '#fff',
-          borderWidth: 2
-        },
-        label: { show: false },
-        emphasis: {
-          label: { show: true, fontSize: '16', fontWeight: 'bold' }
-        },
-        data: data
-      }
-    ]
-  }
-  
-  orderStatusChartInstance.setOption(option)
+watch([chartRoot, () => trend.data], renderChart, { flush: 'post' })
+useResizeObserver(chartRoot, () => chart?.resize())
+function activate() {
+  if (active) return
+  active = true
+  reload()
 }
-
-// 渲染分类图表
-const renderCategoryChart = () => {
-  if (!categoryChart.value) return
-  
-  if (!categoryChartInstance) {
-    categoryChartInstance = echarts.init(categoryChart.value)
-  }
-  
-  const names = categoryStats.value.map(item => item.categoryName)
-  const values = categoryStats.value.map(item => item.productCount)
-  
-  const option = {
-    tooltip: {
-      trigger: 'axis',
-      axisPointer: { type: 'shadow' }
-    },
-    grid: {
-      left: '3%',
-      right: '4%',
-      bottom: '3%',
-      top: '3%',
-      containLabel: true
-    },
-    xAxis: {
-      type: 'value'
-    },
-    yAxis: {
-      type: 'category',
-      data: names.reverse(),
-      axisLabel: {
-        width: 80,
-        overflow: 'truncate'
-      }
-    },
-    series: [
-      {
-        type: 'bar',
-        data: values.reverse(),
-        itemStyle: {
-          color: new echarts.graphic.LinearGradient(0, 0, 1, 0, [
-            { offset: 0, color: dashboardColor('--shop-accent') },
-            { offset: 1, color: dashboardColor('--shop-accent-strong') }
-          ])
-        }
-      }
-    ]
-  }
-  
-  categoryChartInstance.setOption(option)
-}
-
-// 处理操作
-const handleAction = (type) => {
-  const route = getDashboardActionRoute(type)
-  if (route) router.push(route)
-}
-
-// 跳转
-
-// 窗口大小调整
-const handleResize = () => {
-  salesChartInstance?.resize()
-  orderStatusChartInstance?.resize()
-  categoryChartInstance?.resize()
-}
-
-// 加载所有数据
-const loadAllData = async () => {
-  await Promise.all([
-    loadStatistics(),
-    loadStatsCards(),
-    loadSalesTrend(),
-    loadHotProducts(),
-    loadRecentOrders(),
-    loadCategoryStats(),
-    loadOrderStatus()
-  ])
-}
-
-// 生命周期
-onMounted(() => {
-  dashboardActive = true
-  loadAllData()
-  window.addEventListener('resize', handleResize)
-})
-
-onUnmounted(() => {
-  dashboardActive = false
-  Object.keys(requestVersions).forEach(key => { requestVersions[key] += 1 })
-  salesChartInstance?.dispose()
-  orderStatusChartInstance?.dispose()
-  categoryChartInstance?.dispose()
-  window.removeEventListener('resize', handleResize)
+onMounted(activate)
+onActivated(activate)
+onDeactivated(() => { active = false })
+onBeforeUnmount(() => {
+  active = false
+  chart?.dispose()
 })
 </script>
 
-<style lang='scss' scoped>
-.dashboard-container {
-  padding: 20px;
-  min-height: calc(100vh - 120px);
-  background-color: #f0f2f5;
+<style scoped>
+.dashboard-container { padding: var(--platform-gap); display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--platform-gap); }
+.overview-heading, .overview-queue, .overview-queue a, .overview-metrics span, .trend-totals, .status-breakdown, .status-list button,
+.recent-order, .popular-product, .daily-orders button { display: flex; align-items: center; gap: 10px; }
+.dashboard-container button:not(.el-button) { color: inherit; font: inherit; text-align: left; border: 0; background: transparent; cursor: pointer; }
+.overview-heading { justify-content: space-between; }
+.overview-heading h1 { font-weight: 700; font-size: clamp(23px, 2.3vw, 30px); letter-spacing: -.5px; margin: 0; }
+.overview-heading p { margin: 3px 0 0; color: var(--shop-muted); font-size: 13px; overflow-wrap: anywhere; }
+.overview-error { color: #b42318; background: #fff3eb; border-radius: 12px; padding: 12px; }
+.overview-metrics { display: grid; grid-template-columns: minmax(0, 1.44fr) repeat(4, minmax(0, 1fr)); gap: 14px; }
+.overview-metrics button:not(.el-button) {
+  min-width: 0;
+  display: grid;
+  gap: 5px;
+  align-content: center;
+  background: white;
+  border-radius: 16px;
+  padding: clamp(14px, 1.5vw, 22px);
+  box-shadow: var(--shop-shadow);
+  border: 1px solid var(--shop-line);
+  transition: transform .18s, box-shadow .18s;
 }
-
-.page-title {
-  margin: 0 0 20px 0;
-  font-size: 24px;
-  font-weight: 600;
-  color: #333;
+.overview-metrics button:not(.el-button):hover { transform: translateY(-3px); box-shadow: 0 9px 22px #203f8315; }
+.overview-metrics span, .overview-metrics small, .trend-totals span, .overview-categories :deep(header span) { color: var(--shop-muted); font-size: 13px; }
+.overview-metrics span { gap: 6px; font-weight: 550; }
+.overview-metrics .el-icon { color: var(--shop-accent); font-size: 17px; }
+.overview-metrics strong { font-size: clamp(23px, 2.2vw, 32px); letter-spacing: -.7px; overflow-wrap: anywhere; }
+.overview-metrics button.revenue {
+  color: white;
+  border: 0;
+  background: radial-gradient(ellipse at 104% -40%, #7099fa, transparent 66%), linear-gradient(142deg, #203fa0, #315bcb);
 }
-
-.dashboard-error {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  margin: 8px 0;
-  padding: 10px 12px;
-  border-radius: 6px;
-  background: #fff2f0;
-  color: #b42318;
-  font-size: 13px;
+.revenue :is(span,small,.el-icon) { color: #edf2ff; }
+.revenue small { font-size: 12px; }
+.overview-queue a, .overview-metrics small { line-height: 1.5; }
+.overview-queue { flex-wrap: wrap; background: white; border-radius: 14px; padding: 10px 16px; border: 1px solid var(--shop-line); }
+.overview-queue h2 { margin: 0 16px 0 0; font-size: 16px; }
+.overview-queue a { color: var(--shop-ink); padding: 8px 14px; border-radius: 9px; flex: 1; white-space: nowrap; }
+.overview-queue .el-icon { color: var(--shop-accent); font-size: 18px; }
+.overview-queue b { margin-left: auto; color: var(--shop-accent-strong); font-size: 16px; }
+.overview-grid { display: grid; grid-template-columns: minmax(0, 1.32fr) minmax(0, 1fr); gap: var(--platform-gap); }
+.overview-grid :deep(header a) { color: var(--shop-accent); font-weight: 550; }
+.overview-trend .el-select { width: 118px; }
+.trend-totals { flex-wrap: wrap; gap: 6px 12px; }
+.trend-totals strong { font-size: 21px; }
+.trend-totals .el-button { margin-left: auto; padding: 4px; }
+.sales-chart, .daily-orders { height: 236px; margin-top: 10px; }
+.daily-orders { overflow: auto; }
+.daily-orders button, .status-list button { justify-content: space-between; border-radius: 8px; width: 100%; padding: 8px; }
+.status-breakdown { gap: clamp(10px, 1.6vw, 30px); }
+.status-ring {
+  position: relative;
+  flex: 0 0 41%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  animation: var(--shop-enter);
 }
-
-// 欢迎区域样式
-.welcome-section {
-  margin-bottom: 20px;
-  
-  .welcome-card {
-    background: var(--shop-surface);
-    border: 1px solid var(--shop-line);
-    border: none;
-    
-    :deep(.el-card__body) {
-      padding: 0;
-    }
-    
-    .welcome-content {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      padding: 30px;
-      
-      .user-info {
-        display: flex;
-        align-items: center;
-        
-        .user-avatar {
-          margin-right: 20px;
-          background: rgba(255, 255, 255, 0.2);
-          font-size: 24px;
-          color: var(--shop-ink);
-        }
-        
-        .user-details {
-          color: var(--shop-ink);
-          
-          .greeting {
-            margin: 0 0 8px 0;
-            font-size: 20px;
-            font-weight: 500;
-          }
-          
-          .user-role {
-            margin: 0 0 8px 0;
-            opacity: 0.9;
-            font-size: 14px;
-          }
-          
-          .role-badge {
-            display: flex;
-            align-items: center;
-            gap: 10px;
-            
-            .shop-name {
-              font-size: 14px;
-              opacity: 0.9;
-            }
-          }
-        }
-      }
-      
-      .quick-actions {
-        .el-button {
-          margin-left: 10px;
-          background: rgba(255, 255, 255, 0.1);
-          border: 1px solid rgba(255, 255, 255, 0.2);
-          color: var(--shop-ink);
-          
-          &:hover {
-            background: rgba(255, 255, 255, 0.2);
-          }
-        }
-      }
-    }
-  }
+.status-ring > div { position: absolute; inset: 13%; border-radius: 50%; background: white; display: grid; justify-items: center; align-content: center; }
+.status-ring b { font-size: clamp(20px, 2vw, 30px); }
+.status-ring span { font-size: 13px; color: var(--shop-muted); }
+.status-list { flex: 1; min-width: 0; }
+.status-list button { padding: 9px 6px; color: var(--shop-muted); }
+.status-list i { width: 9px; height: 9px; border-radius: 50%; }
+.status-list b { margin-left: auto; }
+.recent-order, .popular-product { width: 100%; min-width: 0; border-radius: 10px; padding: 10px 6px; min-height: 66px; }
+.recent-order { justify-content: space-between; }
+.recent-order span:last-child { text-align: right; }
+.recent-order b { font-size: 14px; overflow-wrap: anywhere; }
+.recent-order small, .popular-product small { display: block; color: var(--shop-muted); font-size: 12px; margin-top: 3px; }
+.popular-product .gift-product { font-size: 25px; color: var(--shop-accent); }
+.popular-product .gift-product, .popular-product .el-image { flex: 0 0 46px; height: 46px; background: var(--shop-page); border-radius: 9px; }
+.popular-product span { min-width: 0; }
+.popular-product b, .popular-product small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.popular-product strong { margin-left: auto; font-size: 13px; }
+.overview-categories { grid-column: 1 / -1; }
+.category-ranking { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 30px; }
+.category-ranking a { padding: 8px; display: grid; grid-template-columns: 1fr auto; gap: 7px; border-radius: 8px; }
+.category-ranking span { overflow-wrap: anywhere; }
+.category-ranking i { grid-column: 1 / -1; border-radius: 5px; background: var(--shop-page); height: 7px; }
+.category-ranking em { display: block; height: 100%; border-radius: inherit; background: #5175d7; transition: width .3s; }
+.overview-queue a:hover, .status-list button:not(.el-button):hover, .daily-orders button:not(.el-button):hover,
+.dashboard-container .recent-order:not(.el-button):hover, .popular-product:hover, .category-ranking a:hover { background: var(--shop-accent-soft); }
+@media (max-width: 1140px) {
+  .overview-metrics { gap: 10px; }
+  .overview-grid { grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); }
 }
-
-// 统计数据区域
-.stats-section {
-  margin-bottom: 20px;
-  
-  .stat-card {
-    height: 100%;
-    
-    .stat-content {
-      display: flex;
-      align-items: center;
-      padding: 10px 0;
-      
-      .stat-icon {
-        background: var(--shop-accent-soft);
-        width: 56px;
-        height: 56px;
-        border-radius: 12px;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        margin-right: 16px;
-        color: var(--shop-accent-strong);
-      }
-      
-      .stat-info {
-        flex: 1;
-        
-        .stat-title {
-          font-size: 14px;
-          color: #666;
-          margin-bottom: 8px;
-        }
-        
-        .stat-value {
-          font-size: 24px;
-          font-weight: 600;
-          color: #333;
-          margin-bottom: 4px;
-        }
-        
-      }
-    }
-  }
+@media (max-width: 860px), (min-width: 993px) and (max-width: 1070px) {
+  .overview-grid { grid-template-columns: minmax(0, 1fr); }
+  .overview-metrics { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .overview-metrics .revenue { grid-column: 1 / -1; }
+  .status-ring { flex-basis: min(42%, 180px); }
 }
-
-// 图表区域
-.charts-section, .category-section {
-  margin-bottom: 20px;
-  
-  .el-card { height: 100%; }
-  
-  .chart-header {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    
-    h3 {
-      margin: 0;
-      font-size: 16px;
-      font-weight: 500;
-    }
-  }
-  
-  .chart-container {
-    height: 350px;
-  }
-}
-
-h3 {
-  margin: 0;
-  font-size: 16px;
-  font-weight: 500;
-}
-
-// 内容区域
-.content-section {
-  margin-bottom: 20px;
-  
-  .card-header {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-  }
-  
-  .products-list {
-    .product-item {
-      display: flex;
-      align-items: center;
-      padding: 12px 0;
-      border-bottom: 1px solid #f0f0f0;
-      
-      &:last-child { border-bottom: none; }
-      
-      .product-image {
-        margin-right: 12px;
-        
-        .image-placeholder {
-          width: 60px;
-          height: 60px;
-          background: #f5f5f5;
-          display: flex;
-          align-items: center;
-          justify-content: center;
-          border-radius: 8px;
-          color: #999;
-        }
-      }
-      
-      .product-info {
-        flex: 1;
-        
-        .product-name {
-          font-size: 14px;
-          font-weight: 500;
-          color: #333;
-          margin-bottom: 4px;
-          overflow: hidden;
-          text-overflow: ellipsis;
-          white-space: nowrap;
-          max-width: 200px;
-        }
-        
-        .product-price {
-          font-size: 16px;
-          color: #f5222d;
-          font-weight: 600;
-        }
-      }
-      
-      .product-stats {
-        display: flex;
-        gap: 8px;
-      }
-    }
-  }
-  
-  .orders-list {
-    .order-item {
-      display: flex;
-      align-items: center;
-      padding: 12px 0;
-      border-bottom: 1px solid #f0f0f0;
-      
-      &:last-child { border-bottom: none; }
-      
-      .order-info {
-        flex: 1;
-        
-        .order-no {
-          font-size: 14px;
-          font-weight: 500;
-          color: #333;
-          margin-bottom: 4px;
-        }
-        
-        .order-time {
-          font-size: 12px;
-          color: #999;
-        }
-      }
-      
-      .order-amount {
-        font-size: 16px;
-        color: #f5222d;
-        font-weight: 600;
-        margin-right: 16px;
-      }
-    }
-  }
-}
-
-// 快捷操作区域
-.quick-section {
-  margin-bottom: 20px;
-  
-  .quick-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
-    gap: 20px;
-    
-    .quick-item {
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      cursor: pointer;
-      transition: transform 0.2s;
-      
-      &:hover {
-        transform: translateY(-4px);
-        
-        .quick-icon {
-          box-shadow: 0 6px 16px rgba(0, 0, 0, 0.15);
-        }
-      }
-      
-      .quick-icon {
-        width: 56px;
-        height: 56px;
-        border-radius: 12px;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        margin-bottom: 12px;
-        color: white;
-        transition: box-shadow 0.2s;
-      }
-      
-      .quick-name {
-        font-size: 14px;
-        color: #333;
-        text-align: center;
-      }
-    }
-  }
-}
-
-// 响应式设计
-@media (max-width: 768px) {
-  .dashboard-container {
-    padding: 10px;
-  }
-  
-  .welcome-content {
-    flex-direction: column !important;
-    align-items: flex-start !important;
-    
-    .quick-actions {
-      margin-top: 16px;
-      width: 100%;
-      display: flex;
-      flex-wrap: wrap;
-      
-      .el-button {
-        margin: 5px 5px 0 0 !important;
-        flex: 1 1 calc(50% - 10px);
-      }
-    }
-  }
-  
-  .stats-section .el-col {
-    margin-bottom: 16px;
-  }
-  
-  .charts-section .el-col {
-    margin-bottom: 16px;
-  }
-  
-  .content-section .el-col {
-    margin-bottom: 16px;
-  }
-  
-  .quick-grid {
-    grid-template-columns: repeat(auto-fill, minmax(100px, 1fr)) !important;
-    gap: 16px !important;
-  }
+@media (max-width: 600px) {
+  .overview-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .overview-metrics button:not(.el-button) { gap: 2px; border-radius: 12px; padding: 12px 14px; }
+  .overview-queue { display: grid; gap: 3px; }
+  .overview-queue a { padding-inline: 4px; }
+  .trend-totals { gap: 4px 8px; }
+  .category-ranking { grid-template-columns: minmax(0, 1fr); }
+  .recent-order, .popular-product { padding-inline: 0; gap: 6px; }
+  .recent-order b { font-size: 13px; }
+  .overview-heading > div { min-width: 0; }
 }
 </style>

@@ -1,0 +1,65 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.neuedu.system.mapper.DashboardMapper">
+    <!-- 销售总额、每日趋势和销售明细使用同一收款口径。 -->
+    <sql id="sale">oi.status in (20, 30, 40, 50) and oi.refund_time is null</sql>
+    <sql id="orderGroup">
+        case when oi.refund_time is not null then 'refunded' else cast(oi.status as char) end
+    </sql>
+
+    <select id="summary" resultType="map">
+        select count(*) as totalOrders,
+               coalesce(sum(case when <include refid="sale"/> then oi.payment else 0 end), 0) as totalSales,
+               (select count(*) from product where delete_flag = 0) as totalProducts,
+               (select count(*) from shop where delete_flag = 0) as totalShops,
+               (select count(*) from sys_user where del_flag = '0') as totalUsers,
+               (select count(*) from refund_record where delete_flag = 0
+                    and platform_requested_at is not null and refund_status in (1, 2)) as pendingRefunds,
+               (select count(*) from customer_handoff h where h.state = 'pending' and exists (
+                    select 1 from customer_message cm where cm.session_id = h.session_id
+                    and cm.status = 1 and cm.shop_id is null)) as pendingSupport,
+               (select count(*) <include refid="com.neuedu.system.mapper.OrderInfoMapper.unassignedPaidOrders"/>) as unassignedOrders
+        from order_info oi where oi.delete_flag = 0
+    </select>
+
+    <select id="salesTrend" resultType="map">
+        select date_format(oi.create_time, '%Y-%m-%d') as saleDate,
+               sum(oi.payment) as amount, count(*) as orders
+        from order_info oi
+        where oi.delete_flag = 0 and oi.create_time >= #{start} and <include refid="sale"/>
+        group by saleDate order by saleDate
+    </select>
+
+    <select id="categoryStats" resultType="map">
+        select c.id as categoryId, c.name as categoryName, count(*) as productCount
+        from category c join product p on c.id = p.category_id and p.delete_flag = 0
+        where c.delete_flag = 0
+        group by c.id, c.name order by productCount desc, c.id limit 10
+    </select>
+
+    <select id="orderDistribution" resultType="map">
+        select <include refid="orderGroup"/> as statusGroup, count(*) as orders
+        from order_info oi where oi.delete_flag = 0
+        group by statusGroup
+    </select>
+
+    <!-- 运营看板只返回必要的订单摘要，不加载买家、地址和电话。 -->
+    <select id="orderRows" resultType="map">
+        select oi.order_no as orderNo, oi.payment, oi.status, oi.status_desc as statusDesc,
+               date_format(oi.create_time, '%Y-%m-%d %H:%i:%s') as createTime,
+               <include refid="orderGroup"/> as statusGroup,
+               (select sum(od.quantity) from order_detail od where od.order_no = oi.order_no
+                   and od.delete_flag = 0) as quantity
+        from order_info oi where oi.delete_flag = 0
+        <choose>
+            <when test="group == 'sales'">and <include refid="sale"/></when>
+            <when test="group != null and group != 'all'">and <include refid="orderGroup"/> = #{group}</when>
+        </choose>
+        <if test="day != null">
+            and oi.create_time >= #{day} and oi.create_time &lt; date_add(#{day}, interval 1 day)
+        </if>
+        <if test="orderNo != null and orderNo != ''">and oi.order_no = #{orderNo}</if>
+        order by oi.create_time desc, oi.id desc
+        <if test="limit != null">limit #{limit}</if>
+    </select>
+</mapper>

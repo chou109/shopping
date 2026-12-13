@@ -2,7 +2,7 @@ import request from '@/utils/request'
 
 /**
  * 首页统计Dashboard API
- * 根据用户角色返回不同的统计数据
+ * 平台经营看板
  */
 
 // 获取首页统计数据
@@ -70,4 +70,8 @@ export function getMyShop() {
     url: '/system/dashboard/my-shop',
     method: 'get'
   })
+}
+
+export function listDashboardOrders(params) {
+  return request({ url: '/system/dashboard/orders', params })
 }

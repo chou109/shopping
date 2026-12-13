@@ -196,16 +196,20 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
         from order_info oi where oi.order_no = #{orderNo} and oi.delete_flag = 0
     </select>
 
-    <select id="selectUnassignedPaidOrders" resultMap="OrderInfoRow">
-        select oi.id, oi.order_no, oi.payment, oi.payment_time
+    <sql id="unassignedPaidOrders">
         from order_info oi
         where oi.delete_flag = 0 and oi.status = 20 and oi.payment_type = 4 and oi.ship_time is null
           and oi.payment >= 0 and oi.refund_time is null
-          and <include refid="orderFulfillmentShop"/> is null
+          and <include refid="com.neuedu.system.mapper.OrderInfoMapper.orderFulfillmentShop"/> is null
           and not exists (
             select 1 from refund_record rr where rr.order_no = oi.order_no and rr.delete_flag = 0
                 and (rr.platform_requested_at is not null or rr.refund_status = 3)
           )
+    </sql>
+
+    <select id="selectUnassignedPaidOrders" resultMap="OrderInfoRow">
+        select oi.id, oi.order_no, oi.payment, oi.payment_time
+        <include refid="unassignedPaidOrders"/>
         <if test="orderNo != null and orderNo != ''">and oi.order_no = #{orderNo}</if>
         order by oi.payment_time desc, oi.id desc
     </select>

@@ -1,6 +1,7 @@
 <template>
   <div class="app-container">
     <h2>{{ shops ? '店铺与商家账号' : '商品推荐' }}</h2>
+    <el-tag v-if="categoryId" closable @close="router.replace({ path: route.path })">平台类目 · {{ route.query.category || categoryId }}</el-tag>
     <form class="platform-filters" @submit.prevent="search">
       <el-input v-model="name" :placeholder="shops ? '店铺名称或商家账号' : '商品名称'" :aria-label="shops ? '店铺名称或商家账号' : '商品名称'" clearable />
       <el-select v-if="!shops" v-model="hotFlag" placeholder="全部推荐状态" clearable aria-label="推荐状态" @change="search">
@@ -71,7 +72,8 @@
 </template>
 
 <script setup>
-import { onMounted, reactive, ref, watch } from 'vue'
+import { reactive, ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import {
   bindPlatformShop, changePlatformShopStatus, findMerchantAccounts, listPlatformShops, listRecommendedProducts,
@@ -81,6 +83,9 @@ import {
 const props = defineProps({ shops: Boolean })
 const shopStatuses = { 1: '营业中', 2: '已关闭', 3: '审核中' }
 const titles = { owner: '绑定商家账号', status: '调整营业状态', recommendation: '编辑热门推荐' }
+const route = useRoute()
+const router = useRouter()
+const categoryId = ref()
 const name = ref('')
 const hotFlag = ref()
 const owners = ref([])
@@ -104,7 +109,7 @@ async function load() {
   loading.value = true
   try {
     const query = { name: name.value.trim(), pageNum: page.value, pageSize: pageSize.value }
-    const result = await (props.shops ? listPlatformShops(query) : listRecommendedProducts({ ...query, hotFlag: hotFlag.value }))
+    const result = await (props.shops ? listPlatformShops(query) : listRecommendedProducts({ ...query, hotFlag: hotFlag.value, categoryId: categoryId.value }))
     if (requestId !== loadId) return
     rows.value = result.rows || []
     total.value = result.total || 0
@@ -165,14 +170,14 @@ async function save() {
   finally { saving.value = false }
 }
 
-watch(() => props.shops, () => {
+watch([() => props.shops, () => route.query], () => {
   visible.value = false
   hotFlag.value = undefined
-  name.value = ''
+  categoryId.value = !props.shops && /^[1-9]\d*$/.test(route.query.categoryId) ? route.query.categoryId : undefined
+  name.value = typeof route.query.name === 'string' ? route.query.name : ''
   rows.value = []
   search()
-})
-onMounted(load)
+}, { immediate: true })
 </script>
 
 <style scoped>

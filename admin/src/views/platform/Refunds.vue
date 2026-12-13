@@ -106,11 +106,13 @@ import {
   getPlatformRefundOrder, listPlatformRefunds, listUnassignedPaidOrders, openUnassignedRefund, reviewPlatformRefund, sendPlatformReturnInstructions
 } from '@/api/system/platform'
 
-const queue = ref('refunds')
 const route = useRoute()
+const initialQueue = () => route.query.queue === 'unassigned' ? 'unassigned' : 'refunds'
+const initialStatus = () => route.query.status === '2' ? 2 : ''
+const queue = ref(initialQueue())
 const routeOrderNo = computed(() => typeof route.query.orderNo === 'string' ? route.query.orderNo.slice(0, 60) : '')
 const orderNo = ref(routeOrderNo.value)
-const status = ref('')
+const status = ref(initialStatus())
 const page = ref(1)
 const pageSize = ref(15)
 const total = ref(0)
@@ -154,9 +156,10 @@ function search() {
   load()
 }
 
-watch(routeOrderNo, value => {
-  orderNo.value = value
-  status.value = ''
+watch(() => route.query, () => {
+  orderNo.value = routeOrderNo.value
+  queue.value = initialQueue()
+  status.value = initialStatus()
   search()
 })
 

@@ -50,10 +50,12 @@ public class PlatformCatalogController extends BaseController {
 
     @GetMapping("/recommendations/products")
     public TableDataInfo products(@RequestParam(required = false) String name,
-                                  @RequestParam(required = false) Integer hotFlag) {
+                                  @RequestParam(required = false) Integer hotFlag,
+                                  @RequestParam(required = false) Long categoryId) {
         Product query = new Product();
         query.setName(name);
         query.setHotFlag(hotFlag);
+        query.setCategoryId(categoryId);
         startPage();
         return getDataTable(products.selectProductList(query));
     }
