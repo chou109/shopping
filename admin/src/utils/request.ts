@@ -4,6 +4,7 @@ import { getToken } from '@/utils/auth'
 import errorCode from '@/utils/errorCode'
 import { tansParams, blobValidate } from '@/utils/neuedu'
 import cache from '@/plugins/cache'
+import { createSubmissionGuard } from '../../../ui/duplicate-submission.mjs'
 import { saveAs } from 'file-saver'
 import useUserStore from '@/store/modules/user'
 import router from '@/router'
@@ -23,6 +24,10 @@ const service: RequestInstance = axios.create({
   timeout: 10000
 })
 
+// 清理旧版可能含登录表单的记录。新请求只在内存中短暂比较。
+cache.session.remove('sessionObj')
+const duplicateSubmission = createSubmissionGuard()
+
 // request拦截器
 service.interceptors.request.use((config: AxiosRequestConfig<RequestConfig>) => {
   if (!config.headers) {
@@ -31,7 +36,7 @@ service.interceptors.request.use((config: AxiosRequestConfig<RequestConfig>) => 
   // 是否需要设置 token
   const isToken = (config.headers || {}).isToken === false
   // 是否需要防止数据重复提交
-  const isRepeatSubmit = (config.headers || {}).repeatSubmit === false
+  const skipRepeatCheck = (config.headers || {}).repeatSubmit === false
 
   // 添加客户端标识
   const port = window.location.port || '80';
@@ -51,28 +56,8 @@ service.interceptors.request.use((config: AxiosRequestConfig<RequestConfig>) => 
     config.params = {};
     config.url = url;
   }
-  if (!isRepeatSubmit && (config.method === 'post' || config.method === 'put')) {
-    const requestObj = {
-      url: config.url,
-      data: typeof config.data === 'object' ? JSON.stringify(config.data) : config.data,
-      time: new Date().getTime()
-    }
-    const sessionObj = cache.session.getJSON('sessionObj')
-    if (sessionObj === undefined || sessionObj === null || sessionObj === '') {
-      cache.session.setJSON('sessionObj', requestObj)
-    } else {
-      const s_url = sessionObj.url;                // 请求地址
-      const s_data = sessionObj.data;              // 请求数据
-      const s_time = sessionObj.time;              // 请求时间
-      const interval = 1000;                       // 间隔时间(ms)，小于此时间视为重复提交
-      if (s_data === requestObj.data && requestObj.time - s_time < interval && s_url === requestObj.url) {
-        const message = '数据正在处理，请勿重复提交';
-        console.warn(`[${s_url}]: ` + message)
-        return Promise.reject(new Error(message))
-      } else {
-        cache.session.setJSON('sessionObj', requestObj)
-      }
-    }
+  if (!skipRepeatCheck && duplicateSubmission(config)) {
+    return Promise.reject(new Error('数据正在处理，请勿重复提交'))
   }
   return config
 }, error => Promise.reject(error))
