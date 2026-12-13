@@ -55,11 +55,12 @@ getBreadcrumb();
 .app-breadcrumb.el-breadcrumb {
   display: inline-block;
   font-size: 14px;
-  line-height: 50px;
+  line-height: var(--platform-header);
+  :deep(.el-breadcrumb__item:last-child) .no-redirect { color: var(--shop-ink); font-weight: 600; }
   margin-left: 8px;
 
   .no-redirect {
-    color: #97a8be;
+    color: var(--shop-muted);
     cursor: text;
   }
 

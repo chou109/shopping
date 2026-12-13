@@ -3,7 +3,7 @@
     :default-active="activeMenu"
     mode="horizontal"
     @select="handleSelect"
-    :ellipsis="false"
+    :ellipsis="true"
   >
     <template v-for="(item, index) in topMenus">
       <el-menu-item :index="item.path" :key="index" v-if="index < visibleNumber"
@@ -108,8 +108,8 @@ const activeMenu = computed(() => {
 })
 
 function setVisibleNumber() {
-  const width = document.body.getBoundingClientRect().width / 3;
-  visibleNumber.value = parseInt(width / 85);
+  const width = Math.max(150, document.body.clientWidth - 740);
+  visibleNumber.value = Math.max(1, Math.floor(width / 118));
 }
 
 function handleSelect(key, keyPath) {
@@ -158,28 +158,15 @@ onMounted(() => {
 })
 </script>
 
-<style lang="scss">
-.topmenu-container.el-menu--horizontal > .el-menu-item {
-  float: left;
-  height: 50px !important;
-  line-height: 50px !important;
-  color: #999093 !important;
-  padding: 0 5px !important;
-  margin: 0 10px !important;
-}
-
-.topmenu-container.el-menu--horizontal > .el-menu-item.is-active, .el-menu--horizontal > .el-sub-menu.is-active .el-submenu__title {
-  border-bottom: 2px solid var(--shop-accent) !important;
-  color: #303133;
-}
-
-/* sub-menu item */
+<style>
+.topmenu-container.el-menu--horizontal { height: var(--platform-header); border: 0; }
+.topmenu-container.el-menu--horizontal > .el-menu-item,
 .topmenu-container.el-menu--horizontal > .el-sub-menu .el-sub-menu__title {
-  float: left;
-  height: 50px !important;
-  line-height: 50px !important;
-  color: #999093 !important;
-  padding: 0 5px !important;
-  margin: 0 10px !important;
+  height: var(--platform-header);
+  line-height: var(--platform-header);
+  color: var(--shop-muted);
+  padding-inline: 12px;
+  gap: 7px;
 }
+.topmenu-container.el-menu--horizontal > .el-sub-menu .el-sub-menu__title { padding-right: 30px; }
 </style>

@@ -1,8 +1,8 @@
 <template>
-  <div :class="classObj" class="app-wrapper">
-    <div v-if="device === 'mobile' && sidebar.opened" class="drawer-bg" @click="handleClickOutside"/>
-    <sidebar v-if="!sidebar.hide" class="sidebar-container" />
-    <div :class="{ hasTagsView: needTagsView, sidebarHide: sidebar.hide }" class="main-container">
+  <div :class="classObj" class="app-wrapper" @keydown.esc="closeDrawer">
+    <div v-if="drawerOpen" class="drawer-bg" @click="closeDrawer"/>
+    <sidebar v-if="!hideSidebar" class="sidebar-container" :inert="device === 'mobile' && !drawerOpen" @close="closeDrawer" />
+    <div :class="{ hasTagsView: needTagsView, sidebarHide: hideSidebar }" class="main-container" :inert="drawerOpen">
       <div :class="{ 'fixed-header': fixedHeader }">
         <navbar @setLayout="setLayout" />
         <tags-view v-if="needTagsView" />
@@ -24,6 +24,8 @@ import useSettingsStore from '@/store/modules/settings'
 const settingsStore = useSettingsStore()
 const sidebar = computed(() => useAppStore().sidebar);
 const device = computed(() => useAppStore().device);
+const drawerOpen = computed(() => device.value === 'mobile' && sidebar.value.opened)
+const hideSidebar = computed(() => device.value !== 'mobile' && sidebar.value.hide)
 const needTagsView = computed(() => settingsStore.tagsView);
 const fixedHeader = computed(() => settingsStore.fixedHeader);
 
@@ -43,6 +45,15 @@ watch(() => width.value < 993, mobile => {
 watch(() => route.path, () => {
   if (device.value === 'mobile') handleClickOutside()
 })
+
+watch(drawerOpen, open => {
+  if (open) nextTick(() => document.querySelector('.sidebar-dismiss')?.focus())
+})
+function closeDrawer() {
+  if (!drawerOpen.value) return
+  handleClickOutside()
+  nextTick(() => document.getElementById('hamburger-container')?.focus())
+}
 
 function handleClickOutside() {
   useAppStore().closeSideBar({ withoutAnimation: false })
@@ -64,19 +75,20 @@ function setLayout() {
   height: 100%;
   width: 100%;
 
-  &.mobile.openSidebar {
-    position: fixed;
-    top: 0;
-  }
+  --platform-header: 56px;
+  --platform-tabs: 40px;
+
+  .main-container { --platform-top: var(--platform-header); }
+  .main-container.hasTagsView { --platform-top: calc(var(--platform-header) + var(--platform-tabs)); }
 }
 
 .drawer-bg {
-  background: #000;
-  opacity: 0.3;
+  background: #101e39a1;
+  backdrop-filter: blur(3px);
   width: 100%;
   top: 0;
   height: 100%;
-  position: absolute;
+  position: fixed;
   z-index: 999;
 }
 

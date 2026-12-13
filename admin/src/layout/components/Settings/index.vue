@@ -1,66 +1,50 @@
 <template>
-  <el-drawer v-model="showSettings" :withHeader="false" direction="rtl" size="min(300px, 100%)">
+  <el-drawer v-model="showSettings" title="布局设置" direction="rtl" size="min(360px, 100%)">
     <div class="setting-drawer-title">
-      <h3 class="drawer-title">主题风格设置</h3>
+      <h3 class="drawer-title">侧栏配色</h3>
     </div>
-    <div class="setting-drawer-block-checbox">
-      <button type="button" class="setting-drawer-block-checbox-item" aria-label="深色主题" :aria-pressed="sideTheme === 'theme-dark'" @click="handleTheme('theme-dark')">
-        <img src="@/assets/images/dark.svg" alt="" />
-        <span v-if="sideTheme === 'theme-dark'" class="setting-drawer-block-checbox-selectIcon" style="display: block;">
-          <i aria-label="图标: check" class="anticon anticon-check">
-            <svg viewBox="64 64 896 896" data-icon="check" width="1em" height="1em" fill="currentColor" aria-hidden="true" focusable="false" class>
-              <path d="M912 190h-69.9c-9.8 0-19.1 4.5-25.1 12.2L404.7 724.5 207 474a32 32 0 0 0-25.1-12.2H112c-6.7 0-10.4 7.7-6.3 12.9l273.9 347c12.8 16.2 37.4 16.2 50.3 0l488.4-618.9c4.1-5.1.4-12.8-6.3-12.8z" />
-            </svg>
-          </i>
-        </span>
-      </button>
-      <button type="button" class="setting-drawer-block-checbox-item" aria-label="浅色主题" :aria-pressed="sideTheme === 'theme-light'" @click="handleTheme('theme-light')">
-        <img src="@/assets/images/light.svg" alt="" />
-        <span v-if="sideTheme === 'theme-light'" class="setting-drawer-block-checbox-selectIcon" style="display: block;">
-          <i aria-label="图标: check" class="anticon anticon-check">
-            <svg viewBox="64 64 896 896" data-icon="check" width="1em" height="1em" fill="currentColor" aria-hidden="true" focusable="false" class>
-              <path d="M912 190h-69.9c-9.8 0-19.1 4.5-25.1 12.2L404.7 724.5 207 474a32 32 0 0 0-25.1-12.2H112c-6.7 0-10.4 7.7-6.3 12.9l273.9 347c12.8 16.2 37.4 16.2 50.3 0l488.4-618.9c4.1-5.1.4-12.8-6.3-12.8z" />
-            </svg>
-          </i>
-        </span>
+    <div class="theme-options">
+      <button v-for="item in ['dark', 'light']" :key="item" type="button"
+        :aria-pressed="sideTheme === 'theme-' + item" @click="handleTheme('theme-' + item)">
+        <img v-if="item === 'dark'" src="@/assets/images/dark.svg" alt="" />
+        <img v-else src="@/assets/images/light.svg" alt="" />
+        {{ item === 'dark' ? '深色主题' : '浅色主题' }}
       </button>
     </div>
-    <el-divider />
-
-    <h3 class="drawer-title">系统布局配置</h3>
+    <h3 class="drawer-title">导航与标题</h3>
 
     <div class="drawer-item">
-      <span>开启 TopNav</span>
+      <span>顶部导航</span>
       <span class="comp-style">
-        <el-switch v-model="topNav" class="drawer-switch" />
+        <el-switch v-model="topNav" aria-label="顶部导航" class="drawer-switch" />
       </span>
     </div>
 
     <div class="drawer-item">
-      <span>开启 Tags-Views</span>
+      <span>多页签</span>
       <span class="comp-style">
-        <el-switch v-model="tagsView" class="drawer-switch" />
+        <el-switch v-model="tagsView" aria-label="多页签" class="drawer-switch" />
       </span>
     </div>
 
     <div class="drawer-item">
-      <span>固定 Header</span>
+      <span>固定顶部栏</span>
       <span class="comp-style">
-        <el-switch v-model="fixedHeader" class="drawer-switch" />
+        <el-switch v-model="fixedHeader" aria-label="固定顶部栏" class="drawer-switch" />
       </span>
     </div>
 
     <div class="drawer-item">
-      <span>显示 Logo</span>
+      <span>显示平台标志</span>
       <span class="comp-style">
-        <el-switch v-model="sidebarLogo" class="drawer-switch" />
+        <el-switch v-model="sidebarLogo" aria-label="显示平台标志" class="drawer-switch" />
       </span>
     </div>
 
     <div class="drawer-item">
       <span>动态标题</span>
       <span class="comp-style">
-        <el-switch v-model="dynamicTitle" class="drawer-switch" />
+        <el-switch v-model="dynamicTitle" aria-label="动态标题" class="drawer-switch" />
       </span>
     </div>
 
@@ -163,72 +147,19 @@ defineExpose({
 })
 </script>
 
-<style lang='scss' scoped>
-.setting-drawer-title {
-  margin-bottom: 12px;
-  color: rgba(0, 0, 0, 0.85);
-  line-height: 22px;
-  font-weight: bold;
-  .drawer-title {
-    font-size: 14px;
-  }
+<style scoped>
+.drawer-title { margin: 16px 0; color: var(--shop-ink); font-size: 16px; }
+.theme-options { display: flex; gap: 12px; margin-bottom: 26px; }
+.theme-options button {
+  flex: 1;
+  padding: 14px 8px;
+  border: 1px solid var(--shop-line);
+  border-radius: 12px;
+  cursor: pointer;
+  color: var(--shop-muted);
+  background: #fff;
 }
-.setting-drawer-block-checbox {
-  display: flex;
-  justify-content: flex-start;
-  align-items: center;
-  margin-top: 10px;
-  margin-bottom: 20px;
-
-  .setting-drawer-block-checbox-item {
-    position: relative;
-    margin-right: 16px;
-    padding: 0;
-    border: 0;
-    background: transparent;
-    border-radius: 2px;
-    cursor: pointer;
-
-    &:focus-visible {
-      outline: 2px solid var(--el-color-primary);
-      outline-offset: 3px;
-    }
-
-    img {
-      width: 48px;
-      height: 48px;
-    }
-
-    .custom-img {
-      width: 48px;
-      height: 38px;
-      border-radius: 5px;
-      box-shadow: 1px 1px 2px #898484;
-    }
-
-    .setting-drawer-block-checbox-selectIcon {
-      position: absolute;
-      top: 0;
-      right: 0;
-      width: 100%;
-      height: 100%;
-      padding-top: 15px;
-      padding-left: 24px;
-      color: var(--shop-accent-strong);
-      font-weight: 700;
-      font-size: 14px;
-    }
-  }
-}
-
-.drawer-item {
-  color: rgba(0, 0, 0, 0.65);
-  padding: 12px 0;
-  font-size: 14px;
-
-  .comp-style {
-    float: right;
-    margin: -3px 8px 0px 0px;
-  }
-}
+.theme-options button[aria-pressed="true"] { border-color: var(--shop-accent); background: var(--shop-accent-soft); color: var(--shop-accent-strong); }
+.theme-options img { display: block; width: 56px; margin: auto auto 10px; }
+.drawer-item { display: flex; align-items: center; justify-content: space-between; color: var(--shop-ink); padding: 8px 0; font-size: 14px; }
 </style>

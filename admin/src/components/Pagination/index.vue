@@ -4,9 +4,9 @@
       :background="background"
       v-model:current-page="currentPage"
       v-model:page-size="pageSize"
-      :layout="layout"
+      :layout="compact && layout === defaultLayout ? 'total, prev, pager, next, sizes' : layout"
       :page-sizes="pageSizes"
-      :pager-count="pagerCount"
+      :pager-count="compact ? 5 : pagerCount"
       :total="total"
       @size-change="handleSizeChange"
       @current-change="handleCurrentChange"
@@ -15,8 +15,11 @@
 </template>
 
 <script setup>
+import { useMediaQuery } from '@vueuse/core'
 import { scrollTo } from '@/utils/scroll-to'
 
+const compact = useMediaQuery('(max-width: 700px)')
+const defaultLayout = 'total, sizes, prev, pager, next, jumper'
 const props = defineProps({
   total: {
     required: true,

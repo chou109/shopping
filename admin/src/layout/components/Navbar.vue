@@ -1,8 +1,9 @@
 <template>
   <div class="navbar">
     <hamburger id="hamburger-container" :is-active="appStore.sidebar.opened" class="hamburger-container" @toggleClick="toggleSideBar" />
-    <breadcrumb id="breadcrumb-container" class="breadcrumb-container" v-if="!settingsStore.topNav" />
-    <top-nav id="topmenu-container" class="topmenu-container" v-if="settingsStore.topNav" />
+    <span v-if="appStore.device === 'mobile'" class="mobile-title">{{ $route.meta.title || '平台管理' }}</span>
+    <breadcrumb v-else-if="!settingsStore.topNav" id="breadcrumb-container" class="breadcrumb-container" />
+    <top-nav id="topmenu-container" class="topmenu-container" v-else />
 
     <div class="right-menu">
       <template v-if="appStore.device !== 'mobile'">
@@ -24,8 +25,9 @@
       </template>
       <div class="avatar-container">
         <el-dropdown @command="handleCommand" class="right-menu-item hover-effect" trigger="click">
-          <div class="avatar-wrapper">
+          <div class="avatar-wrapper" aria-label="账号与布局设置">
             <img :src="userStore.avatar" class="user-avatar" alt="用户头像" />
+            <span v-if="appStore.device !== 'mobile'">{{ userStore.name }}</span>
             <el-icon><caret-bottom /></el-icon>
           </div>
           <template #dropdown>
@@ -103,92 +105,24 @@ function setLayout() {
 }
 </script>
 
-<style lang='scss' scoped>
+<style scoped>
 .navbar {
-  height: 50px;
+  height: var(--platform-header);
+  padding-inline: 8px 16px;
+  background: white;
+  color: var(--shop-ink);
   overflow: hidden;
-  position: relative;
-  background: #fff;
-  box-shadow: 0 1px 4px rgba(0, 21, 41, 0.08);
-
-  .hamburger-container {
-    line-height: 46px;
-    height: 100%;
-    float: left;
-    cursor: pointer;
-    transition: background 0.3s;
-    -webkit-tap-highlight-color: transparent;
-
-    &:hover {
-      background: rgba(0, 0, 0, 0.025);
-    }
-  }
-
-  .breadcrumb-container {
-    float: left;
-  }
-
-  .topmenu-container {
-    position: absolute;
-    left: 50px;
-  }
-
-  .errLog-container {
-    display: inline-block;
-    vertical-align: top;
-  }
-
-  .right-menu {
-    float: right;
-    height: 100%;
-    line-height: 50px;
-    display: flex;
-
-    &:focus {
-      outline: none;
-    }
-
-    .right-menu-item {
-      display: inline-block;
-      padding: 0 8px;
-      height: 100%;
-      font-size: 18px;
-      color: #5a5e66;
-      vertical-align: text-bottom;
-
-      &.hover-effect {
-        cursor: pointer;
-        transition: background 0.3s;
-
-        &:hover {
-          background: rgba(0, 0, 0, 0.025);
-        }
-      }
-    }
-
-    .avatar-container {
-      margin-right: 40px;
-
-      .avatar-wrapper {
-        margin-top: 5px;
-        position: relative;
-
-        .user-avatar {
-          cursor: pointer;
-          width: 40px;
-          height: 40px;
-          border-radius: 10px;
-        }
-
-        i {
-          cursor: pointer;
-          position: absolute;
-          right: -20px;
-          top: 25px;
-          font-size: 12px;
-        }
-      }
-    }
-  }
 }
+.hamburger-container { height: 40px; border-radius: 10px; }
+.mobile-title { flex: 1; min-width: 0; font-size: 17px; font-weight: 650; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.topmenu-container { min-width: 0; flex: 1; }
+.right-menu { align-items: center; gap: 4px; }
+.right-menu-item, .avatar-wrapper { display: flex; align-items: center; gap: 8px; }
+.right-menu-item { height: 38px; padding: 0 9px; border-radius: 10px; font-size: 17px; color: var(--shop-muted); transition: color .18s, background-color .18s; }
+.right-menu-item:hover, .hamburger-container:hover { color: var(--shop-accent); background: var(--shop-accent-soft); }
+.avatar-container { margin-left: 8px; }
+.avatar-wrapper { cursor: pointer; font-size: 14px; color: var(--shop-ink); }
+.avatar-wrapper span { max-width: 132px; text-overflow: ellipsis; white-space: nowrap; overflow: hidden; }
+.user-avatar { width: 32px; height: 32px; border-radius: 50%; object-fit: cover; }
+.mobile-title + .right-menu .right-menu-item { padding-inline: 2px; }
 </style>

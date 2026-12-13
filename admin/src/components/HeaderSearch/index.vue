@@ -18,7 +18,7 @@
       filterable
       default-first-option
       remote
-      placeholder="Search"
+      placeholder="输入菜单名称" aria-label="输入菜单名称"
       class="header-search-select"
       @change="change"
     >

@@ -5,5 +5,5 @@
 </template>
 
 <script setup>
-const url = 'https://gitee.com/y_project/neuedu-Vue';
+const url = 'https://github.com/chou109/shopping';
 </script>

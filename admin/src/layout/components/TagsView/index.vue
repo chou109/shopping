@@ -7,7 +7,6 @@
         :class="isActive(tag) ? 'active' : ''"
         :to="{ path: tag.path, query: tag.query, fullPath: tag.fullPath }"
         class="tags-view-item"
-        :style="activeStyle(tag)"
         @click.middle="!isAffix(tag) ? closeSelectedTag(tag) : ''"
         @contextmenu.prevent="openMenu(tag, $event)"
         @keydown="handleTagKeydown(tag, $event)"
@@ -19,7 +18,7 @@
       </button>
       </span>
     </scroll-pane>
-    <ul v-show="visible" :style="{ left: left + 'px', top: top + 'px' }" class="contextmenu">
+    <ul v-show="visible" @keydown.esc.stop="closeMenu" :style="{ left: left + 'px', top: top + 'px' }" class="contextmenu">
       <li><button type="button" @click="refreshSelectedTag(selectedTag)"><refresh-right aria-hidden="true" /> 刷新页面</button></li>
       <li v-if="!isAffix(selectedTag)"><button type="button" @click="closeSelectedTag(selectedTag)"><close aria-hidden="true" /> 关闭当前</button></li>
       <li><button type="button" @click="closeOthersTags"><circle-close aria-hidden="true" /> 关闭其他</button></li>
@@ -73,13 +72,6 @@ onBeforeUnmount(() => {
 
 function isActive(r) {
   return r.path === route.path
-}
-function activeStyle(tag) {
-  if (!isActive(tag)) return {};
-  return {
-    "background-color": 'var(--shop-accent)',
-    "border-color": 'var(--shop-accent)'
-  };
 }
 function isAffix(tag) {
   return tag.meta && tag.meta.affix
@@ -209,22 +201,14 @@ function toLastView(visitedViews, view) {
   }
 }
 function openMenu(tag, e) {
-  const menuMinWidth = 105
-  const offsetLeft = proxy.$el.getBoundingClientRect().left // container margin left
-  const offsetWidth = proxy.$el.offsetWidth // container width
-  const maxLeft = offsetWidth - menuMinWidth // left boundary
-  const l = e.clientX - offsetLeft + 15 // 15: margin right
-
-  if (l > maxLeft) {
-    left.value = maxLeft
-  } else {
-    left.value = l
-  }
-
-  top.value = e.clientY
-  visible.value = true
   selectedTag.value = tag
-  nextTick(() => proxy.$el.querySelector('.contextmenu button')?.focus())
+  visible.value = true
+  nextTick(() => {
+    const menu = proxy.$el.querySelector('.contextmenu')
+    left.value = Math.max(6, Math.min(e.clientX, window.innerWidth - menu.offsetWidth - 6))
+    top.value = Math.max(6, Math.min(e.clientY, window.innerHeight - menu.offsetHeight - 6))
+    menu.querySelector('button')?.focus({ preventScroll: true })
+  })
 }
 function handleTagKeydown(tag, event) {
   if ((event.shiftKey && event.key === 'F10') || event.key === 'ContextMenu') {
@@ -241,142 +225,43 @@ function handleScroll() {
 }
 </script>
 
-<style lang='scss' scoped>
-.tags-view-container {
-  height: 34px;
-  width: 100%;
-  background: #fff;
-  border-bottom: 1px solid #d8dce5;
-  box-shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.12), 0 0 3px 0 rgba(0, 0, 0, 0.04);
-  .tags-view-wrapper {
-    .tags-view-entry {
-      display: inline-block;
-      position: relative;
-      margin-left: 5px;
-      margin-top: 4px;
-      &:first-of-type {
-        margin-left: 15px;
-      }
-      &:last-of-type {
-        margin-right: 15px;
-      }
-    }
-    .tags-view-item {
-      display: inline-block;
-      position: relative;
-      cursor: pointer;
-      height: 26px;
-      line-height: 26px;
-      border: 1px solid #d8dce5;
-      color: #495060;
-      background: #fff;
-      padding: 0 24px 0 8px;
-      font-size: 12px;
-      text-decoration: none;
-      &.active {
-        background-color: #42b983;
-        color: #fff;
-        border-color: #42b983;
-        &::before {
-          content: "";
-          background: #fff;
-          display: inline-block;
-          width: 8px;
-          height: 8px;
-          border-radius: 50%;
-          position: relative;
-          margin-right: 2px;
-        }
-      }
-    }
-    .tag-close-button {
-      position: absolute;
-      right: 5px;
-      top: 9px;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      width: 16px;
-      height: 16px;
-      padding: 0;
-      border: 0;
-      border-radius: 50%;
-      background: transparent;
-      color: inherit;
-      cursor: pointer;
-      &:hover {
-        background: #b4bccc;
-        color: #fff;
-      }
-      &:focus-visible {
-        outline: 2px solid var(--el-color-primary);
-        outline-offset: 1px;
-      }
-    }
-  }
-  .contextmenu {
-    margin: 0;
-    background: #fff;
-    z-index: 3000;
-    position: absolute;
-    list-style-type: none;
-    padding: 5px 0;
-    border-radius: 4px;
-    font-size: 12px;
-    font-weight: 400;
-    color: #333;
-    box-shadow: 2px 2px 3px 0 rgba(0, 0, 0, 0.3);
-    li {
-      margin: 0;
-      button {
-        display: flex;
-        align-items: center;
-        width: 100%;
-        gap: 6px;
-        padding: 7px 16px;
-        border: 0;
-        background: transparent;
-        color: inherit;
-        font: inherit;
-        text-align: left;
-        cursor: pointer;
-        &:hover {
-          background: #eee;
-        }
-        &:focus-visible {
-          outline: 2px solid var(--el-color-primary);
-          outline-offset: -2px;
-        }
-      }
-    }
-  }
+<style scoped>
+.tags-view-container { height: var(--platform-tabs); background: white; border-bottom: 1px solid var(--shop-line); }
+.tags-view-entry { display: inline-flex; align-items: center; position: relative; margin: 4px 0 0 5px; }
+.tags-view-entry:first-of-type { margin-left: 16px; }
+.tags-view-entry:last-of-type { margin-right: 16px; }
+.tags-view-item {
+  max-width: 220px;
+  height: 30px;
+  padding: 0 30px 0 12px;
+  border-radius: 8px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  line-height: 30px;
+  font-size: 13px;
+  color: var(--shop-muted);
+  transition: color .18s, background-color .18s;
 }
-</style>
-
-<style lang="scss">
-// reset the close icon size and transition
-.tags-view-wrapper {
-  .tag-close-button {
-    .tag-close-icon {
-      width: 16px;
-      height: 16px;
-      vertical-align: 2px;
-      border-radius: 50%;
-      text-align: center;
-      transition: all 0.3s cubic-bezier(0.645, 0.045, 0.355, 1);
-      transform-origin: 100% 50%;
-      &:before {
-        transform: scale(0.6);
-        display: inline-block;
-        vertical-align: -3px;
-      }
-      &:hover {
-        background-color: #b4bccc;
-        color: #fff;
-        width: 12px !important;
-        height: 12px !important;
-      }
-    }
-  }
+.tags-view-item:only-child { padding-right: 12px; }
+.tags-view-item:hover { background: var(--shop-page); color: var(--shop-ink); }
+.tags-view-item.active { background: var(--shop-accent-soft); color: var(--shop-accent-strong); font-weight: 600; }
+.tag-close-button, .contextmenu button { display: inline-flex; border: 0; background: transparent; cursor: pointer; align-items: center; }
+.tag-close-button { position: absolute; right: 4px; width: 21px; height: 21px; padding: 4px; color: var(--shop-muted); border-radius: 6px; }
+.tag-close-button:hover { background: var(--shop-accent-line); color: var(--shop-accent-strong); }
+.contextmenu {
+  position: fixed;
+  z-index: 3000;
+  padding: 6px;
+  margin: 0;
+  background: white;
+  border: 1px solid var(--shop-line);
+  border-radius: 12px;
+  list-style: none;
+  box-shadow: 0 12px 38px #11275224;
+  max-height: calc(100dvh - 12px);
+  overflow: auto;
 }
+.contextmenu button { color: var(--shop-ink); width: 100%; padding: 10px 14px; gap: 10px; font-size: 13px; border-radius: 7px; }
+.contextmenu button:hover, .contextmenu button:focus-visible { color: var(--shop-accent); background: var(--shop-accent-soft); outline-offset: -2px; }
+.contextmenu svg { width: 15px; height: 15px; }
 </style>

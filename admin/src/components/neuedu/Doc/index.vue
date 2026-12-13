@@ -5,5 +5,5 @@
 </template>
 
 <script setup>
-const url = 'http://doc.neuedu.vip/neuedu-vue';
+const url = 'https://github.com/chou109/shopping#readme';
 </script>
