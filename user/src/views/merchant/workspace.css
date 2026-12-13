@@ -81,7 +81,6 @@
   animation: var(--shop-enter);
 }
 .merchant-status { margin-bottom: 12px; }
-.pending-reset { display: block; color: var(--shop-accent); font-size: 14px; padding: 10px 16px; }
 .merchant-toolbar {
   display: flex;
   align-items: center;

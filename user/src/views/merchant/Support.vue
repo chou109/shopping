@@ -1,19 +1,27 @@
 <template>
-  <section class="store-support merchant-panel" :class="{ 'has-conversation': active }" aria-label="店铺客服">
+  <section class="store-support merchant-panel" :class="{ 'has-conversation': active }" :style="viewportStyle" aria-label="店铺客服">
     <aside class="support-inbox" aria-label="店铺会话">
       <div class="inbox-header">
-        <h2>店铺客服</h2>
+        <h2>会话 <small>{{ visibleSessions.length }}</small></h2>
         <el-button size="small" :loading="loadingSessions" @click="refresh">刷新</el-button>
       </div>
-      <RouterLink v-if="pendingOnly" to="/merchant/support" class="pending-reset">待回复 · 查看全部</RouterLink>
-      <p v-if="sessionError" role="alert">{{ sessionError }}</p>
-      <el-empty v-else-if="!visibleSessions.length && !loadingSessions" :description="pendingOnly ? '暂无待回复咨询' : '暂无店铺咨询'" :image-size="72" />
-      <button v-for="session in visibleSessions" :key="session.sessionId" type="button" class="inbox-session"
-        :aria-pressed="active?.sessionId === session.sessionId" :disabled="sending" @click="openConversation(session)">
-        <strong>{{ session.userName || '买家' }}</strong>
-        <span v-if="session.unreadCount" class="inbox-unread" :aria-label="`${session.unreadCount} 条未读`">{{ session.unreadCount }}</span>
-        <span class="inbox-preview">{{ shopSupportLabels[session.shopState] }} · {{ session.lastMessage }}</span>
-      </button>
+      <div class="inbox-filters">
+        <el-input v-model="keyword" placeholder="搜索买家或最近消息" aria-label="搜索店铺会话" clearable :prefix-icon="Search" />
+        <div>
+          <RouterLink v-for="(label, key) in filters" :key="key" :to="filterLink(key)" :class="{ current: filter === key }">{{ label }}</RouterLink>
+        </div>
+      </div>
+      <div class="inbox-list" :aria-busy="loadingSessions">
+        <p v-if="sessionError" role="alert">{{ sessionError }}</p>
+        <el-empty v-else-if="!visibleSessions.length && !loadingSessions" :description="keyword || filter !== 'all' ? '没有匹配的会话' : '暂无店铺咨询'" :image-size="72" />
+        <button v-for="session in visibleSessions" :key="session.sessionId" type="button" class="inbox-session"
+          :aria-pressed="active?.sessionId === session.sessionId" :disabled="sending" @click="openConversation(session)">
+          <span class="inbox-avatar" aria-hidden="true">{{ (session.userName || '买家').slice(0, 1).toUpperCase() }}</span>
+          <strong>{{ session.userName || '买家' }}</strong>
+          <span v-if="session.unreadCount" class="inbox-unread" :aria-label="`${session.unreadCount} 条未读`">{{ session.unreadCount }}</span>
+          <span class="inbox-preview"><b :class="session.shopState">{{ shopSupportLabels[session.shopState] }}</b> · {{ session.lastMessage }}</span>
+        </button>
+      </div>
     </aside>
     <section class="support-conversation" aria-label="咨询详情">
       <el-empty v-if="!active" description="选择一条咨询后回复买家" :image-size="88" />
@@ -21,11 +29,11 @@
         <header class="thread-header">
           <el-button class="back-to-inbox" link type="primary" :disabled="sending" @click="closeConversation">返回会话</el-button>
           <h3>{{ active.userName || '买家' }}</h3>
-          <span role="status">{{ shopSupportLabels[state] }}</span>
+          <span role="status" :class="state">{{ shopSupportLabels[state] }}</span>
           <el-button v-if="state === 'replied'" size="small" :disabled="sending || loadingMessages || Boolean(messageError)"
             @click="resolve">标记已解决</el-button>
         </header>
-        <div ref="thread" class="inbox-thread" :aria-busy="loadingMessages">
+        <div ref="thread" class="inbox-thread" role="log" aria-label="咨询记录" :aria-busy="loadingMessages" @scroll.passive="trackThread">
           <p v-if="messageError" role="alert">
             {{ messageError }}
             <el-button link type="primary" @click="loadMessages()">重试</el-button>
@@ -46,10 +54,12 @@
           </article>
         </div>
         <form class="inbox-reply" @submit.prevent="sendReply">
+          <button v-if="!followLatest" type="button" class="inbox-jump" @click="jumpLatest">↓ 回到最新</button>
           <textarea v-model="draft" rows="2" maxlength="500" aria-label="回复买家" placeholder="输入回复"
             @keydown="handleReplyKey" />
           <el-button native-type="submit" type="primary" :loading="sending"
             :disabled="loadingMessages || Boolean(messageError) || !draft.trim()">发送回复</el-button>
+          <div class="reply-help"><span>Ctrl 或 ⌘ + Enter 发送</span>{{ draft.length }}/500</div>
         </form>
       </template>
     </section>
@@ -58,6 +68,8 @@
 
 <script setup>
 import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
+import { Search } from '@element-plus/icons-vue'
+import { useSupportViewport } from '@/composables/useSupportViewport'
 import { useRoute } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import {
@@ -71,11 +83,38 @@ const active = ref(null)
 const emit = defineEmits(['tasks-changed'])
 const route = useRoute()
 const sessions = ref([])
-const pendingOnly = computed(() => route.query.pending === '1')
-const visibleSessions = computed(() => pendingOnly.value ? sessions.value.filter(item => item.shopState === 'pending') : sessions.value)
+const keyword = ref('')
+const filters = { all: '全部', ...shopSupportLabels }
+const filter = computed(() => {
+  if (route.query.pending === '1') return 'pending'
+  return ['replied', 'resolved'].includes(route.query.state) ? route.query.state : 'all'
+})
+function filterLink(key) {
+  const query = key === 'pending' ? { pending: '1' } : key === 'all' ? {} : { state: key }
+  return { path: '/merchant/support', query }
+}
+const visibleSessions = computed(() => {
+  const value = keyword.value.trim().toLowerCase()
+  return sessions.value.filter(item =>
+    (filter.value === 'all' || item.shopState === filter.value) &&
+    (!value || [item.userName, item.lastMessage].some(text => text?.toLowerCase().includes(value)))
+  )
+})
 const messages = ref([])
 const state = computed(() => shopSupportState(messages.value.at(-1)))
 const thread = ref(null)
+const followLatest = ref(true)
+const { viewportStyle } = useSupportViewport(() => {
+  if (followLatest.value) nextTick(jumpLatest)
+})
+function trackThread() {
+  const list = thread.value
+  if (list) followLatest.value = list.scrollHeight - list.scrollTop - list.clientHeight < 64
+}
+function jumpLatest() {
+  if (thread.value) thread.value.scrollTop = thread.value.scrollHeight
+  followLatest.value = true
+}
 const draft = ref('')
 const loadingSessions = ref(false)
 const loadingMessages = ref(false)
@@ -109,6 +148,7 @@ async function loadSessions() {
 function openConversation(session) {
   if (active.value) savedDrafts.set(active.value.sessionId, draft.value)
   active.value = session
+  followLatest.value = true
   conversationVersion += 1
   draft.value = savedDrafts.get(session.sessionId) || ''
   messages.value = []
@@ -131,13 +171,12 @@ async function loadMessages(quiet = false) {
   try {
     const list = readCustomerMessageList(await getShopSupportMessages(id))
     if (!isCurrent(id, version) || (quiet && sending.value)) return
-    const container = thread.value
-    const nearBottom = !quiet || !container || container.scrollHeight - container.scrollTop - container.clientHeight < 64
+    const nearBottom = !quiet || followLatest.value
     messages.value = list
     messageError.value = ''
     await nextTick()
     if (!isCurrent(id, version)) return
-    if (nearBottom && thread.value) thread.value.scrollTop = thread.value.scrollHeight
+    if (nearBottom) jumpLatest()
     if (list.some(message => message.senderType === 1 && Number(message.isRead) === 0)) {
       await markShopSupportRead(id, list.at(-1).id)
       if (isCurrent(id, version)) {
@@ -228,33 +267,117 @@ onBeforeUnmount(() => {
 </script>
 
 <style scoped>
-.store-support { display: grid; grid-template-columns: minmax(180px, 250px) minmax(0, 1fr); gap: 14px; }
-.support-inbox, .support-conversation { min-width: 0; border: 1px solid var(--shop-line); border-radius: var(--shop-radius); background: var(--shop-surface); }
-.support-inbox { align-self: start; max-height: 64vh; overflow: auto; }
-.inbox-header, .thread-header { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 12px; border-bottom: 1px solid var(--shop-line); }
-.inbox-header h2, .thread-header h3 { margin: 0; font-size: 15px; overflow-wrap: anywhere; }
-.inbox-session { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 8px; width: 100%; border: 0; border-bottom: 1px solid var(--shop-line); padding: 12px; background: transparent; color: var(--shop-text); text-align: left; font: inherit; cursor: pointer; }
-.inbox-session:hover, .inbox-session[aria-pressed="true"] { background: var(--shop-accent-soft); }
-.inbox-session:focus-visible { outline: 2px solid var(--shop-accent); outline-offset: -2px; }
-.inbox-preview { grid-column: 1 / -1; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: var(--shop-muted); }
-.inbox-unread { border-radius: 12px; padding: 0 6px; background: var(--shop-accent); color: #fff; font-size: 12px; }
-.inbox-thread { min-height: 180px; height: min(48vh, 560px); overflow: auto; padding: 12px; background: var(--shop-page); }
-.inbox-message { display: flex; margin-bottom: 10px; }
-.inbox-message.is-reply { justify-content: flex-end; }
-.inbox-message > div { max-width: min(90%, 620px); padding: 8px 12px; border-radius: 9px; background: var(--shop-surface); overflow-wrap: anywhere; }
-.inbox-message.is-reply > div { background: var(--shop-accent-soft); }
-.inbox-message p { margin: 4px 0 0; white-space: pre-wrap; }
-.inbox-message time { margin-left: 8px; color: var(--shop-muted); font-size: 11px; }
-.inbox-context { display: flex; flex-wrap: wrap; gap: 3px 10px; margin-top: 6px; color: var(--shop-muted); font-size: 12px; }
-.inbox-context a, .thread-header a { color: var(--shop-accent-strong); }
-.inbox-reply { display: flex; align-items: end; gap: 8px; padding: 12px; }
-.inbox-reply textarea { flex: 1; min-width: 0; resize: vertical; padding: 8px; border: 1px solid var(--shop-line); border-radius: 8px; color: var(--shop-text); font: inherit; }
-.store-support [role="alert"] { color: var(--el-color-danger-dark-2); padding-inline: 12px; }
+.store-support {
+  display: grid;
+  grid-template-columns: minmax(278px, 30%) minmax(0, 1fr);
+  height: max(460px, calc(var(--viewport-height) - 170px));
+  padding: 0;
+  overflow: hidden;
+}
+.support-inbox, .support-conversation { min-width: 0; min-height: 0; display: flex; flex-direction: column; }
+.support-inbox { padding: 0; margin: 0; background: white; border-right: 1px solid var(--shop-line); color: inherit; font: inherit; }
+.inbox-header, .thread-header { display: flex; align-items: center; gap: 10px; padding: 14px 18px; min-height: 58px; }
+.inbox-header { justify-content: space-between; }
+.inbox-header h2, .thread-header h3 { margin: 0; font-size: 17px; }
+.inbox-header small { font-size: 13px; font-weight: 400; color: var(--shop-muted); }
+.inbox-filters { padding: 0 14px 12px; border-bottom: 1px solid var(--shop-line); }
+.inbox-filters > div:last-child { display: flex; gap: 4px; margin-top: 10px; }
+.inbox-filters a { flex: 1; color: var(--shop-muted); border-radius: 8px; padding: 7px 0; font-size: 13px; text-align: center; }
+.inbox-filters a.current { color: var(--shop-accent-strong); background: var(--shop-accent-soft); font-weight: 600; }
+.inbox-list, .inbox-thread { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+.inbox-list { padding: 8px; }
+.inbox-session {
+  display: grid;
+  width: 100%;
+  grid-template-columns: 38px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 6px 10px;
+  padding: 14px 10px;
+  border: 0;
+  border-radius: 12px;
+  background: white;
+  color: var(--shop-ink);
+  text-align: left;
+  font: inherit;
+  cursor: pointer;
+  transition: background-color .17s;
+}
+.inbox-session:hover { background: var(--shop-page); }
+.inbox-session[aria-pressed="true"] { background: var(--shop-accent-soft); }
+.inbox-avatar {
+  grid-row: span 2;
+  display: grid;
+  place-items: center;
+  width: 38px;
+  aspect-ratio: 1;
+  background: #e3eeeb;
+  color: var(--shop-accent-strong);
+  border-radius: 50%;
+  font-size: 16px;
+  font-weight: 600;
+}
+.inbox-session[aria-pressed="true"] .inbox-avatar { color: white; background: var(--shop-accent); }
+.inbox-session strong, .inbox-preview, .thread-header h3 { white-space: nowrap; text-overflow: ellipsis; overflow: hidden; }
+.inbox-session strong { font-size: 15px; }
+.inbox-unread { border-radius: 14px; color: white; background: #c34029; font-size: 11px; padding: 1px 6px; }
+.inbox-preview { grid-column: 2 / -1; color: var(--shop-muted); font-size: 12px; }
+.pending { color: #a54d0c; }
+.replied { color: var(--shop-accent-strong); }
+.support-conversation > .el-empty { margin: auto; }
+.thread-header { flex-wrap: wrap; border-bottom: 1px solid var(--shop-line); }
+.thread-header h3 { min-width: 0; flex: 1; }
+.thread-header span { font-size: 13px; }
 .back-to-inbox { display: none; }
-@media (max-width: 640px) {
-  .store-support { grid-template-columns: minmax(0, 1fr); padding: 8px; }
+.inbox-thread { padding: 20px; background: var(--shop-page); }
+.inbox-message { display: flex; margin-bottom: 18px; font-size: 14px; line-height: 1.7; }
+.inbox-message > div { max-width: min(92%, 600px); overflow-wrap: anywhere; animation: var(--shop-enter); }
+.inbox-message.is-reply { justify-content: flex-end; }
+.inbox-message strong { font-weight: 600; font-size: 13px; }
+.inbox-message time { margin-left: 10px; font-size: 11px; color: var(--shop-muted); }
+.inbox-message p { padding: 10px 14px; margin: 4px 0 0; border-radius: 4px 14px 14px 14px; background: white; white-space: pre-wrap; }
+.is-reply p { color: white; background: var(--shop-accent); border-radius: 14px 4px 14px 14px; }
+.inbox-context { display: flex; flex-wrap: wrap; gap: 6px 14px; padding: 10px 12px; margin-top: 6px; border-radius: 10px; font-size: 13px; background: var(--shop-accent-soft); }
+.inbox-context span { flex-basis: 100%; }
+.inbox-context a { color: var(--shop-accent-strong); font-weight: 600; }
+.inbox-reply { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 12px; align-items: center; padding: 12px 16px; position: relative; }
+.inbox-reply textarea {
+  width: 100%;
+  padding: 10px 12px;
+  font: inherit;
+  font-size: 14px;
+  line-height: 1.5;
+  resize: none;
+  border: 1px solid var(--shop-line);
+  border-radius: 12px;
+  color: var(--shop-ink);
+}
+.inbox-jump { position: absolute; bottom: calc(100% + 10px); left: 50%; transform: translateX(-50%); background: white; border: 1px solid var(--shop-line); color: var(--shop-accent-strong); padding: 7px 14px; cursor: pointer; border-radius: 16px; box-shadow: var(--shop-shadow); }
+.reply-help { display: flex; justify-content: space-between; color: var(--shop-muted); font-size: 12px; }
+.store-support [role="alert"] { color: #a83227; }
+@media (max-width: 960px) {
+  .store-support { height: max(430px, calc(var(--viewport-height) - 240px)); }
+}
+@media (max-width: 700px) {
+  .store-support { grid-template-columns: minmax(0, 1fr); height: max(390px, calc(var(--viewport-height) - 254px)); }
   .store-support:not(.has-conversation) .support-conversation, .store-support.has-conversation .support-inbox { display: none; }
+  .store-support.has-conversation {
+    position: fixed;
+    inset-inline: 0;
+    z-index: 25;
+    top: var(--viewport-top);
+    height: var(--viewport-height);
+    border: 0;
+    border-radius: 0;
+  }
+  .support-inbox { border: 0; }
   .back-to-inbox { display: inline-flex; }
-  .inbox-reply textarea { font-size: 16px; }
+  .thread-header { padding: 7px 10px; gap: 5px; min-height: 48px; }
+  .thread-header h3 { font-size: 14px; }
+  .thread-header .el-button { padding-inline: 4px; }
+  .inbox-thread { padding: 12px; }
+  .inbox-reply { padding: 10px 10px max(10px, env(safe-area-inset-bottom)); gap: 6px; }
+  .inbox-reply textarea { padding: 6px 10px; font-size: 16px; }
+  .inbox-reply .el-button { padding-inline: 10px; }
+  .reply-help { display: none; }
 }
 </style>
