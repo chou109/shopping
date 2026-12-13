@@ -12,6 +12,7 @@ import com.neuedu.system.mapper.CategoryMapper;
 import com.neuedu.system.service.IProductService;
 import lombok.Data;
 import lombok.RequiredArgsConstructor;
+import lombok.Value;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -19,7 +20,9 @@ import org.springframework.web.multipart.MultipartFile;
 
 import java.math.BigDecimal;
 import java.util.Arrays;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 @Service
 @RequiredArgsConstructor
@@ -74,11 +77,8 @@ public class MerchantProductService {
         change.setSubTitle(text(draft.getSubTitle(), 100, "商品描述"));
         change.setDescriptionText(text(draft.getDetail(), 4000, "详细说明"));
         change.setSpecificationsText(text(draft.getSpecifications(), 1500, "规格参数"));
-        Category category = draft.getCategoryId() == null ? null : categories.lockCategory(draft.getCategoryId());
-        if (category == null || !Integer.valueOf(1).equals(category.getStatus())) {
-            throw new ServiceException("请选择已启用的商品类目");
-        }
-        change.setCategoryId(category.getId());
+        requireEnabledCategory(draft.getCategoryId());
+        change.setCategoryId(draft.getCategoryId());
         BigDecimal price = draft.getPrice();
         if (price == null || price.compareTo(MIN_PRICE) < 0 || price.compareTo(MAX_PRICE) > 0
                 || price.stripTrailingZeros().scale() > 2) {
@@ -125,12 +125,36 @@ public class MerchantProductService {
     }
 
     @Transactional
-    public int adjustStock(Long id, Long quantity) {
-        getProduct(id, shopAccess.lockSellingShop().getId());
+    public StockChange adjustStock(Long id, Long quantity, Long expectedStock) {
+        Long shopId = shopAccess.lockSellingShop().getId();
         if (quantity == null || quantity == 0 || quantity < -Integer.MAX_VALUE || quantity > Integer.MAX_VALUE) {
             throw new ServiceException("库存调整数量无效");
         }
-        return products.updateProductStock(id, quantity);
+        Long before = productMapper.lockShopProductStock(shopId, id);
+        if (before == null) throw new AccessDeniedException("商品不存在或不属于本店");
+        if (expectedStock != null && !expectedStock.equals(before)) {
+            throw new ServiceException("库存已变化，当前剩余 " + before + " 件，请重新确认");
+        }
+        products.updateProductStock(id, quantity);
+        return new StockChange(before, quantity, before + quantity);
+    }
+
+    @Value
+    public static class StockChange {
+        long before;
+        long quantity;
+        long after;
+    }
+
+    private void requireEnabledCategory(Long id) {
+        Set<Long> seen = new HashSet<>();
+        do {
+            Category category = id != null && seen.add(id) ? categories.lockCategory(id) : null;
+            if (category == null || !Integer.valueOf(1).equals(category.getStatus())) {
+                throw new ServiceException("请选择已启用的平台类目");
+            }
+            id = category.getParentId();
+        } while (id != null && id != 0);
     }
 
     @Transactional

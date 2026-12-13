@@ -121,6 +121,8 @@ public interface ProductMapper extends BaseMapper<Product>
      */
     public int updateProductStock(@Param("productId") Long productId, @Param("quantity") Long quantity);
 
+    Long lockShopProductStock(@Param("shopId") Long shopId, @Param("productId") Long productId);
+
     int reserveStock(@Param("productId") Long productId, @Param("quantity") Long quantity);
 
     int restoreStock(@Param("productId") Long productId, @Param("quantity") Long quantity);

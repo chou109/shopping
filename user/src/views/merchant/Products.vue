@@ -49,12 +49,19 @@
     <el-dialog v-model="stockVisible" class="shop-workflow-dialog" title="调整库存" width="420px" align-center append-to-body
       :close-on-click-modal="false" :close-on-press-escape="!busy" :show-close="!busy">
       <el-form v-if="stockItem" id="merchant-stock-form" label-position="top" :disabled="busy" @submit.prevent="saveStock">
-        <p>{{ stockItem.name }} · 当前库存 {{ stockItem.stock }} 件</p>
-        <el-form-item label="库存变化量">
-          <el-input-number v-model="stockDelta" aria-label="库存变化量" :min="-stockItem.stock"
-            :max="maxStock - stockItem.stock" :precision="0" />
+        <p>{{ stockItem.name }}</p>
+        <el-form-item label="调整方式">
+          <el-radio-group v-model="stockAction" aria-label="调整方式">
+            <el-radio-button :value="1" :disabled="stockItem.stock >= maxStock">补货</el-radio-button>
+            <el-radio-button :value="-1" :disabled="stockItem.stock <= 0">扣减</el-radio-button>
+          </el-radio-group>
         </el-form-item>
-        <p>正数为补货，负数为扣减。调整后 {{ nextStock ?? '—' }} 件。</p>
+        <el-form-item label="调整数量">
+          <el-input-number v-model="stockCount" aria-label="调整数量" :min="1" :max="maxStock" :precision="0" />
+        </el-form-item>
+        <p aria-live="polite">当前 {{ stockItem.stock }} 件 → 调整后 {{ nextStock ?? '—' }} 件</p>
+        <el-alert v-if="stockCount && nextStock === null" :closable="false" type="warning"
+          :title="stockAction < 0 ? '扣减数量不能超过现有库存' : '补货后库存超出上限'" />
       </el-form>
       <template #footer>
         <el-button :disabled="busy" @click="stockVisible = false">取消</el-button>
@@ -126,7 +133,7 @@ import { useRoute } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { getProductImageUrl } from '@/utils/image'
 import { formatOrderPrice as formatPrice } from '@/utils/orderDisplay.mjs'
-import { getEnabledCategories } from '@/api/system/category'
+import { getFrontCategoryTree } from '@/api/system/category'
 import MerchantProductPreview from '@/components/MerchantProductPreview.vue'
 import {
   adjustMerchantStock, archiveMerchantProduct, changeMerchantProductStatus, getMerchantProduct,
@@ -155,7 +162,9 @@ const previewVisible = ref(false)
 const maxStock = 2147483647
 const stockVisible = ref(false)
 const stockItem = ref(null)
-const stockDelta = ref(1)
+const stockAction = ref(1)
+const stockCount = ref(1)
+const stockDelta = computed(() => stockAction.value * stockCount.value)
 const shopCategoryName = id => shopCategories.value.find(category => category.id === id)?.name || '店内未分类'
 const nextStock = computed(() => {
   if (!stockItem.value || !Number.isInteger(stockDelta.value)) return null
@@ -163,13 +172,20 @@ const nextStock = computed(() => {
   return quantity >= 0 && quantity <= maxStock ? quantity : null
 })
 
+function categoryOptions(nodes, prefix = '') {
+  return nodes.flatMap(node => {
+    const name = prefix + node.name
+    return [{ id: node.id, name }, ...categoryOptions(node.children || [], name + ' / ')]
+  })
+}
+
 async function openEditor(row) {
   busy.value = true
   try {
     const [categoryRes, productRes, shopCategoryRes] = await Promise.all([
-      getEnabledCategories(), row ? getMerchantProduct(row.id) : null, getMerchantShopCategories()
+      getFrontCategoryTree(), row ? getMerchantProduct(row.id) : null, getMerchantShopCategories()
     ])
-    categories.value = categoryRes.data || []
+    categories.value = categoryOptions(categoryRes.data || [])
     shopCategories.value = shopCategoryRes.data || []
     const item = productRes?.data || {}
     draft.value = {
@@ -249,7 +265,8 @@ const toggleStatus = item => mutate(() => changeMerchantProductStatus(item.id, i
 
 function openStock(item) {
   stockItem.value = item
-  stockDelta.value = item.stock < maxStock ? 1 : -1
+  stockAction.value = item.stock < maxStock ? 1 : -1
+  stockCount.value = 1
   stockVisible.value = true
 }
 
@@ -257,12 +274,16 @@ async function saveStock() {
   if (busy.value || !canEdit.value || !stockDelta.value || nextStock.value === null) return
   busy.value = true
   try {
-    await adjustMerchantStock(stockItem.value.id, stockDelta.value)
+    const { data } = await adjustMerchantStock(stockItem.value.id, stockDelta.value, stockItem.value.stock)
     stockVisible.value = false
-    ElMessage.success('库存已更新')
+    ElMessage.success(`库存已更新，${data.before} → ${data.after} 件`)
+  } catch {
+    // 响应丢失时也重新读取，避免重复补货。
+    stockVisible.value = false
+  } finally {
     await load()
-  } catch { /* 请求层展示错误，保留输入。 */ }
-  finally { busy.value = false }
+    busy.value = false
+  }
 }
 
 async function archive(item) {

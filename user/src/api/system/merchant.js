@@ -17,8 +17,8 @@ export const saveMerchantProduct = (id, data) => request({
 export const changeMerchantProductStatus = (id, status) => request({
   url: `/merchant/products/${id}/status`, method: 'put', params: { status }
 })
-export const adjustMerchantStock = (id, quantity) => request({
-  url: `/merchant/products/${id}/stock`, method: 'put', params: { quantity }
+export const adjustMerchantStock = (id, quantity, expectedStock) => request({
+  url: `/merchant/products/${id}/stock`, method: 'put', params: { quantity, expectedStock }
 })
 export const archiveMerchantProduct = id => request({ url: `/merchant/products/${id}`, method: 'delete' })
 function uploadMerchantImage(url, file) {

@@ -68,8 +68,9 @@ public class MerchantProductController extends BaseController {
 
     @PutMapping("/products/{id}/stock")
     @Log(title = "商家商品库存", businessType = BusinessType.UPDATE)
-    public AjaxResult stock(@PathVariable Long id, @RequestParam Long quantity) {
-        return toAjax(products.adjustStock(id, quantity));
+    public AjaxResult stock(@PathVariable Long id, @RequestParam Long quantity,
+                            @RequestParam(required = false) Long expectedStock) {
+        return success(products.adjustStock(id, quantity, expectedStock));
     }
 
     @DeleteMapping("/products/{ids}")
