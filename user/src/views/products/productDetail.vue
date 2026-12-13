@@ -98,6 +98,8 @@ const commentPageParams = ref({
 const currentImageIndex = ref(0)
 const quantity = ref(1)
 const addingToCart = ref(false)
+const cartConfirmations = ref(0)
+const commentsTab = ref(null)
 const isFavorite = ref(false)
 const favoriteUpdating = ref(false)
 const activeTab = ref('detail')
@@ -549,6 +551,7 @@ const handleAddToCart = async () => {
     const response = await addCart(cartData)
 
     if (response.code === 200) {
+      if (product.value.id === cartData.productId) cartConfirmations.value++
       ElMessage.success('已成功加入购物车')
     } else {
       ElMessage.error(response.msg || '加入购物车失败')
@@ -700,6 +703,11 @@ const handleToggleFavorite = async () => {
   }
 }
 
+function switchProductTab() {
+  activeTab.value = activeTab.value === 'detail' ? 'comments' : 'detail'
+  document.getElementById(`product-${activeTab.value}-tab`)?.focus()
+}
+
 // 评分分布相关
 const getScorePercentage = (score) => {
   if (commentStats.value.total === 0) return 0
@@ -737,9 +745,10 @@ watch(() => route.query.id, (newId, oldId) => {
   <div class="product-detail">
     <!-- 面包屑导航 -->
     <div class="breadcrumb-nav">
+      <RouterLink class="market-brand" to="/" aria-label="ESHOP 首页"><span class="eshop-mark" aria-hidden="true"></span>ESHOP</RouterLink>
       <div class="container">
         <el-breadcrumb separator="/">
-          <el-breadcrumb-item :to="{ path: '/' }">首页</el-breadcrumb-item>
+          <el-breadcrumb-item :to="{ path: '/products' }">全部商品</el-breadcrumb-item>
           <el-breadcrumb-item v-if="product.categoryName"
             :to="product.categoryId ? { path: '/products', query: { categoryId: product.categoryId } } : undefined">
             {{ product.categoryName }}
@@ -771,14 +780,15 @@ watch(() => route.query.id, (newId, oldId) => {
             <div class="main-image-area">
               <button type="button" class="main-image-container" aria-label="查看商品大图"
                 @click="viewImages(allImages, currentImageIndex)">
-                <img :src="getProductImageUrl(allImages[currentImageIndex])" :alt="product.name" class="main-image"
+                <img :key="currentImageIndex" :src="getProductImageUrl(allImages[currentImageIndex])" :alt="product.name" class="main-image"
                   @error="handleImageError" />
+                <span v-if="allImages.length > 1" class="image-count">{{ currentImageIndex + 1 }} / {{ allImages.length }}</span>
                 <span v-if="product.stock === 0" class="out-of-stock">已售罄</span>
               </button>
             </div>
 
             <!-- 缩略图列表 -->
-            <div class="thumbnail-list">
+            <div v-if="allImages.length > 1" class="thumbnail-list">
               <button v-for="(img, index) in allImages" :key="index" type="button"
                 :class="['thumbnail-item', { active: currentImageIndex === index }]"
                 :aria-label="`查看${product.name}第 ${index + 1} 张图片`"
@@ -786,39 +796,42 @@ watch(() => route.query.id, (newId, oldId) => {
                 <img :src="getProductImageUrl(img)" :alt="`${product.name}-${index + 1}`" @error="handleImageError" />
               </button>
             </div>
+          </div>
 
-            <!-- 店铺信息卡片 -->
-            <div class="shop-card">
-              <div class="shop-header">
-                <div class="shop-logo">
-                  <img :src="getProductImageUrl(shopInfo.shopLogo, DEFAULT_SHOP_IMAGE)"
-                    :alt="shopInfo.shopName" @error="handleImageError($event, DEFAULT_SHOP_IMAGE)" />
-                </div>
-                <div class="shop-info">
-                  <div class="shop-name">{{ shopInfo.shopName }}</div>
-                  <el-button v-if="shopInfoLoadError" link type="primary" @click="loadShopInfo(product.shopId)">重试加载店铺</el-button>
-                  <div class="shop-rating">
-                    <span class="rating-score">{{ shopInfo.shopScore == null ? '暂无评分' : shopInfo.shopScore.toFixed(1) }}</span>
-                    <div v-if="shopInfo.shopScore != null" class="stars">
-                      <span v-for="n in 5" :key="n"
-                        :class="['star', { active: n <= Math.floor(shopInfo.shopScore) }]">★</span>
-                    </div>
-                    <span class="rating-text">店铺评分</span>
+          <!-- 店铺信息卡片 -->
+          <div class="shop-card">
+            <div class="shop-header">
+              <div class="shop-logo">
+                <img :src="getProductImageUrl(shopInfo.shopLogo, DEFAULT_SHOP_IMAGE)"
+                  :alt="shopInfo.shopName" @error="handleImageError($event, DEFAULT_SHOP_IMAGE)" />
+              </div>
+              <div class="shop-info">
+                <div class="shop-name">{{ shopInfo.shopName }}</div>
+                <el-button v-if="shopInfoLoadError" link type="primary" @click="loadShopInfo(product.shopId)">重试加载店铺</el-button>
+                <div class="shop-rating">
+                  <span class="rating-score">{{ shopInfo.shopScore == null ? '暂无评分' : shopInfo.shopScore.toFixed(1) }}</span>
+                  <div v-if="shopInfo.shopScore != null" class="stars">
+                    <span v-for="n in 5" :key="n"
+                      :class="['star', { active: n <= Math.floor(shopInfo.shopScore) }]">★</span>
                   </div>
+                  <span class="rating-text">店铺评分</span>
                 </div>
-                <div class="shop-actions">
-                  <el-button size="small" class="enter-shop" @click="goToShopPage">
-                    进店逛逛
-                  </el-button>
-                  <el-button size="small" class="contact-service" :disabled="!product.shopId" @click="contactCustomerService">
-                    店铺客服
-                  </el-button>
-                </div>
+              </div>
+              <div class="shop-actions">
+                <el-button size="small" class="enter-shop" @click="goToShopPage">
+                  进店逛逛
+                </el-button>
+                <el-button size="small" class="contact-service" :disabled="!product.shopId" @click="contactCustomerService">
+                  店铺客服
+                </el-button>
               </div>
             </div>
           </div>
 
           <div class="info-card">
+            <button class="offer-score" type="button" @click="activeTab = 'comments'; commentsTab?.focus()">
+              {{ commentStats.total ? '查看 ' + commentStats.total + ' 条评价' : '暂无评价' }} ↓
+            </button>
             <!-- 商品标题 -->
             <h1 class="product-title">{{ product.name }}</h1>
 
@@ -835,7 +848,7 @@ watch(() => route.query.id, (newId, oldId) => {
                 </div>
               </div>
               <div class="price-extra">
-                <span class="sales" v-if="shopInfo.salesCount != null">月销量 {{ shopInfo.salesCount }} 件</span>
+                <span class="sales" v-if="shopInfo.salesCount != null">店铺销量 {{ shopInfo.salesCount }} 件</span>
                 <span class="stock">库存 {{ product.stock || 0 }} 件</span>
               </div>
             </div>
@@ -876,7 +889,7 @@ watch(() => route.query.id, (newId, oldId) => {
               <button type="button" class="btn add-cart" :class="{ loading: addingToCart }" @click="handleAddToCart"
                 :disabled="availableStock === 0 || addingToCart">
                 <el-icon>
-                  <ShoppingCartFull />
+                  <ShoppingCartFull :key="cartConfirmations" :class="{ 'cart-added': cartConfirmations }" />
                 </el-icon>
                 <span v-if="!addingToCart">加入购物车</span>
                 <span v-else>添加中...</span>
@@ -904,14 +917,15 @@ watch(() => route.query.id, (newId, oldId) => {
 
           <!-- 商品详情和评价区域 -->
           <div class="product-tabs">
-            <div class="tabs-header" role="tablist" aria-label="商品详情内容">
+            <div class="tabs-header" role="tablist" aria-label="商品详情内容"
+              @keydown.left.prevent="switchProductTab" @keydown.right.prevent="switchProductTab">
               <button type="button" id="product-detail-tab" role="tab"
                 :class="['tab-item', { active: activeTab === 'detail' }]"
                 :aria-selected="activeTab === 'detail'" :aria-controls="'product-detail-panel'"
                 :tabindex="activeTab === 'detail' ? 0 : -1" @click="activeTab = 'detail'">
                 图文详情
               </button>
-              <button type="button" id="product-comments-tab" role="tab"
+              <button type="button" id="product-comments-tab" ref="commentsTab" role="tab"
                 :class="['tab-item', { active: activeTab === 'comments' }]"
                 :aria-selected="activeTab === 'comments'" :aria-controls="'product-comments-panel'"
                 :tabindex="activeTab === 'comments' ? 0 : -1" @click="activeTab = 'comments'">
@@ -1098,1024 +1112,68 @@ watch(() => route.query.id, (newId, oldId) => {
 </template>
 
 <style scoped>
-/* 重置样式 */
-* {
-  margin: 0;
-  padding: 0;
-  box-sizing: border-box;
-}
-
-.product-detail {
-  width: 100%;
-  min-height: 100vh;
-  background: #f5f5f5;
-  font-family: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", Arial, sans-serif;
-}
-
-.container {
-  max-width: 1200px;
-  margin: 0 auto;
-  padding: 0 20px;
-}
-
-/* 面包屑导航 */
-.breadcrumb-nav {
-  padding: 16px 0;
-  background: linear-gradient(135deg, #f8f9fa 0%, #fff 100%);
-  border-bottom: 1px solid #eee;
-}
-
-.breadcrumb-nav .container {
-  display: flex;
-  align-items: center;
-}
-
-.breadcrumb-nav .el-breadcrumb {
-  font-size: 14px;
-}
-
-.breadcrumb-nav :deep(.el-breadcrumb__separator) {
-  color: #c0c4cc;
-  margin: 0 12px;
-}
-
-.breadcrumb-nav :deep(.el-breadcrumb__inner) {
-  display: inline-flex;
-  align-items: center;
-  padding: 6px 12px;
-  border-radius: 6px;
-  color: #606266;
-  font-weight: 500;
-  transition: all 0.25s ease;
-}
-
-.breadcrumb-nav :deep(.el-breadcrumb__inner:hover) {
-  background: rgba(255, 80, 0, 0.08);
-  color: var(--shop-accent);
-}
-
-.breadcrumb-nav :deep(.el-breadcrumb__item:last-child .el-breadcrumb__inner) {
-  background: rgba(255, 80, 0, 0.1);
-  color: #303133;
-  font-weight: 600;
-  padding-left: 16px;
-  position: relative;
-}
-
-.breadcrumb-nav :deep(.el-breadcrumb__item:last-child .el-breadcrumb__inner::before) {
-  content: '';
-  position: absolute;
-  left: 6px;
-  top: 50%;
-  transform: translateY(-50%);
-  width: 3px;
-  height: 14px;
-  background: var(--shop-accent);
-  border-radius: 2px;
-}
-
-/* 主商品区域 */
-.product-main {
-  padding: 20px 0;
-  background: #fff;
-}
-
-.product-layout {
-  display: grid;
-  grid-template-columns: minmax(0, 1.15fr) minmax(300px, .85fr);
-  align-items: start;
-  gap: 16px;
-}
-
-.product-layout > * {
-  min-width: 0;
-}
-
-.product-tabs {
-  grid-column: 1 / -1;
-}
-
-/* 商品图片区域 */
-.product-gallery {
-  background: #fff;
-  padding: 20px;
-  border: 1px solid #e5e5e5;
-  border-radius: 4px;
-}
-
-/* 主图区域 */
-.main-image-area {
-  position: relative;
-  margin-bottom: 20px;
-}
-
-.main-image-container {
-  width: 100%;
-  aspect-ratio: 1;
-  max-height: 520px;
-  border: 1px solid #e5e5e5;
-  border-radius: 4px;
-  overflow: hidden;
-  position: relative;
-  background: #f8f8f8;
-  cursor: zoom-in;
-}
-
-.comment-image, .reply-image, .sub-reply-image { border: 0; background: transparent; cursor: zoom-in; }
-
-.main-image {
-  width: 100%;
-  height: 100%;
-  object-fit: contain;
-}
-
-.out-of-stock {
-  position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  background: rgba(0, 0, 0, 0.6);
-  color: #fff;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 24px;
-  font-weight: bold;
-}
-
-/* 缩略图列表 */
-.thumbnail-list {
-  display: flex;
-  gap: 10px;
-  overflow-x: auto;
-  padding: 10px 0;
-  margin-bottom: 20px;
-}
-
-.thumbnail-item {
-  display: block;
-  width: 80px;
-  height: 80px;
-  padding: 0;
-  border: 2px solid transparent;
-  border-radius: 4px;
-  overflow: hidden;
-  cursor: pointer;
-  flex-shrink: 0;
-  transition: all 0.2s ease;
-  background: #f8f8f8;
-}
-
-.thumbnail-item:hover,
-.thumbnail-item.active {
-  border-color: var(--shop-accent);
-}
-
-.thumbnail-item:focus-visible {
-  outline: 3px solid #1d4ed8;
-  outline-offset: 2px;
-}
-
-.thumbnail-item img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
-
-/* 店铺卡片 */
-.shop-card {
-  border: 1px solid #e5e5e5;
-  border-radius: 4px;
-  padding: 15px;
-  background: #fff;
-}
-
-.shop-header {
-  display: flex;
-  align-items: center;
-  gap: 15px;
-}
-
-.shop-logo {
-  width: 50px;
-  height: 50px;
-  border-radius: 50%;
-  overflow: hidden;
-  border: 1px solid #e5e5e5;
-  flex-shrink: 0;
-}
-
-.shop-logo img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
-
-.shop-info {
-  flex: 1;
-  min-width: 0;
-}
-
-.shop-name {
-  font-size: 16px;
-  font-weight: 600;
-  color: #333;
-  margin-bottom: 5px;
-}
-
-.shop-rating {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.rating-score {
-  color: var(--shop-accent);
-  font-weight: bold;
-  font-size: 16px;
-}
-
-.stars {
-  display: flex;
-}
-
-.star {
-  color: #ccc;
-  font-size: 14px;
-}
-
-.star.active {
-  color: #ff9900;
-}
-
-.rating-text {
-  font-size: 12px;
-  color: #999;
-}
-
-.shop-actions {
-  display: flex;
-  gap: 10px;
-  flex-shrink: 0;
-}
-
-.enter-shop {
-  background: #f5f5f5;
-  border: 1px solid #e5e5e5;
-  color: #333;
-}
-
-.contact-service {
-  background: var(--shop-accent);
-  border-color: var(--shop-accent);
-  color: #fff;
-}
-
-.product-detail-text { white-space: pre-wrap; overflow-wrap: anywhere; margin: 0 0 16px; }
-.product-detail-text h3 { font-size: 16px; margin: 0 0 6px; }
-
-/* 商品详情和评价区域 */
-.product-tabs {
-  background: #fff;
-  border: 1px solid #e5e5e5;
-  border-radius: 4px;
-  overflow: hidden;
-}
-
-.tabs-header {
-  display: flex;
-  border-bottom: 1px solid #e5e5e5;
-  background: #f8f9fa;
-}
-
-.tab-item {
-  padding: 15px 30px;
-  font-size: 16px;
-  color: #333;
-  cursor: pointer;
-  position: relative;
-  user-select: none;
-  flex: 1;
-  text-align: center;
-  border: 0;
-  background: transparent;
-  font: inherit;
-}
-
-.tab-item:focus-visible {
-  outline: 3px solid var(--shop-accent);
-  outline-offset: -3px;
-}
-
-.tab-item:hover {
-  color: var(--shop-accent);
-}
-
-.tab-item.active {
-  color: var(--shop-accent);
-  font-weight: 600;
-  background: #fff;
-}
-
-.tab-item.active::after {
-  content: '';
-  position: absolute;
-  bottom: -1px;
-  left: 0;
-  right: 0;
-  height: 3px;
-  background: var(--shop-accent);
-}
-
-.comment-count {
-  color: #999;
-  font-size: 14px;
-  font-weight: normal;
-  margin-left: 4px;
-}
-
-.tabs-content {
-  padding: 20px;
-}
-
-/* 图文详情 */
-.detail-images {
-  display: flex;
-  flex-direction: column;
-  gap: 20px;
-}
-
-.detail-image-item img {
-  max-width: 100%;
-  height: auto;
-  border-radius: 4px;
-}
-
-/* 商品评价 */
-.comments-overview {
-  display: flex;
-  gap: 40px;
-  padding: 20px;
-  background: #f8f9fa;
-  border-radius: 8px;
-  margin-bottom: 30px;
-}
-
-.overview-score {
-  text-align: center;
-  padding: 20px;
-  min-width: 200px;
-}
-
-.score-main {
-  font-size: 36px;
-  color: var(--shop-accent);
-  font-weight: bold;
-  margin-bottom: 10px;
-}
-
-.score-text {
-  font-size: 14px;
-  color: #666;
-  margin-bottom: 8px;
-}
-
-.score-total {
-  font-size: 12px;
-  color: #999;
-}
-
-.overview-distribution {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-
-.distribution-item {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-}
-
-.score-star {
-  width: 40px;
-  font-size: 14px;
-  color: #666;
-}
-
-.progress-bar {
-  flex: 1;
-  height: 12px;
-  background: #e5e5e5;
-  border-radius: 6px;
-  overflow: hidden;
-}
-
-.progress-fill {
-  height: 100%;
-  background: linear-gradient(90deg, #ffd700, #ff9900);
-  border-radius: 6px;
-}
-
-.score-count {
-  width: 40px;
-  font-size: 14px;
-  color: #666;
-  text-align: right;
-}
-
-.comments-list {
-  display: flex;
-  flex-direction: column;
-  gap: 25px;
-}
-
-.loading-comments {
-  text-align: center;
-  padding: 40px;
-  color: #999;
-  font-size: 14px;
-}
-
-.comment-item {
-  padding: 20px;
-  border: 1px solid #e5e5e5;
-  border-radius: 8px;
-  background: #fff;
-}
-
-.comment-header {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  margin-bottom: 12px;
-}
-
-.user-avatar {
-  width: 40px;
-  height: 40px;
-  border-radius: 50%;
-  object-fit: cover;
-  border: 1px solid #e5e5e5;
-}
-
-.user-info {
-  flex: 1;
-}
-
-.user-name {
-  font-size: 14px;
-  font-weight: 500;
-  color: #333;
-}
-
-.comment-time {
-  font-size: 12px;
-  color: #999;
-  margin-top: 2px;
-}
-
-/* 在 style 部分添加以下样式 */
-.comment-replies {
-  margin-top: 15px;
-  margin-left: 20px;
-  padding-left: 15px;
-  border-left: 2px solid #f0f0f0;
-}
-
-.reply-item {
-  padding: 10px 0;
-  border-bottom: 1px solid #f5f5f5;
-}
-
-.reply-item:last-child {
-  border-bottom: none;
-}
-
-.reply-header {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  margin-bottom: 8px;
-}
-
-.reply-avatar {
-  width: 28px;
-  height: 28px;
-  border-radius: 50%;
-  object-fit: cover;
-  border: 1px solid #e5e5e5;
-}
-
-.reply-user-info {
-  flex: 1;
-}
-
-.reply-user-name {
-  font-size: 12px;
-  color: #666;
-  font-weight: 500;
-}
-
-.reply-time {
-  font-size: 11px;
-  color: #999;
-}
-
-.reply-content {
-  font-size: 13px;
-  color: #666;
-  line-height: 1.4;
-  margin-bottom: 8px;
-}
-
-.reply-images {
-  display: flex;
-  gap: 8px;
-  flex-wrap: wrap;
-}
-
-.reply-image {
-  width: 60px;
-  height: 60px;
-  border-radius: 4px;
-  overflow: hidden;
-  border: 1px solid #e5e5e5;
-  cursor: pointer;
-}
-
-.reply-image img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
-
-/* 二级回复样式 */
-.reply-replies {
-  margin-top: 8px;
-  margin-left: 10px;
-  padding-left: 10px;
-  border-left: 1px solid #e8e8e8;
-}
-
-.sub-reply-item {
-  padding: 8px 0;
-}
-
-.sub-reply-header {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin-bottom: 6px;
-}
-
-.sub-reply-avatar {
-  width: 24px;
-  height: 24px;
-  border-radius: 50%;
-  object-fit: cover;
-  border: 1px solid #e5e5e5;
-}
-
-.sub-reply-user-info {
-  flex: 1;
-}
-
-.sub-reply-user-name {
-  font-size: 11px;
-  color: #888;
-  font-weight: 500;
-}
-
-.sub-reply-time {
-  font-size: 10px;
-  color: #aaa;
-}
-
-.sub-reply-content {
-  font-size: 12px;
-  color: #888;
-  line-height: 1.3;
-  margin-bottom: 6px;
-}
-
-.sub-reply-images {
-  display: flex;
-  gap: 6px;
-  flex-wrap: wrap;
-}
-
-.sub-reply-image {
-  width: 50px;
-  height: 50px;
-  border-radius: 4px;
-  overflow: hidden;
-  border: 1px solid #e5e5e5;
-  cursor: pointer;
-}
-
-.sub-reply-image img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
-
-.shop-tag {
-  display: inline-block;
-  background: linear-gradient(135deg, var(--shop-accent) 0%, var(--shop-accent) 100%);
-  color: #fff;
-  font-size: 10px;
-  padding: 1px 4px;
-  border-radius: 2px;
-  margin-right: 6px;
-  vertical-align: middle;
-}
-
-/* 商家回复特殊样式 */
-.reply-item[data-shop="true"],
-.sub-reply-item[data-shop="true"] {
-  background: #f8f9fa;
-  border-left: 3px solid var(--shop-accent);
-  margin-left: -15px;
-  padding-left: 12px;
-}
-
-.comment-footer {
-  display: flex;
-  gap: 20px;
-  font-size: 13px;
-  color: #999;
-  margin-top: 10px;
-}
-
-.comment-like-button {
-  padding: 0;
-  border: 0;
-  background: transparent;
-  color: #666;
-  font: inherit;
-  cursor: pointer;
-}
-
-.comment-like-button:hover,
-.comment-like-button[aria-pressed="true"] {
-  color: #d4380d;
-}
-
-.comment-like-button:focus-visible {
-  outline: 2px solid #d4380d;
-  outline-offset: 3px;
-  border-radius: 2px;
-}
-
-.comment-like-button:disabled {
-  cursor: wait;
-  opacity: 0.65;
-}
-
-.no-comments .empty-state {
-  text-align: center;
-  padding: 60px 20px;
-  color: #999;
-}
-
-.no-comments .el-icon {
-  font-size: 48px;
-  margin-bottom: 16px;
-  color: #ccc;
-}
-
-/* 右侧固定卡片 */
-.info-card {
-  padding: 20px;
-  border: 1px solid #e5e5e5;
-  border-radius: 4px;
-  background: #fff;
-  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.1);
-}
-
-.product-title {
-  font-size: 20px;
-  font-weight: 600;
-  color: #333;
-  margin-bottom: 10px;
-  line-height: 1.4;
-}
-
-.product-subtitle {
-  font-size: 14px;
-  color: #999;
-  margin-bottom: 20px;
-  line-height: 1.5;
-}
-
-/* 价格区域 */
-.price-section {
-  padding: 15px;
-  background: linear-gradient(135deg, #fff5f5 0%, #ffecec 100%);
-  border-radius: 4px;
-  margin-bottom: 20px;
-}
-
-.price-row {
-  display: flex;
-  align-items: flex-end;
-  margin-bottom: 8px;
-}
-
-.price-label {
-  font-size: 14px;
-  color: #666;
-  margin-right: 10px;
-}
-
-.price-main {
-  display: flex;
-  align-items: baseline;
-}
-
-.price-currency {
-  font-size: 18px;
-  color: var(--shop-accent);
-  font-weight: 600;
-}
-
-.price-value {
-  font-size: 30px;
-  color: var(--shop-accent);
-  font-weight: bold;
-  line-height: 1;
-}
-
-.price-extra {
-  display: flex;
-  gap: 20px;
-  font-size: 12px;
-  color: #666;
-}
-
-/* 服务承诺 */
-.service-promise {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  padding: 15px;
-  background: #f8f9fa;
-  border-radius: 4px;
-  margin-bottom: 20px;
-  border-left: 3px solid var(--shop-accent);
-}
-
-.service-item {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 13px;
-  color: #666;
-}
-
-.service-item .el-icon {
-  color: #52c41a;
-  font-size: 14px;
-}
-
-/* 数量选择 */
-.quantity-section {
-  display: flex;
-  align-items: center;
-  gap: 15px;
-  margin-bottom: 25px;
-  padding-bottom: 20px;
-  border-bottom: 1px solid #e5e5e5;
-}
-
-.quantity-label {
-  font-size: 14px;
-  color: #333;
-  font-weight: 500;
-}
-
-.quantity-control {
-  display: flex;
-  align-items: center;
-  gap: 1px;
-}
-
-.quantity-btn {
-  width: 32px;
-  height: 32px;
-  background: #f5f5f5;
-  border: 1px solid #dcdfe6;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  cursor: pointer;
-  transition: all 0.2s ease;
-  font-size: 12px;
-}
-
-.quantity-btn:hover {
-  background: #e8e8e8;
-}
-
-.quantity-btn:disabled {
-  background: #f5f5f5;
-  color: #ccc;
-  cursor: not-allowed;
-}
-
-.quantity-btn.minus {
-  border-radius: 4px 0 0 4px;
-}
-
-.quantity-btn.plus {
-  border-radius: 0 4px 4px 0;
-}
-
-.quantity-input {
-  width: 50px;
-  height: 32px;
-  border: 1px solid #dcdfe6;
-  border-left: none;
-  border-right: none;
-  text-align: center;
-  font-size: 14px;
-  color: #333;
-}
-
-.quantity-input:focus {
-  outline: none;
-  border-color: var(--shop-accent);
-}
-
-/* 操作按钮 */
-.action-buttons {
-  display: flex;
-  gap: 10px;
-}
-
+.image-count, .out-of-stock { position: absolute; color: white; background: #1b2434ba; font-size: 12px; padding: 6px 12px; border-radius: 24px; }
+.image-count { right: 14px; bottom: 14px; }
+.out-of-stock { font-size: 16px; padding: 12px 24px; }
+.product-detail .shop-card { grid-area: seller; padding: 18px 20px; }
+.shop-header, .shop-rating, .shop-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 14px; }
+.shop-info { min-width: 0; flex: 1 1 140px; }
+.shop-name { font-weight: 620; font-size: 16px; overflow-wrap: anywhere; }
+.shop-logo img { display: block; object-fit: contain; width: 50px; height: 50px; border-radius: 14px; border: 1px solid var(--shop-line); }
+.shop-rating { margin-top: 4px; font-size: 12px; gap: 6px; color: var(--shop-muted); }
+.rating-score, .score-main { font-weight: 700; color: var(--shop-accent); }
+.star { color: #d5dae0; }
+.star.active { color: #ee942b; }
+.shop-actions { gap: 8px; }
+.shop-actions .el-button { font-size: 13px; padding: 10px 14px; margin: 0; height: 36px; border-radius: 10px; }
+.shop-actions .contact-service { color: var(--shop-accent-strong); background: var(--shop-accent-soft); border-color: var(--shop-accent-line); }
+.offer-score { padding: 0; align-self: flex-start; color: var(--shop-accent-strong); border: 0; background: none; font-size: 13px; cursor: pointer; margin-bottom: 12px; }
+.product-detail .btn.add-cart { background: var(--shop-ink); color: white; }
+.product-detail .btn.favorite { background: var(--shop-page); border: 1px solid var(--shop-line); font-size: 22px; }
+.product-detail .favorite[aria-pressed="true"] { background: #fff7e2; color: #ce8200; border-color: #f2d296; }
+.cart-added, .favorited { animation: cart-confirm .22s var(--shop-ease); }
+@keyframes cart-confirm { 45% { transform: translateY(-3px) scale(1.28); } }
 .ask-gogo-btn {
-  display: flex;
-  align-items: center;
-  gap: 9px;
-  width: 100%;
-  min-height: 42px;
-  margin-top: 10px;
-  padding: 0 14px;
-  border: 1px solid #f0d9cb;
-  border-radius: 10px;
-  background: linear-gradient(100deg, #fff7f1, #fffdfb);
-  color: #c95f35;
-  cursor: pointer;
-  text-align: left;
-  transition: border-color .2s ease, background .2s ease;
+  margin-top: 14px; display: flex; align-items: center; justify-content: flex-start; gap: 9px; border: 0; text-align: left; padding: 16px;
+  border-radius: 12px; color: #334d82; background: #eff4fc; font-size: 14px; font-weight: 600; cursor: pointer;
 }
-.ask-gogo-btn:hover:not(:disabled) { border-color: #e8a17b; background: #fff2e8; }
-.ask-gogo-btn:disabled { cursor: not-allowed; opacity: .55; }
-.ask-gogo-btn > span:nth-of-type(1) { font-size: 13px; font-weight: 700; }
-.ask-gogo-btn small { color: #9a8b82; font-size: 11px; }
-.ask-gogo-arrow { margin-left: auto; color: #c9957b; font-size: 16px; }
-
-.btn {
-  flex: 1;
-  height: 44px;
-  border-radius: 4px;
-  font-size: 16px;
-  font-weight: 600;
-  cursor: pointer;
-  transition: all 0.2s ease;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  border: none;
-}
-
-.btn.add-cart {
-  background: linear-gradient(135deg, var(--shop-accent) 0%, var(--shop-accent) 100%);
-  color: #fff;
-}
-
-.btn.add-cart:hover {
-  opacity: 0.9;
-}
-
-.btn.add-cart:disabled,
-.btn.buy-now:disabled {
-  background: #ccc;
-  cursor: not-allowed;
-}
-
-.btn.buy-now {
-  background: linear-gradient(135deg, #ff3c00 0%, #e60000 100%);
-  color: #fff;
-}
-
-.btn.buy-now:hover {
-  opacity: 0.9;
-}
-
-.btn.favorite {
-  width: 44px;
-  background: #f5f5f5;
-  color: #666;
-  border: 1px solid #dcdfe6;
-}
-
-.btn.favorite:hover {
-  background: #e8e8e8;
-}
-
-.btn.favorite .el-icon.favorited {
-  color: var(--shop-accent);
-}
-
-.btn.loading {
-  opacity: 0.7;
-  cursor: wait;
-}
-
-/* 响应式设计 */
-@media (max-width: 850px) {
-  .product-layout {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .main-image-container {
-    max-height: min(76vw, 450px);
-  }
-}
-
+.ask-gogo-btn small { font-weight: 400; color: #526484; }
+.ask-gogo-arrow { margin-left: auto; font-size: 17px; transition: transform .16s; }
+.ask-gogo-btn:hover .ask-gogo-arrow { transform: translateX(3px); }
+.product-detail-text { white-space: pre-wrap; line-height: 1.85; overflow-wrap: anywhere; margin: 16px auto; max-width: 900px; }
+.product-detail-text h3 { margin: 0 0 8px; }
+.tab-pane { animation: var(--shop-enter); }
+.comments-overview { display: flex; flex-wrap: wrap; gap: 38px; align-items: center; background: var(--shop-page); border-radius: 16px; padding: 22px; }
+.overview-score, .empty-state, .loading-comments { text-align: center; color: var(--shop-muted); }
+.empty-state, .loading-comments { padding: 36px 16px; }
+.empty-state :deep(svg) { max-width: 60px; max-height: 60px; }
+.score-main { font-size: 36px; }
+.overview-distribution { flex: 1; min-width: 145px; max-width: 380px; }
+.distribution-item { display: grid; align-items: center; grid-template-columns: 35px minmax(0,1fr) 40px; gap: 9px; line-height: 22px; font-size: 12px; }
+.progress-bar { height: 6px; border-radius: 6px; overflow: hidden; background: #e5e7eb; }
+.progress-fill { height: 100%; background: #e89333; transition: width .26s; }
+.comment-item { padding: 22px 0; border-bottom: 1px solid var(--shop-line); }
+.comment-header, .reply-header, .sub-reply-header, .comment-footer { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+.user-avatar, .reply-avatar, .sub-reply-avatar { width: 38px; height: 38px; border-radius: 50%; object-fit: cover; }
+.user-name, .reply-user-name, .sub-reply-user-name { font-weight: 600; overflow-wrap: anywhere; }
+.comment-time, .reply-time, .sub-reply-time, .reply-count { color: var(--shop-muted); font-size: 12px; }
+.comment-rating { margin-left: auto; }
+.comment-content, .reply-content, .sub-reply-content { margin: 14px 0; font-size: 15px; line-height: 1.8; overflow-wrap: anywhere; white-space: pre-wrap; }
+.comment-images, .reply-images, .sub-reply-images { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+.comment-image, .reply-image, .sub-reply-image { border: 0; background: none; padding: 0; cursor: zoom-in; }
+:is(.comment-image,.reply-image,.sub-reply-image) img { display: block; width: 90px; height: 90px; object-fit: cover; border-radius: 12px; }
+.comment-replies { background: var(--shop-page); margin: 10px 0; padding: 16px; border-radius: 12px; }
+.sub-reply-item { margin: 10px 0 0 20px; }
+.comment-like-button, .shop-tag { background: var(--shop-page); border: none; font-size: 12px; border-radius: 18px; padding: 8px 14px; color: var(--shop-muted); cursor: pointer; }
+.shop-tag, .comment-like-button[aria-pressed="true"] { background: var(--shop-accent-soft); color: var(--shop-accent-strong); }
 @media (max-width: 767px) {
-  .container {
-    padding: 0 15px;
-  }
-
-  .thumbnail-item {
-    width: 70px;
-    height: 70px;
-  }
-
-  .product-title {
-    font-size: 18px;
-  }
-
-  .price-value {
-    font-size: 26px;
-  }
-
-  .action-buttons {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 40px;
-    gap: 6px;
-  }
-
-  .action-buttons .btn {
-    width: 100%;
-    padding: 0 4px;
-    gap: 4px;
-    font-size: 13px;
-  }
-
-  .ask-gogo-btn {
-    flex-wrap: wrap;
-    padding: 8px 10px;
-  }
-
-  .comments-overview {
-    flex-direction: column;
-    gap: 20px;
-  }
-
-  .overview-score {
-    min-width: auto;
-  }
-
-  .tab-item {
-    padding: 12px 20px;
-    text-align: center;
-  }
+  .product-detail .shop-card { padding: 15px; }
+  .shop-actions { flex: 1 0 100%; }
+  .shop-actions .el-button { flex: 1; height: 40px; }
+  .offer-score { margin-bottom: 8px; }
+  .ask-gogo-btn { padding: 14px 10px; gap: 6px; }
+  .comments-overview { padding: 15px; gap: 14px; }
+  .score-main { font-size: 26px; }
 }
-
-@media (max-width: 479px) {
-  .container {
-    padding: 0 10px;
-  }
-
-  .thumbnail-item {
-    width: 60px;
-    height: 60px;
-  }
-
-  .spec-options {
-    gap: 8px;
-  }
-
-  .spec-option {
-    padding: 6px 12px;
-    font-size: 12px;
-  }
-}
+@media (max-width:360px) { .ask-gogo-btn small { display: none; } }
 </style>

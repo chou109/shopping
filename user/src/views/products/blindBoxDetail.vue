@@ -53,7 +53,7 @@ const imageUrls = [
 // 商品数据 - 固定盲盒商品信息
 const product = ref({
   id: 9999,
-  name: "随机商品盲盒 好货低价易购 官方正品 省钱省心",
+  name: "随机商品盲盒",
   price: 500,
   mainImage: imageUrls[0],
   subImages: imageUrls,
@@ -78,8 +78,8 @@ const purchaseOrder = ref({})
 // 抽奖弹窗相关
 const lotteryDialogVisible = ref(false)
 const lotteryResult = ref(null)
-const isDrawing = ref(false)
-const drawAnimationClass = ref('')
+const confirmingPayment = ref(false)
+const paymentConfirmed = ref(false)
 
 // 放大镜相关
 const zoomVisible = ref(false)
@@ -243,16 +243,14 @@ const handlePayNow = async (orderData) => {
     }
     lotteryDialogVisible.value = true
     purchaseDialogVisible.value = false
-    isDrawing.value = true
-    drawAnimationClass.value = 'lottery-spinning'
-    await new Promise(resolve => setTimeout(resolve, 1800))
-    isDrawing.value = false
-    drawAnimationClass.value = ''
+    confirmingPayment.value = true
+    paymentConfirmed.value = false
     const payResponse = await payOrder(order.orderNo, orderData.paymentType)
     if (payResponse.code !== 200) {
       ElMessage.warning('奖品已锁定，订单仍待支付，可在订单页面继续支付')
       return
     }
+    paymentConfirmed.value = true
     ElMessage.success(`已抽中${lotteryResult.value.name}，支付成功`)
   } catch (error) {
     if (purchaseOrder.value.orderNo) {
@@ -261,12 +259,12 @@ const handlePayNow = async (orderData) => {
       ElMessage.error(error.message || '创建盲盒订单失败，请稍后重试')
     }
   } finally {
+    confirmingPayment.value = false
     checkoutInFlight.value = false
   }
 }
 
-// 开始抽奖
-const startLottery = async () => {
+const viewOrder = () => {
   if (!purchaseOrder.value.orderNo) return
   lotteryDialogVisible.value = false
   router.push('/user/orders')
@@ -280,12 +278,13 @@ onMounted(() => {
 </script>
 
 <template>
-  <div class="product-detail">
+  <div class="product-detail blind-offer">
     <!-- 面包屑导航 -->
     <div class="breadcrumb-nav">
+      <RouterLink class="market-brand" to="/" aria-label="ESHOP 首页"><span class="eshop-mark" aria-hidden="true"></span>ESHOP</RouterLink>
       <div class="container">
         <el-breadcrumb separator="/">
-          <el-breadcrumb-item :to="{ path: '/' }">首页</el-breadcrumb-item>
+          <el-breadcrumb-item>盲盒</el-breadcrumb-item>
           <el-breadcrumb-item>{{ product.name }}</el-breadcrumb-item>
         </el-breadcrumb>
       </div>
@@ -342,7 +341,9 @@ onMounted(() => {
 
           <div class="info-card">
             <!-- 商品标题 -->
+            <span class="box-label">每人限购一次</span>
             <h1 class="product-title">{{ product.name }}</h1>
+            <p class="product-subtitle">下单后随机抽取一件商品，图片仅展示部分款式。</p>
 
             <!-- 价格区域 -->
             <div class="price-section">
@@ -434,656 +435,45 @@ onMounted(() => {
   <!-- 抽奖弹窗 -->
   <el-dialog
     v-model="lotteryDialogVisible"
-    title="盲盒抽奖"
+    title="盲盒订单" align-center append-to-body
     width="500px"
     :close-on-click-modal="false"
     :close-on-press-escape="false"
-    :show-close="!isDrawing"
+    :show-close="!confirmingPayment"
   >
     <div class="lottery-container">
-      <div v-if="isDrawing" class="lottery-drawing">
-        <img src="@/assets/images/BlindBox.png" alt="盲盒抽奖" class="blind-box-image" :class="drawAnimationClass" />
-        <div class="drawing-text">正在抽奖...</div>
-      </div>
-      <div v-else-if="lotteryResult" class="lottery-result">
-        <div class="result-title">恭喜你抽到了！</div>
-        <div class="result-prize">({{ lotteryResult.name }})</div>
-        <div class="result-info">奖品已锁定并写入订单</div>
-      </div>
-      <div v-else class="lottery-waiting">
+      <div v-if="confirmingPayment" class="lottery-drawing">
         <img src="@/assets/images/BlindBox.png" alt="盲盒抽奖" class="blind-box-image" />
-        <div class="waiting-text">准备抽奖</div>
-        <div class="waiting-subtext">点击开始按钮抽取您的商品</div>
+        <div class="drawing-text">已抽取商品，正在确认支付…</div>
+      </div>
+      <div v-else-if="lotteryResult" class="lottery-result" role="status">
+        <div class="result-title">{{ paymentConfirmed ? '支付成功' : '支付结果待确认' }}</div>
+        <div class="result-prize">{{ lotteryResult.name }}</div>
+        <div class="result-info">{{ paymentConfirmed ? '奖品已写入订单，等待商家发货' : '奖品已锁定，请在订单页核对支付状态' }}</div>
       </div>
     </div>
-
     <template #footer>
-      <div class="lottery-footer">
-        <el-button 
-          v-if="!isDrawing && !lotteryResult"
-          type="primary"
-          @click="startLottery"
-          :loading="isDrawing"
-        >
-          开始抽奖
-        </el-button>
-        <el-button 
-          v-if="lotteryResult"
-          type="primary"
-          @click="startLottery"
-        >
-          查看订单
-        </el-button>
-      </div>
+      <el-button v-if="lotteryResult && !confirmingPayment" type="primary" @click="viewOrder">查看订单</el-button>
     </template>
   </el-dialog>
 </template>
 
 <style scoped>
-/* 重置样式 */
-* {
-  margin: 0;
-  padding: 0;
-  box-sizing: border-box;
-}
-
-.product-detail {
-  width: 100%;
-  min-height: 100vh;
-  background: #f5f5f5;
-  font-family: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", Arial, sans-serif;
-}
-
-.container {
-  max-width: 1200px;
-  margin: 0 auto;
-  padding: 0 20px;
-}
-
-/* 面包屑导航 */
-.breadcrumb-nav {
-  padding: 16px 0;
-  background: linear-gradient(135deg, #f8f9fa 0%, #fff 100%);
-  border-bottom: 1px solid #eee;
-}
-
-.breadcrumb-nav .container {
-  display: flex;
-  align-items: center;
-}
-
-.breadcrumb-nav .el-breadcrumb {
-  font-size: 14px;
-}
-
-.breadcrumb-nav :deep(.el-breadcrumb__separator) {
-  color: #c0c4cc;
-  margin: 0 12px;
-}
-
-.breadcrumb-nav :deep(.el-breadcrumb__inner) {
-  display: inline-flex;
-  align-items: center;
-  padding: 6px 12px;
-  border-radius: 6px;
-  color: #606266;
-  font-weight: 500;
-  transition: all 0.25s ease;
-}
-
-.breadcrumb-nav :deep(.el-breadcrumb__inner:hover) {
-  background: rgba(255, 80, 0, 0.08);
-  color: var(--shop-accent);
-}
-
-.breadcrumb-nav :deep(.el-breadcrumb__item:last-child .el-breadcrumb__inner) {
-  background: rgba(255, 80, 0, 0.1);
-  color: #303133;
-  font-weight: 600;
-  padding-left: 16px;
-  position: relative;
-}
-
-.breadcrumb-nav :deep(.el-breadcrumb__item:last-child .el-breadcrumb__inner::before) {
-  content: '';
-  position: absolute;
-  left: 6px;
-  top: 50%;
-  transform: translateY(-50%);
-  width: 3px;
-  height: 14px;
-  background: var(--shop-accent);
-  border-radius: 2px;
-}
-
-/* 主商品区域 */
-.product-main {
-  padding: 20px 0;
-  background: #fff;
-}
-
-.product-layout {
-  display: grid;
-  grid-template-columns: minmax(0, 1.15fr) minmax(300px, .85fr);
-  align-items: start;
-  gap: 16px;
-}
-
-.product-layout > * {
-  min-width: 0;
-}
-
-.product-tabs {
-  grid-column: 1 / -1;
-}
-
-/* 商品图片区域 */
-.product-gallery {
-  background: #fff;
-  padding: 20px;
-  border: 1px solid #e5e5e5;
-  border-radius: 4px;
-}
-
-/* 主图区域 */
-.main-image-area {
-  position: relative;
-  margin-bottom: 20px;
-}
-
-.main-image-container {
-  width: 100%;
-  aspect-ratio: 1;
-  max-height: 520px;
-  border: 1px solid #e5e5e5;
-  border-radius: 4px;
-  overflow: hidden;
-  position: relative;
-  background: #f8f8f8;
-  cursor: crosshair;
-}
-
-.main-image {
-  width: 100%;
-  height: 100%;
-  object-fit: contain;
-}
-
-/* 放大镜预览区域 */
-.zoom-preview {
-  position: absolute;
-  left: 100%;
-  top: 0;
-  margin-left: 20px;
-  width: 400px;
-  height: 400px;
-  border: 1px solid #e5e5e5;
-  border-radius: 4px;
-  overflow: hidden;
-  box-shadow: 0 2px 16px rgba(0, 0, 0, 0.15);
-  z-index: 1000;
-  background: #fff;
-}
-
-.zoom-image-container {
-  width: 100%;
-  height: 100%;
-  overflow: hidden;
-  position: relative;
-}
-
-.zoom-image {
-  transition: transform 0.1s ease-out;
-  transform-origin: center center;
-}
-
-/* 缩略图列表 */
-.thumbnail-list {
-  display: flex;
-  gap: 10px;
-  overflow-x: auto;
-  padding: 10px 0;
-  margin-bottom: 20px;
-}
-
-.thumbnail-item {
-  display: block;
-  padding: 0;
-  color: inherit;
-  font: inherit;
-  width: 80px;
-  height: 80px;
-  border: 2px solid transparent;
-  border-radius: 4px;
-  overflow: hidden;
-  cursor: pointer;
-  flex-shrink: 0;
-  transition: all 0.2s ease;
-  background: #f8f8f8;
-}
-
-.thumbnail-item:hover,
-.thumbnail-item.active {
-  border-color: var(--shop-accent);
-}
-
-.thumbnail-item:focus-visible {
-  outline: 2px solid var(--shop-accent);
-  outline-offset: 2px;
-}
-
-.thumbnail-item img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
-
-/* 商品详情和评价区域 */
-.product-tabs {
-  background: #fff;
-  border: 1px solid #e5e5e5;
-  border-radius: 4px;
-  overflow: hidden;
-}
-
-.tabs-header {
-  display: flex;
-  border-bottom: 1px solid #e5e5e5;
-  background: #f8f9fa;
-}
-
-.tab-item {
-  padding: 15px 30px;
-  font-size: 16px;
-  color: #333;
-  cursor: pointer;
-  position: relative;
-  user-select: none;
-  flex: 1;
-  text-align: center;
-  margin: 0;
-}
-
-.tab-item:hover {
-  color: var(--shop-accent);
-}
-
-.tab-item.active {
-  color: var(--shop-accent);
-  font-weight: 600;
-  background: #fff;
-}
-
-.tab-item.active::after {
-  content: '';
-  position: absolute;
-  bottom: -1px;
-  left: 0;
-  right: 0;
-  height: 3px;
-  background: var(--shop-accent);
-}
-
-.tabs-content {
-  padding: 20px;
-}
-
-/* 图文详情 */
-.detail-images {
-  display: flex;
-  flex-direction: column;
-  gap: 20px;
-}
-
-.detail-image-item img {
-  max-width: 100%;
-  height: auto;
-  border-radius: 4px;
-}
-
-/* 右侧固定卡片 */
-.info-card {
-  padding: 20px;
-  border: 1px solid #e5e5e5;
-  border-radius: 4px;
-  background: #fff;
-  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.1);
-}
-
-.product-title {
-  font-size: 20px;
-  font-weight: 600;
-  color: #333;
-  margin-bottom: 10px;
-  line-height: 1.4;
-}
-
-.product-subtitle {
-  font-size: 14px;
-  color: #999;
-  margin-bottom: 20px;
-  line-height: 1.5;
-}
-
-/* 价格区域 */
-.price-section {
-  padding: 15px;
-  background: linear-gradient(135deg, #fff5f5 0%, #ffecec 100%);
-  border-radius: 4px;
-  margin-bottom: 20px;
-}
-
-.price-row {
-  display: flex;
-  align-items: flex-end;
-  margin-bottom: 8px;
-}
-
-.price-label {
-  font-size: 14px;
-  color: #666;
-  margin-right: 10px;
-}
-
-.price-main {
-  display: flex;
-  align-items: baseline;
-}
-
-.price-currency {
-  font-size: 18px;
-  color: var(--shop-accent);
-  font-weight: 600;
-}
-
-.price-value {
-  font-size: 30px;
-  color: var(--shop-accent);
-  font-weight: bold;
-  line-height: 1;
-}
-
-.price-extra {
-  display: flex;
-  gap: 20px;
-  font-size: 12px;
-  color: #666;
-}
-
-/* 服务承诺 */
-.service-promise {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  padding: 15px;
-  background: #f8f9fa;
-  border-radius: 4px;
-  margin-bottom: 20px;
-  border-left: 3px solid var(--shop-accent);
-}
-
-.service-item {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 13px;
-  color: #666;
-}
-
-.service-item .el-icon {
-  color: #52c41a;
-  font-size: 14px;
-}
-
-/* 数量选择 */
-.quantity-section {
-  display: flex;
-  align-items: center;
-  gap: 15px;
-  margin-bottom: 25px;
-  padding-bottom: 20px;
-  border-bottom: 1px solid #e5e5e5;
-}
-
-.quantity-label {
-  font-size: 14px;
-  color: #333;
-  font-weight: 500;
-}
-
-.quantity-control {
-  display: flex;
-  align-items: center;
-  gap: 1px;
-}
-
-.quantity-btn {
-  width: 32px;
-  height: 32px;
-  background: #f5f5f5;
-  border: 1px solid #dcdfe6;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  cursor: pointer;
-  transition: all 0.2s ease;
-  font-size: 12px;
-}
-
-.quantity-btn:hover {
-  background: #e8e8e8;
-}
-
-.quantity-btn:disabled {
-  background: #f5f5f5;
-  color: #ccc;
-  cursor: not-allowed;
-}
-
-.quantity-btn.minus {
-  border-radius: 4px 0 0 4px;
-}
-
-.quantity-btn.plus {
-  border-radius: 0 4px 4px 0;
-}
-
-.quantity-input {
-  width: 50px;
-  height: 32px;
-  border: 1px solid #dcdfe6;
-  border-left: none;
-  border-right: none;
-  text-align: center;
-  font-size: 14px;
-  color: #333;
-}
-
-.quantity-input:focus {
-  outline: none;
-  border-color: var(--shop-accent);
-}
-
-/* 操作按钮 */
-.action-buttons {
-  display: flex;
-  gap: 10px;
-}
-
-.btn {
-  flex: 1;
-  height: 44px;
-  border-radius: 4px;
-  font-size: 16px;
-  font-weight: 600;
-  cursor: pointer;
-  transition: all 0.2s ease;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  border: none;
-}
-
-.btn.add-cart {
-  background: linear-gradient(135deg, var(--shop-accent) 0%, var(--shop-accent) 100%);
-  color: #fff;
-}
-
-.btn.add-cart:hover {
-  opacity: 0.9;
-}
-
-.btn.add-cart:disabled,
-.btn.buy-now:disabled {
-  background: #ccc;
-  cursor: not-allowed;
-}
-
-.btn.buy-now {
-  background: linear-gradient(135deg, #ff3c00 0%, #e60000 100%);
-  color: #fff;
-}
-
-.btn.buy-now.full-width {
-  width: 100%;
-}
-
-.btn.buy-now:hover {
-  opacity: 0.9;
-}
-
-.btn.loading {
-  opacity: 0.7;
-  cursor: wait;
-}
-
-/* 响应式设计 */
-@media (max-width: 850px) {
-  .product-layout {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .zoom-preview {
-    display: none;
-  }
-
-  .main-image-container {
-    max-height: min(76vw, 450px);
-  }
-}
-
-@media (max-width: 767px) {
-  .container {
-    padding: 0 15px;
-  }
-
-  .thumbnail-item {
-    width: 70px;
-    height: 70px;
-  }
-
-  .product-title {
-    font-size: 18px;
-  }
-
-  .price-value {
-    font-size: 26px;
-  }
-
-  .product-gallery, .info-card {
-    padding: 12px;
-  }
-}
-
-@media (max-width: 479px) {
-  .container {
-    padding: 0 10px;
-  }
-
-  .thumbnail-item {
-    width: 60px;
-    height: 60px;
-  }
-}
-
-/* 抽奖弹窗样式 */
-.lottery-container {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  padding: 30px 0;
-  min-height: 300px;
-}
-
-/* 抽奖转盘样式 */
-.lottery-drawing {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-}
-
-/* 抽奖结果样式 */
-.lottery-result {
-  text-align: center;
-  padding: 30px;
-}
-
-.result-title {
-  font-size: 24px;
-  font-weight: bold;
-  color: #ff4400;
-  margin-bottom: 20px;
-}
-
-.result-prize {
-  font-size: 32px;
-  font-weight: bold;
-  color: #ff4400;
-  margin-bottom: 20px;
-  padding: 10px 20px;
-  background-color: #fff8f0;
-  border-radius: 10px;
-}
-
-.result-info {
-  font-size: 16px;
-  color: #666;
-}
-
-/* 等待抽奖样式 */
-.lottery-waiting {
-  text-align: center;
-  padding: 50px;
-}
-
-.waiting-text {
-  font-size: 24px;
-  font-weight: bold;
-  color: #ff4400;
-  margin-bottom: 10px;
-}
-
-.waiting-subtext {
-  font-size: 16px;
-  color: #666;
-}
-
-.blind-box-image {
-  width: 200px;
-  height: 200px;
-  object-fit: contain;
-  margin-bottom: 20px;
-  transition: transform 3s ease-out;
-}
-
-.lottery-spinning {
-  transform: rotate(1800deg); /* 旋转5圈 */
-}
-
-.lottery-footer {
-  display: flex;
-  justify-content: center;
+.blind-offer .box-label { align-self: flex-start; color: #694219; background: #ffebba; font-size: 13px; font-weight: 600; border-radius: 20px; padding: 6px 12px; margin-bottom: 14px; }
+.blind-offer .full-width { grid-column: 1/-1; }
+.blind-offer .info-card { background: radial-gradient(ellipse at top right,#fff1d5,transparent 48%),white; }
+.blind-offer .service-item:last-child { color: var(--shop-accent-strong); font-weight: 600; }
+.zoom-preview { position: absolute; background: white; inset: 0 auto auto calc(100% + 18px); width: 100%; height: 100%; z-index: 4; border-radius: 18px; box-shadow: var(--shop-shadow); overflow: hidden; pointer-events: none; }
+.zoom-image-container { width: 100%; height: 100%; }
+.lottery-container { padding: 28px 16px; border-radius: 16px; text-align: center; color: var(--shop-ink); background: linear-gradient(120deg,#ffedd3,#fff5ed); }
+.blind-box-image { width: 100px; height: 100px; object-fit: contain; animation: draw .55s alternate infinite ease-in-out; }
+@keyframes draw { to { transform: translateY(-6px) rotate(6deg); } }
+.lottery-result { animation: shop-pop .24s var(--shop-ease); }
+.result-title { font-size: 22px; font-weight: 690; }
+.result-prize { margin: 16px auto 10px; font-size: 18px; font-weight: 600; color: var(--shop-accent-strong); }
+.result-info { color: var(--shop-muted); }
+@media (max-width:767px), (hover:none) {
+  .zoom-preview { display: none; }
+  .blind-offer .main-image-container { cursor: default; }
 }
 </style>

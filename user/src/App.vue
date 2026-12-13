@@ -46,7 +46,6 @@ body,
 
 /* ========== 滚动优化 ========== */
 html {
-  scroll-behavior: smooth;
   font-size: 16px;
   /* 基准字体大小 */
 }

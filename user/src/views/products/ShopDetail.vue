@@ -1,7 +1,7 @@
 <template>
   <main class="shop-detail-page">
     <nav class="shop-breadcrumb" aria-label="当前位置">
-      <RouterLink to="/">首页</RouterLink><span aria-hidden="true">/</span><span>{{ catalog?.shop.shopName || '店铺' }}</span>
+      <RouterLink class="market-brand" to="/"><span class="eshop-mark" aria-hidden="true"></span>ESHOP</RouterLink><span aria-hidden="true">/</span><span>{{ catalog?.shop.shopName || '店铺' }}</span>
     </nav>
     <div :data-browse-location="route.fullPath" :aria-busy="loading">
       <el-skeleton v-if="loading" :rows="5" animated />
@@ -119,10 +119,10 @@ watch(() => route.query.id, () => { if (route.name === 'ShopDetail') loadShop() 
 </script>
 
 <style scoped>
-.shop-detail-page { width: min(1120px, calc(100% - 40px)); margin: 0 auto; padding: 14px 0 32px; }
-.shop-breadcrumb { display: flex; align-items: baseline; gap: 8px; margin: 0 0 12px; font-size: 13px; color: var(--shop-muted); }
-.shop-breadcrumb a { color: var(--shop-accent-strong); }
-@media (max-width: 600px) {
-  .shop-detail-page { width: calc(100% - 24px); padding-top: 10px; }
-}
+.shop-detail-page { width: var(--market-width); margin: 0 auto; padding: 22px 0 calc(40px + var(--market-nav)); animation: var(--shop-enter); }
+.shop-breadcrumb { display: flex; align-items: center; gap: 14px; margin: 0 0 20px; color: var(--shop-muted); }
+.shop-breadcrumb .market-brand { font-size: 20px; }
+.shop-breadcrumb .eshop-mark { width: 30px; }
+.shop-breadcrumb span:last-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (max-width: 600px) { .shop-detail-page { padding-top: 15px; } }
 </style>

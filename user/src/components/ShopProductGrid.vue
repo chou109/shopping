@@ -11,6 +11,7 @@
         <div class="shop-card-price">
           <strong>¥{{ formatProductPrice(product.price) }}</strong>
           <span v-if="Number(product.stock) <= 0">暂时缺货</span>
+          <span v-else-if="product.stock != null && list">库存 {{ product.stock }} 件</span>
         </div>
       </div>
     </button>
@@ -26,27 +27,35 @@ defineEmits(['product'])
 </script>
 
 <style scoped>
-.shop-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 172px), 1fr)); gap: 12px; }
+.shop-cards { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: var(--market-gap,14px); }
 .shop-card-link {
-  display: flex; flex-direction: column; min-width: 0; padding: 0; overflow: hidden; text-align: start;
-  font: inherit; color: inherit; background: var(--shop-surface); border: 1px solid var(--shop-line);
-  border-radius: 10px; cursor: pointer;
+  display: flex; flex-direction: column; min-width: 0; padding: 8px; text-align: start; font: inherit; background: white; color: var(--shop-ink);
+  border: 1px solid var(--shop-line); border-radius: var(--shop-radius); cursor: pointer; transition: border-color .18s, box-shadow .18s, transform .18s;
 }
-.shop-card-link:hover { border-color: var(--shop-accent-line); }
-.shop-card-photo { display: grid; width: 100%; aspect-ratio: 1; background: var(--shop-page); }
-.shop-card-photo img { display: block; width: 100%; height: 100%; min-height: 0; padding: 8px; box-sizing: border-box; object-fit: contain; }
-.shop-card-copy { display: flex; flex-direction: column; flex: 1; gap: 5px; min-width: 0; padding: 10px 12px; }
-.shop-card-copy h3, .shop-card-copy p { margin: 0; display: -webkit-box; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
-.shop-card-copy h3 { font-size: 14px; line-height: 1.4; -webkit-line-clamp: 2; }
-.shop-card-copy p { color: var(--shop-muted); font-size: 12px; -webkit-line-clamp: 1; }
-.shop-card-price { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 9px; margin-top: auto; }
-.shop-card-price strong { color: var(--shop-accent-strong); font-size: 16px; }
-.shop-card-price span { color: var(--shop-muted); font-size: 12px; }
-.shop-cards-list { grid-template-columns: 1fr; }
-.shop-cards-list .shop-card-link { flex-direction: row; align-items: center; }
-.shop-cards-list .shop-card-photo { width: 76px; flex: 0 0 76px; }
-@media (max-width: 540px) {
-  .shop-cards:not(.shop-cards-list) { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
-  .shop-card-copy { padding: 8px; }
+.shop-card-photo { position: relative; width: 100%; aspect-ratio: 1.3; overflow: hidden; background: #f6f6f6; border-radius: 10px; }
+.shop-card-photo img { display: block; width: 100%; height: 100%; padding: 10px; object-fit: contain; mix-blend-mode: multiply; transition: transform .35s var(--shop-ease); }
+.shop-card-copy { display: flex; flex: 1; flex-direction: column; width: 100%; gap: 6px; min-width: 0; padding: 13px 8px 7px; }
+.shop-card-copy h3 { margin: 0; font-size: 15px; font-weight: 620; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
+.shop-card-copy p { margin: 0; font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--shop-muted); }
+.shop-card-price { display: flex; align-items: center; flex-wrap: wrap; justify-content: space-between; gap: 6px; margin-top: auto; padding-top: 5px; }
+.shop-card-price strong { color: var(--shop-accent); font-size: 19px; overflow-wrap: anywhere; }
+.shop-card-price span { font-size: 12px; color: var(--shop-muted); }
+.shop-cards-list { grid-template-columns: 1fr; gap: 10px; }
+.shop-cards-list .shop-card-link { flex-direction: row; align-items: center; gap: 10px; }
+.shop-cards-list .shop-card-photo { width: clamp(84px,12vw,128px); aspect-ratio: 1; }
+.shop-cards-list .shop-card-copy { padding: 4px; }
+@media (hover:hover) {
+  .shop-card-link:hover { transform: translateY(-3px); box-shadow: var(--shop-shadow); border-color: var(--shop-accent-line); }
+  .shop-card-link:hover img { transform: scale(1.06); }
+}
+@container (max-width:900px) { .shop-cards:not(.shop-cards-list) { grid-template-columns: repeat(3,minmax(0,1fr)); } }
+@container (max-width:650px) {
+  .shop-cards:not(.shop-cards-list) { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .shop-card-link { padding: 5px; }
+  .shop-card-photo { aspect-ratio: 1; }
+  .shop-card-copy { padding: 9px 5px 6px; gap: 4px; }
+  .shop-card-copy h3 { font-size: 14px; }
+  .shop-card-copy p { font-size: 12px; }
+  .shop-card-price strong { font-size: 17px; }
 }
 </style>

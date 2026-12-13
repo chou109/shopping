@@ -1,7 +1,7 @@
 <template>
   <el-dialog
     v-model="dialogVisible"
-    class="shop-workflow-dialog"
+    class="shop-workflow-dialog purchase-dialog"
     title="确认订单"
     width="min(860px, calc(100vw - 24px))" align-center append-to-body
     :show-close="!processing"
@@ -19,7 +19,7 @@
             <el-icon><Document /></el-icon>
             <span>订单与收货信息</span>
           </div>
-          
+
           <div class="order-info">
             <!-- 收货信息 -->
             <div class="address-section">
@@ -44,15 +44,15 @@
               </el-alert>
               <div class="address-info" v-else-if="orderData.addressId">
                 <div class="info-row">
-                  <span class="label">收货人：</span>
+                  <span class="label">收货人</span>
                   <span class="value">{{ orderData.receiveName }}</span>
                 </div>
                 <div class="info-row">
-                  <span class="label">联系电话：</span>
+                  <span class="label">联系电话</span>
                   <span class="value">{{ orderData.receivePhone }}</span>
                 </div>
                 <div class="info-row">
-                  <span class="label">收货地址：</span>
+                  <span class="label">收货地址</span>
                   <span class="value">{{ fullAddress }}</span>
                 </div>
               </div>
@@ -70,9 +70,9 @@
             <div class="products-section">
               <div class="sub-title">商品明细</div>
               <div class="product-list">
-                <div 
-                  v-for="(item, index) in productList" 
-                  :key="index" 
+                <div
+                  v-for="(item, index) in productList"
+                  :key="index"
                   class="product-item"
                 >
                   <div class="product-image">
@@ -93,21 +93,6 @@
               </div>
             </div>
 
-            <!-- 价格汇总 -->
-            <div class="price-summary">
-              <div class="summary-row">
-                <span class="label">商品总价：</span>
-                <span class="value">¥{{ formatPrice(totalProductPrice) }}</span>
-              </div>
-              <div class="summary-row">
-                <span class="label">邮费：</span>
-                <span class="value">¥{{ formatPrice(orderData.postage || 0) }}</span>
-              </div>
-              <div class="summary-row total">
-                <span class="label">实付金额：</span>
-                <span class="value total-price">¥{{ formatPrice(orderData.payment ?? totalPayment) }}</span>
-              </div>
-            </div>
           </div>
         </div>
 
@@ -117,12 +102,27 @@
             <el-icon><CreditCard /></el-icon>
             <span>支付方式</span>
           </div>
-          
+
           <div class="payment-method">
             <el-icon class="method-icon"><Wallet /></el-icon>
             <div>
               <div class="method-name">余额支付</div>
               <div class="method-desc">使用商城模拟余额</div>
+            </div>
+          </div>
+          <!-- 价格汇总 -->
+          <div class="price-summary">
+            <div class="summary-row">
+              <span class="label">商品总价</span>
+              <span class="value">¥{{ formatPrice(totalProductPrice) }}</span>
+            </div>
+            <div class="summary-row">
+              <span class="label">邮费</span>
+              <span class="value">¥{{ formatPrice(orderData.postage || 0) }}</span>
+            </div>
+            <div class="summary-row total">
+              <span class="label">应付金额</span>
+              <span class="value total-price">¥{{ formatPrice(orderData.payment ?? totalPayment) }}</span>
             </div>
           </div>
         </div>
@@ -156,7 +156,7 @@
     <div class="address-selector">
       <button
         type="button"
-        v-for="addr in addressList" 
+        v-for="addr in addressList"
         :key="addr.id"
         :class="['address-item', { active: selectedAddressId === addr.id }]"
         :aria-pressed="selectedAddressId === addr.id"
@@ -412,387 +412,49 @@ defineExpose({
 })
 </script>
 
+
 <style scoped>
-.purchase-container {
-  min-height: 400px;
-}
-
-.purchase-content {
-  display: flex;
-  gap: 16px;
-}
-
-.order-section {
-  flex: 1;
-  min-width: 0;
-}
-
-.payment-section {
-  width: 280px;
-  flex-shrink: 0;
-}
-
-.section-title {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 16px;
-  font-weight: 600;
-  color: #333;
-  padding-bottom: 12px;
-  border-bottom: 1px solid var(--shop-line);
-  margin-bottom: 16px;
-}
-
-.section-title .el-icon {
-  color: var(--shop-accent);
-  font-size: 20px;
-}
-
-.order-info {
-  background: #f8f9fa;
-  border-radius: 8px;
-  padding: 16px;
-}
-
-.sub-title {
-  font-size: 14px;
-  font-weight: 600;
-  color: #333;
-  margin-bottom: 12px;
-}
-
-.products-section {
-  padding-bottom: 16px;
-  border-bottom: 1px solid #e5e5e5;
-  margin-bottom: 16px;
-}
-
-.product-list {
-  max-height: 200px;
-  overflow-y: auto;
-}
-
-.product-item {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 12px;
-  background: #fff;
-  border-radius: 6px;
-  margin-bottom: 8px;
-}
-
-.product-item:last-child {
-  margin-bottom: 0;
-}
-
-.product-image {
-  width: 60px;
-  height: 60px;
-  border-radius: 4px;
-  overflow: hidden;
-  flex-shrink: 0;
-}
-
-.product-image img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
-
-.product-info {
-  flex: 1;
-  min-width: 0;
-}
-
-.product-name {
-  font-size: 14px;
-  color: #333;
-  font-weight: 500;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.product-spec {
-  font-size: 12px;
-  color: #999;
-  margin-top: 4px;
-}
-
-.product-price {
-  text-align: right;
-  min-width: 100px;
-}
-
-.product-price .price {
-  color: var(--shop-accent);
-  font-size: 14px;
-  font-weight: 600;
-}
-
-.product-price .quantity {
-  color: #999;
-  font-size: 12px;
-  margin-left: 4px;
-}
-
-.product-subtotal {
-  color: var(--shop-accent);
-  font-size: 14px;
-  font-weight: 600;
-  min-width: 80px;
-  text-align: right;
-}
-
-.price-summary {
-  padding-bottom: 16px;
-  border-bottom: 1px solid #e5e5e5;
-  margin-bottom: 16px;
-}
-
-.summary-row {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding: 8px 0;
-}
-
-.summary-row .label {
-  color: #666;
-  font-size: 13px;
-}
-
-.summary-row .value {
-  color: #333;
-  font-size: 13px;
-  font-weight: 500;
-}
-
-.summary-row .value.free {
-  color: #67c23a;
-}
-
-.summary-row.total {
-  padding-top: 12px;
-  border-top: 1px dashed #e5e5e5;
-  margin-top: 4px;
-}
-
-.summary-row .total-price {
-  color: var(--shop-accent);
-  font-size: 18px;
-  font-weight: 700;
-}
-
-.address-section .address-info {
-  background: #fff;
-  padding: 12px;
-  border-radius: 6px;
-}
-
-.address-section {
-  padding-bottom: 16px;
-  margin-bottom: 16px;
-  border-bottom: 1px solid var(--shop-line);
-}
-
-.address-loading {
-  margin: 0;
-  font-size: 13px;
-  color: var(--shop-muted);
-}
-
-.address-section .info-row {
-  display: flex;
-  align-items: flex-start;
-  margin-bottom: 8px;
-}
-
-.address-section .info-row:last-child {
-  margin-bottom: 0;
-}
-
-.address-section .label {
-  color: #666;
-  font-size: 13px;
-  min-width: 70px;
-  flex-shrink: 0;
-}
-
-.address-section .value {
-  color: #333;
-  font-size: 13px;
-  line-height: 1.5;
-}
-
-.no-address {
-  background: #fff;
-  padding: 16px;
-  border-radius: 6px;
-  text-align: center;
-}
-
-.address-heading,
-.address-actions {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 6px 12px;
-}
-
-.address-heading {
-  justify-content: space-between;
-}
-
-.address-actions > .el-button + .el-button {
-  margin-left: 0;
-}
-
-.payment-method {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 14px;
-  background: var(--shop-accent-soft);
-  border: 1px solid var(--shop-line);
-  border-radius: 8px;
-}
-
-.method-icon {
-  flex-shrink: 0;
-  color: var(--shop-accent);
-  font-size: 24px;
-}
-
-.method-name {
-  font-size: 14px;
-  font-weight: 600;
-}
-
-.method-desc {
-  margin-top: 4px;
-  font-size: 12px;
-  color: var(--shop-muted);
-}
-
-.dialog-footer {
-  display: flex;
-  justify-content: flex-end;
-  gap: 8px;
-}
-
-.dialog-footer > .el-button + .el-button {
-  margin-left: 0;
-}
-
-/* 地址选择器 */
-.address-selector {
-  max-height: 400px;
-  overflow-y: auto;
-}
-
-.address-item {
-  width: 100%;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 16px;
-  border: 2px solid #e5e5e5;
-  border-radius: 8px;
-  margin-bottom: 12px;
-  cursor: pointer;
-  transition: all 0.3s;
-  color: inherit;
-  font: inherit;
-  text-align: left;
-}
-
-.address-item:focus-visible {
-  outline: 3px solid var(--shop-accent);
-  outline-offset: 2px;
-}
-
-.address-item:hover {
-  border-color: var(--shop-accent);
-  background: var(--shop-accent-soft);
-}
-
-.address-item.active {
-  border-color: var(--shop-accent);
-  background: var(--shop-accent-soft);
-}
-
-.address-content {
-  flex: 1;
-}
-
-.address-header {
-  margin-bottom: 8px;
-}
-
-.address-header .name {
-  font-weight: 600;
-  color: #333;
-  margin-right: 12px;
-}
-
-.address-header .phone {
-  color: #666;
-}
-
-.address-detail {
-  color: #666;
-  font-size: 13px;
-  line-height: 1.5;
-}
-
-.address-check {
-  color: var(--shop-accent);
-  font-size: 24px;
-}
-
-@media (max-width: 768px) {
-  .purchase-container {
-    min-height: 0;
-  }
-
-  .purchase-content {
-    flex-direction: column;
-    gap: 20px;
-  }
-
-  .payment-section {
-    width: 100%;
-  }
-}
-
-@media (max-width: 480px) {
-  .product-item {
-    flex-wrap: wrap;
-    gap: 8px;
-    padding: 8px;
-  }
-
-  .product-info {
-    flex-basis: calc(100% - 72px);
-  }
-
-  .product-price {
-    margin-left: 68px;
-    min-width: 0;
-    text-align: left;
-  }
-
-  .product-subtotal {
-    margin-left: auto;
-    min-width: 70px;
-  }
-
-  .dialog-footer {
-    flex-wrap: wrap;
-    gap: 8px;
-  }
+.purchase-content { display: grid; grid-template-columns: minmax(0,1fr) 248px; gap: 20px; color: var(--shop-ink); }
+.purchase-container > .el-alert { margin-bottom: 16px; }
+.section-title, .payment-method, .sub-title, .summary-row, .address-item, .address-header, .dialog-footer { display: flex; align-items: center; gap: 8px; }
+.section-title { font-size: 16px; font-weight: 650; margin-bottom: 14px; }
+.section-title .el-icon, .method-icon, .address-check { color: var(--shop-accent); font-size: 20px; }
+.address-section { background: var(--shop-page); border: 1px solid var(--shop-line); border-radius: 12px; padding: 16px; }
+.sub-title { justify-content: space-between; font-weight: 650; flex-wrap: wrap; }
+.info-row { display: grid; grid-template-columns: 64px 1fr; margin-top: 8px; line-height: 1.55; }
+.label, .product-spec, .quantity, .method-desc, .address-detail, .address-loading { color: var(--shop-muted); font-size: 13px; }
+.products-section { margin-top: 18px; }
+.product-item { display: grid; grid-template-columns: 64px 1fr auto auto; gap: 14px; align-items: center; padding: 14px 0; }
+.product-item + .product-item { border-top: 1px solid var(--shop-line); }
+.product-image img { width: 100%; aspect-ratio: 1; display: block; object-fit: contain; border-radius: 9px; }
+.product-name, .name, .method-name, .product-subtotal { font-weight: 600; line-height: 1.55; }
+.product-price { display: grid; gap: 4px; text-align: right; }
+.payment-section { align-self: start; border-radius: 12px; border: 1px solid var(--shop-line); padding: 18px; }
+.payment-method { gap: 12px; background: var(--shop-accent-soft); border-radius: 10px; padding: 12px; }
+.price-summary { margin-top: 18px; }
+.summary-row { justify-content: space-between; margin-top: 10px; }
+.summary-row.total { padding-top: 14px; margin-top: 16px; border-top: 1px solid var(--shop-line); }
+.summary-row.total .label { color: var(--shop-ink); font-weight: 600; flex-shrink: 0; }
+.total-price { font-weight: 700; color: var(--shop-accent); font-size: 22px; }
+.address-selector { display: grid; gap: 10px; }
+.address-item { justify-content: space-between; padding: 16px; font: inherit; text-align: left; background: white; color: var(--shop-ink); border-radius: 12px; border: 1px solid var(--shop-line); cursor: pointer; transition: border-color .2s, background-color .2s; }
+.address-item:is(:hover,.active) { border-color: var(--shop-accent); background: var(--shop-accent-soft); }
+.address-header { flex-wrap: wrap; }
+.address-detail { margin-top: 5px; line-height: 1.6; }
+.dialog-footer .el-button { min-height: 40px; }
+@media (max-width: 740px) {
+  .purchase-content { grid-template-columns: 100%; gap: 6px; }
+  .address-section, .payment-section { padding: 12px; }
+  .section-title { font-size: 15px; margin-bottom: 10px; }
+  .payment-section .section-title { display: none; }
+  .payment-method { padding: 8px; }
+  .price-summary { margin-top: 10px; }
+  .product-item { grid-template-columns: 54px 1fr auto; gap: 4px 10px; }
+  .product-image { grid-row: span 2; }
+  .product-info { grid-column: 2/-1; }
+  .product-price { display: flex; }
+  .dialog-footer { width: 100%; gap: 6px; }
+  .dialog-footer .el-button { padding: 0 6px; flex: 1; }
+  .dialog-footer .el-button:first-child { flex: .65; }
 }
 </style>
