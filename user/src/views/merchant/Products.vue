@@ -1,8 +1,12 @@
 <template>
-  <section class="merchant-panel" aria-label="商品管理">
+  <section class="merchant-panel catalog-panel" aria-label="商品管理">
+    <div class="catalog-heading">
+      <h2>本店商品 <span v-if="!failed && !loading">{{ total }} 款</span></h2>
+      <el-button type="primary" :icon="Plus" :disabled="!canEdit || busy" @click="openEditor()">新增商品</el-button>
+    </div>
     <form class="merchant-toolbar" @submit.prevent="search">
-      <el-input v-model="name" aria-label="商品名称" placeholder="搜索商品名称" clearable />
-      <el-select v-model="status" aria-label="商品状态" placeholder="全部状态" @change="search">
+      <el-input v-model="name" aria-label="商品名称" placeholder="搜索商品名称" clearable @clear="search" />
+      <el-select v-model="status" :class="{ wide: !shopCategories.length }" aria-label="商品状态" placeholder="全部状态" @change="search">
         <el-option label="全部状态" value="" />
         <el-option label="上架" :value="1" />
         <el-option label="下架" :value="0" />
@@ -11,8 +15,7 @@
         <el-option v-for="category in shopCategories" :key="category.id" :label="category.name" :value="category.id" />
       </el-select>
       <el-button native-type="submit">查询</el-button>
-      <div class="merchant-toolbar-spacer"></div>
-      <el-button type="primary" :disabled="!canEdit || Boolean(busy)" @click="openEditor()">新增商品</el-button>
+      <el-button text @click="resetFilters">重置</el-button>
     </form>
     <div v-loading="loading" :aria-busy="loading">
       <div v-if="failed" role="alert">
@@ -21,25 +24,30 @@
       </div>
       <el-empty v-else-if="!loading && !rows.length" description="暂无符合条件的商品" />
       <div v-else class="merchant-results">
-        <article v-for="item in rows" :key="item.id" class="merchant-row">
+        <article v-for="item in rows" :key="item.id" class="merchant-row" :class="{ 'stock-updated': changedStock(item) }">
           <div class="merchant-product">
-            <img :src="getProductImageUrl(item.mainImage)" alt="" loading="lazy" />
+            <img :src="getProductImageUrl(item.mainImage)" alt="" loading="lazy" @error="handleImageError" />
             <div>
               <strong>{{ item.name }}</strong>
+              <span v-if="item.shopHomeFeatured" class="catalog-pick">首页精选</span>
               <p>{{ item.category?.name || '暂无平台类目' }} · #{{ item.id }}</p>
-              <p>{{ shopCategoryName(item.shopCategoryId) }} · 顺序 {{ item.shopSort }}<template v-if="item.shopHomeFeatured"> · 首页精选</template></p>
+              <p>{{ shopCategoryName(item.shopCategoryId) }} · 顺序 {{ item.shopSort }}</p>
             </div>
           </div>
-          <div>
+          <div class="catalog-amount">
             <strong>¥{{ formatPrice(item.price) }}</strong>
-            <p>库存 {{ item.stock }} · {{ item.status === 1 ? '已上架' : '已下架' }}</p>
+            <p :class="{ depleted: !item.stock }">库存 {{ item.stock }}<span v-if="!item.stock"> · 已售罄</span></p>
+            <small v-if="changedStock(item)" role="status">{{ lastStock.before }} → {{ lastStock.after }} 件</small>
+          </div>
+          <div class="catalog-state">
+            <el-tag :type="item.status === 1 ? 'primary' : 'info'" effect="light" round>{{ item.status === 1 ? '已上架' : '已下架' }}</el-tag>
           </div>
           <div class="merchant-row-actions">
-            <el-button text size="small" :disabled="busy" @click="openPreview(item)">预览</el-button>
-            <el-button text size="small" :disabled="Boolean(busy)" @click="openEditor(item)">{{ canEdit ? '编辑' : '查看' }}</el-button>
-            <el-button v-if="canEdit" text size="small" :disabled="Boolean(busy)" @click="openStock(item)">库存</el-button>
-            <el-button v-if="canEdit" text size="small" :disabled="Boolean(busy)" @click="toggleStatus(item)">{{ item.status === 1 ? '下架' : '上架' }}</el-button>
-            <el-button v-if="canEdit" text size="small" type="danger" :disabled="Boolean(busy)" @click="archive(item)">归档</el-button>
+            <el-button text :disabled="busy" @click="openPreview(item)">预览</el-button>
+            <el-button text :disabled="busy" @click="openEditor(item)">{{ canEdit ? '编辑' : '查看' }}</el-button>
+            <el-button v-if="canEdit" plain type="primary" :disabled="busy" @click="openStock(item)">库存</el-button>
+            <el-button v-if="canEdit" text :disabled="busy" @click="toggleStatus(item)">{{ item.status === 1 ? '下架' : '上架' }}</el-button>
+            <el-button v-if="canEdit" text type="danger" :disabled="busy" @click="archive(item)">归档</el-button>
           </div>
         </article>
       </div>
@@ -49,7 +57,10 @@
     <el-dialog v-model="stockVisible" class="shop-workflow-dialog" title="调整库存" width="420px" align-center append-to-body
       :close-on-click-modal="false" :close-on-press-escape="!busy" :show-close="!busy">
       <el-form v-if="stockItem" id="merchant-stock-form" label-position="top" :disabled="busy" @submit.prevent="saveStock">
-        <p>{{ stockItem.name }}</p>
+        <div class="stock-product">
+          <img :src="getProductImageUrl(stockItem.mainImage)" alt="" @error="handleImageError" />
+          <strong>{{ stockItem.name }}</strong>
+        </div>
         <el-form-item label="调整方式">
           <el-radio-group v-model="stockAction" aria-label="调整方式">
             <el-radio-button :value="1" :disabled="stockItem.stock >= maxStock">补货</el-radio-button>
@@ -59,7 +70,11 @@
         <el-form-item label="调整数量">
           <el-input-number v-model="stockCount" aria-label="调整数量" :min="1" :max="maxStock" :precision="0" />
         </el-form-item>
-        <p aria-live="polite">当前 {{ stockItem.stock }} 件 → 调整后 {{ nextStock ?? '—' }} 件</p>
+        <div class="stock-change" :class="{ subtract: stockAction === -1 }" aria-live="polite">
+          <span>当前 {{ stockItem.stock }} 件</span>
+          <el-icon><Right /></el-icon>
+          <strong>调整后 {{ nextStock ?? '—' }} 件</strong>
+        </div>
         <el-alert v-if="stockCount && nextStock === null" :closable="false" type="warning"
           :title="stockAction < 0 ? '扣减数量不能超过现有库存' : '补货后库存超出上限'" />
       </el-form>
@@ -71,8 +86,10 @@
     </el-dialog>
 
     <el-dialog v-model="editing" class="shop-workflow-dialog" :title="draft?.id ? (canEdit ? '编辑商品' : '商品信息') : '新增商品'"
-      width="560px" align-center append-to-body :close-on-click-modal="false">
-      <el-form v-if="draft" label-position="top" :disabled="!canEdit || saving" @submit.prevent="save">
+      width="720px" align-center append-to-body :close-on-click-modal="false"
+      :show-close="!saving && !uploading" :close-on-press-escape="!saving && !uploading">
+      <el-form v-if="draft" class="product-editor" label-position="top" :disabled="!canEdit || saving" @submit.prevent="save">
+        <h3>基本信息</h3>
         <el-form-item label="商品名称"><el-input v-model="draft.name" maxlength="60" /></el-form-item>
         <el-form-item label="简要描述"><el-input v-model="draft.subTitle" maxlength="100" /></el-form-item>
         <el-form-item label="平台商品类目">
@@ -80,8 +97,12 @@
             <el-option v-for="category in categories" :key="category.id" :label="category.name" :value="category.id" />
           </el-select>
         </el-form-item>
-        <el-form-item label="价格（元）"><el-input-number v-model="draft.price" :min="0.01" :max="99999999.99" :precision="2" :controls="false" /></el-form-item>
-        <el-form-item v-if="!draft.id" label="初始库存"><el-input-number v-model="draft.stock" :min="0" :max="2147483647" :precision="0" :controls="false" /></el-form-item>
+        <div class="editor-pair">
+          <el-form-item label="价格（元）"><el-input-number v-model="draft.price" :min="0.01" :max="99999999.99" :precision="2" :controls="false" /></el-form-item>
+          <el-form-item v-if="!draft.id" label="初始库存"><el-input-number v-model="draft.stock" :min="0" :max="2147483647" :precision="0" :controls="false" /></el-form-item>
+          <el-form-item v-else label="可售库存">{{ draft.stock }} 件 · 在商品列表调整</el-form-item>
+        </div>
+        <h3>图片和详情</h3>
         <el-form-item label="商品主图">
           <div class="merchant-image-grid">
             <img v-if="draft.mainImage" :src="getProductImageUrl(draft.mainImage)" alt="商品主图" />
@@ -118,7 +139,7 @@
         </fieldset>
       </el-form>
       <template #footer>
-        <el-button @click="editing = false">关闭</el-button>
+        <el-button :disabled="saving || uploading" @click="editing = false">关闭</el-button>
         <el-button :disabled="saving || uploading || !draft" @click="previewDraft">预览</el-button>
         <el-button v-if="canEdit" type="primary" :loading="saving" :disabled="uploading" @click="save">保存</el-button>
       </template>
@@ -131,7 +152,8 @@
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { getProductImageUrl } from '@/utils/image'
+import { Plus, Right } from '@element-plus/icons-vue'
+import { getProductImageUrl, handleImageError } from '@/utils/image'
 import { formatOrderPrice as formatPrice } from '@/utils/orderDisplay.mjs'
 import { getFrontCategoryTree } from '@/api/system/category'
 import MerchantProductPreview from '@/components/MerchantProductPreview.vue'
@@ -160,6 +182,8 @@ const uploading = ref(false)
 const previewProduct = ref(null)
 const previewVisible = ref(false)
 const maxStock = 2147483647
+const lastStock = ref(null)
+const changedStock = item => lastStock.value?.id === item.id && lastStock.value.after === item.stock
 const stockVisible = ref(false)
 const stockItem = ref(null)
 const stockAction = ref(1)
@@ -171,6 +195,13 @@ const nextStock = computed(() => {
   const quantity = Number(stockItem.value.stock) + stockDelta.value
   return quantity >= 0 && quantity <= maxStock ? quantity : null
 })
+
+function resetFilters() {
+  name.value = ''
+  status.value = ''
+  shopCategoryFilter.value = undefined
+  search()
+}
 
 function categoryOptions(nodes, prefix = '') {
   return nodes.flatMap(node => {
@@ -275,6 +306,7 @@ async function saveStock() {
   busy.value = true
   try {
     const { data } = await adjustMerchantStock(stockItem.value.id, stockDelta.value, stockItem.value.stock)
+    lastStock.value = { id: stockItem.value.id, before: data.before, after: data.after }
     stockVisible.value = false
     ElMessage.success(`库存已更新，${data.before} → ${data.after} 件`)
   } catch {
@@ -293,3 +325,71 @@ async function archive(item) {
   } catch { /* 用户关闭弹窗。 */ }
 }
 </script>
+
+<style scoped>
+.catalog-heading, .stock-product, .stock-change { display: flex; align-items: center; gap: 12px; }
+.catalog-heading { justify-content: space-between; margin-bottom: 16px; }
+.catalog-heading h2 { margin: 0; font-size: 17px; }
+.catalog-heading span { font-size: 13px; margin-left: 6px; font-weight: 400; color: var(--shop-muted); }
+.catalog-panel .merchant-row { grid-template-columns: minmax(0, 1fr) minmax(102px, .32fr) auto auto; gap: 16px; }
+.catalog-panel .merchant-product > div { min-width: 0; }
+.catalog-panel .merchant-product img, .stock-product img {
+  flex: 0 0 auto;
+  width: 72px;
+  height: 72px;
+  object-fit: contain;
+  background: var(--shop-page);
+  border: 1px solid var(--shop-line);
+  border-radius: 12px;
+}
+.catalog-pick {
+  display: inline-block;
+  margin-left: 5px;
+  padding: 2px 6px;
+  color: #8a5412;
+  background: #fff2d9;
+  font-size: 11px;
+  border-radius: 6px;
+  vertical-align: middle;
+}
+.catalog-amount strong { font-size: 16px; }
+.catalog-amount .depleted { color: #bf4339; font-weight: bold; }
+.catalog-amount small { font-size: 13px; color: var(--shop-accent); }
+.catalog-panel .stock-updated { background: #f2fbf7; animation: var(--shop-enter); }
+.stock-product { margin-bottom: 18px; font-size: 16px; }
+.stock-change {
+  flex-wrap: wrap;
+  justify-content: space-between;
+  padding: 15px;
+  margin: 6px 0;
+  color: var(--shop-accent-strong);
+  border-radius: 12px;
+  background: var(--shop-accent-soft);
+}
+.stock-change.subtract { background: #fff1e6; color: #974514; }
+.stock-change strong { font-size: 16px; }
+.product-editor h3 { font-size: 15px; margin: 4px 0 14px; color: var(--shop-accent-strong); }
+.editor-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.editor-pair .el-input-number { width: 100%; }
+.merchant-image-grid { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; }
+.merchant-image-grid img { width: 78px; height: 78px; object-fit: contain; border-radius: 10px; background: var(--shop-page); }
+.merchant-display-options { min-width: 0; padding: 14px; border: 1px solid var(--shop-line); border-radius: 12px; background: var(--shop-page); }
+.merchant-display-options legend { padding: 0 6px; color: var(--shop-accent-strong); font-size: 15px; font-weight: 600; }
+@media (max-width: 1160px) {
+  .catalog-panel .merchant-row { grid-template-columns: minmax(0, 1fr) minmax(90px, .32fr) auto; }
+  .catalog-panel .merchant-row-actions { grid-column: 1 / -1; }
+}
+@media (max-width: 680px) {
+  .catalog-panel .merchant-row { grid-template-columns: minmax(0, 1fr) auto; gap: 10px; }
+  .catalog-panel .merchant-product { grid-column: 1 / -1; }
+  .catalog-amount { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: center; }
+  .catalog-amount p { margin: 0; }
+  .catalog-panel .merchant-row-actions { justify-content: space-between; gap: 4px; }
+  .catalog-panel .merchant-row-actions .el-button { flex: 1; padding: 0 5px; min-height: 40px; }
+  .catalog-heading span { margin: 0; }
+  .catalog-panel .merchant-toolbar { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .catalog-panel .merchant-toolbar .el-input { grid-column: 1 / -1; width: 100%; }
+  .catalog-panel .merchant-toolbar .el-select { width: 100%; }
+  .catalog-panel .merchant-toolbar .el-select.wide { grid-column: 1 / -1; }
+}
+</style>

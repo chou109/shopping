@@ -16,8 +16,10 @@
       <div class="preview-copy">
         <h2>{{ product.name || '未命名商品' }}</h2>
         <p v-if="product.subTitle">{{ product.subTitle }}</p>
-        <strong>¥{{ formatProductPrice(product.price) }}</strong>
-        <p>库存 {{ product.stock ?? 0 }} 件</p>
+        <div class="preview-price">
+          <strong>¥{{ formatProductPrice(product.price) }}</strong>
+          <span>库存 {{ product.stock ?? 0 }} 件</span>
+        </div>
         <div v-if="product.descriptionText || product.detail">
           <h3>商品详情</h3><p>{{ product.descriptionText || product.detail }}</p>
         </div>
@@ -46,19 +48,33 @@ watch([visible, images], () => { current.value = 0 })
 </script>
 
 <style scoped>
-.preview-product { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; }
-.preview-cover { display: grid; width: 100%; aspect-ratio: 1; border-radius: 8px; background: var(--shop-page); }
+.preview-product { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 24px; align-items: start; line-height: 1.7; }
+.preview-cover { display: grid; width: 100%; aspect-ratio: 1; border-radius: 14px; background: var(--shop-page); }
 .preview-images { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
 .preview-images button { padding: 2px; border: 1px solid var(--shop-line); border-radius: 6px; background: var(--shop-surface); cursor: pointer; }
-.preview-images button[aria-pressed="true"] { border-color: var(--shop-accent); }
+.preview-images button[aria-pressed="true"] { border-color: var(--shop-accent); box-shadow: 0 0 0 2px var(--shop-accent-soft); }
 .preview-images img { display: block; width: 42px; aspect-ratio: 1; object-fit: contain; }
 .preview-copy { min-width: 0; overflow-wrap: anywhere; }
-.preview-copy h2 { margin: 0 0 4px; font-size: 19px; line-height: 1.35; }
+.preview-copy h2 { margin: 0 0 4px; font-size: 21px; line-height: 1.4; }
 .preview-copy h3 { margin: 12px 0 4px; font-size: 14px; }
 .preview-copy p { margin: 0 0 7px; white-space: pre-wrap; }
-.preview-copy strong { color: var(--shop-accent-strong); font-size: 18px; }
+.preview-price {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 12px;
+  margin-block: 16px;
+  border-radius: 12px;
+  background: var(--shop-accent-soft);
+  color: var(--shop-accent-strong);
+}
+.preview-price strong { font-size: 22px; }
+.preview-copy p { color: var(--shop-muted); }
 @media (max-width: 560px) {
   .preview-product { grid-template-columns: minmax(0, 1fr); }
-  .preview-cover { max-height: 270px; }
+  .preview-cover { max-height: 32dvh; }
+  .preview-product { gap: 14px; }
 }
 </style>
