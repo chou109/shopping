@@ -1,5 +1,6 @@
 <template>
-  <div class="app-container">
+  <div class="app-container directory-page">
+    <WorkspaceHeading title="代码生成" :count="loading || listError ? undefined : total" unit="张表" description="从数据表配置实体与字段，预览文件后下载或生成代码。" />
     <el-form :model="queryParams" ref="queryRef" :inline="true" v-show="showSearch">
       <el-form-item label="表名称" prop="tableName">
         <el-input
@@ -19,7 +20,7 @@
           @keyup.enter="handleQuery"
         />
       </el-form-item>
-      <el-form-item label="创建时间" style="width: 308px">
+      <el-form-item label="创建时间">
         <el-date-picker
           v-model="dateRange"
           value-format="YYYY-MM-DD"
@@ -37,52 +38,19 @@
 
     <el-row :gutter="10" class="mb8">
       <el-col :span="1.5">
-        <el-button
-          type="primary"
-          plain
-          icon="Download"
-          :disabled="multiple"
-          @click="handleGenTable"
-          v-hasPermi="['tool:gen:code']"
-        >生成</el-button>
+        <el-button v-hasPermi="['tool:gen:code']" type="primary" icon="Download" :disabled="multiple" @click="handleGenTable">生成</el-button>
       </el-col>
       <el-col :span="1.5">
-        <el-button
-          type="primary"
-          plain
-          icon="Plus"
-          @click="openCreateTable"
-          v-hasRole="['admin']"
-        >创建</el-button>
+        <el-button v-hasRole="['admin']" icon="Plus" @click="openCreateTable">创建</el-button>
       </el-col>
       <el-col :span="1.5">
-        <el-button
-          type="info"
-          plain
-          icon="Upload"
-          @click="openImportTable"
-          v-hasPermi="['tool:gen:import']"
-        >导入</el-button>
+        <el-button v-hasPermi="['tool:gen:import']" icon="Upload" @click="openImportTable">导入</el-button>
       </el-col>
       <el-col :span="1.5">
-        <el-button
-          type="success"
-          plain
-          icon="Edit"
-          :disabled="single"
-          @click="handleEditTable"
-          v-hasPermi="['tool:gen:edit']"
-        >修改</el-button>
+        <el-button v-hasPermi="['tool:gen:edit']" icon="Edit" :disabled="single" @click="handleEditTable">修改</el-button>
       </el-col>
       <el-col :span="1.5">
-        <el-button
-          type="danger"
-          plain
-          icon="Delete"
-          :disabled="multiple"
-          @click="handleDelete"
-          v-hasPermi="['tool:gen:remove']"
-        >删除</el-button>
+        <el-button v-hasPermi="['tool:gen:remove']" type="danger" plain icon="Delete" :disabled="multiple" @click="handleDelete">删除</el-button>
       </el-col>
       <right-toolbar v-model:showSearch="showSearch" @queryTable="getList"></right-toolbar>
     </el-row>
@@ -91,73 +59,56 @@
       <template #default><el-button link type="primary" :disabled="loading" @click="getList">重试</el-button></template>
     </el-alert>
 
-    <el-table v-loading="loading" :data="tableList" @selection-change="handleSelectionChange">
-      <el-table-column type="selection" align="center" width="55"></el-table-column>
-      <el-table-column label="序号" type="index" width="50" align="center">
-        <template #default="scope">
-          <span>{{(queryParams.pageNum - 1) * queryParams.pageSize + scope.$index + 1}}</span>
+    <el-table v-else v-loading="loading" :data="tableList" @selection-change="handleSelectionChange">
+      <el-table-column type="selection" align="center" :width="compact ? 34 : 46" />
+      <el-table-column label="数据表 / 实体" prop="tableName" min-width="128">
+        <template #default="{ row }">
+          <span class="record-main">{{ row.tableName }}</span>
+          <span class="record-note">{{ row.tableComment || '暂无描述' }} · {{ row.className }}</span>
+          <span class="record-note" v-if="compact">{{ row.genType === '1' ? '自定义路径' : 'ZIP 压缩包' }}</span>
         </template>
       </el-table-column>
-      <el-table-column
-        label="表名称"
-        align="center"
-        prop="tableName"
-        :show-overflow-tooltip="true"
-      />
-      <el-table-column
-        label="表描述"
-        align="center"
-        prop="tableComment"
-        :show-overflow-tooltip="true"
-      />
-      <el-table-column
-        label="实体"
-        align="center"
-        prop="className"
-        :show-overflow-tooltip="true"
-      />
-      <el-table-column label="创建时间" align="center" prop="createTime" width="160" />
-      <el-table-column label="更新时间" align="center" prop="updateTime" width="160" />
-      <el-table-column label="操作" align="center" width="330" class-name="small-padding fixed-width">
-        <template #default="scope">
-          <el-tooltip content="预览" placement="top">
-            <el-button link type="primary" icon="View" @click="handlePreview(scope.row)" v-hasPermi="['tool:gen:preview']"></el-button>
-          </el-tooltip>
-          <el-tooltip content="编辑" placement="top">
-            <el-button link type="primary" icon="Edit" @click="handleEditTable(scope.row)" v-hasPermi="['tool:gen:edit']"></el-button>
-          </el-tooltip>
-          <el-tooltip content="删除" placement="top">
-            <el-button link type="primary" icon="Delete" @click="handleDelete(scope.row)" v-hasPermi="['tool:gen:remove']"></el-button>
-          </el-tooltip>
-          <el-tooltip content="同步" placement="top">
-            <el-button link type="primary" icon="Refresh" @click="handleSynchDb(scope.row)" v-hasPermi="['tool:gen:edit']"></el-button>
-          </el-tooltip>
-          <el-tooltip content="生成代码" placement="top">
-            <el-button link type="primary" icon="Download" @click="handleGenTable(scope.row)" v-hasPermi="['tool:gen:code']"></el-button>
-          </el-tooltip>
+      <el-table-column v-if="!compact" label="生成方式" width="126">
+        <template #default="{ row }">
+          <el-tag effect="light" :type="row.genType === '1' ? 'warning' : 'primary'">
+            {{ row.genType === '1' ? '自定义路径' : 'ZIP 压缩包' }}
+          </el-tag>
+        </template>
+      </el-table-column>
+      <el-table-column v-if="!compact" label="时间" width="201">
+        <template #default="{ row }">
+          <span class="record-note">创建 {{ row.createTime || '—' }}</span>
+          <span class="record-note">更新 {{ row.updateTime || '—' }}</span>
+        </template>
+      </el-table-column>
+      <el-table-column label="操作" align="center" :width="compact ? 104 : 333">
+        <template #default="{ row }">
+          <div class="record-actions">
+            <el-button v-hasPermi="['tool:gen:preview']" link type="primary" icon="View" @click="handlePreview(row)">预览</el-button>
+            <el-button v-hasPermi="['tool:gen:edit']" link type="primary" icon="Edit" @click="handleEditTable(row)">编辑</el-button>
+            <el-button v-hasPermi="['tool:gen:edit']" link type="primary" icon="Refresh" @click="handleSynchDb(row)">同步</el-button>
+            <el-button v-hasPermi="['tool:gen:code']" link type="primary" icon="Download" @click="handleGenTable(row)">生成</el-button>
+            <el-button v-hasPermi="['tool:gen:remove']" link type="danger" icon="Delete" @click="handleDelete(row)">删除</el-button>
+          </div>
         </template>
       </el-table-column>
     </el-table>
     <pagination
-      v-show="total>0"
+      v-show="total > 0 && !listError"
       :total="total"
       v-model:page="queryParams.pageNum"
       v-model:limit="queryParams.pageSize"
       @pagination="getList"
     />
-    <!-- 预览界面 -->
-    <el-dialog :title="preview.title" v-model="preview.open" width="80%" top="5vh" append-to-body class="scrollbar">
+    <el-dialog :title="preview.title" v-model="preview.open" width="1050px" append-to-body align-center destroy-on-close>
       <el-tabs v-model="preview.activeName">
-        <el-tab-pane
-          v-for="(value, key) in preview.data"
-          :label="key.substring(key.lastIndexOf('/')+1,key.indexOf('.vm'))"
-          :name="key.substring(key.lastIndexOf('/')+1,key.indexOf('.vm'))"
-          :key="value"
-        >
-          <el-link :underline="false" icon="DocumentCopy" v-copyText="value" v-copyText:callback="copyTextSuccess" style="float:right">&nbsp;复制</el-link>
-          <pre>{{ value }}</pre>
-        </el-tab-pane>
+        <el-tab-pane v-for="(_, key) in preview.data" :key="key" :label="key.split('/').pop().replace(/\.vm$/, '')" :name="key" />
       </el-tabs>
+      <div class="preview-heading">
+        <span>{{ preview.activeName }}</span>
+        <el-button v-copyText="preview.data[preview.activeName]" v-copyText:callback="copyTextSuccess" link type="primary" icon="DocumentCopy">复制</el-button>
+      </div>
+      <pre class="preview-source" tabindex="0">{{ preview.data[preview.activeName] }}</pre>
     </el-dialog>
     <import-table ref="importRef" @ok="handleQuery" />
     <create-table ref="create" @ok="handleQuery" />
@@ -165,19 +116,22 @@
 </template>
 
 <script setup name="Gen">
+import WorkspaceHeading from '@/components/WorkspaceHeading'
+import { useMediaQuery } from '@vueuse/core'
 import { listTable, previewTable, delTable, genCode, synchDb } from "@/api/tool/gen";
 import router from "@/router";
 import importTable from "./importTable";
 import createTable from "./createTable";
 
 const route = useRoute();
+const compact = useMediaQuery('(max-width: 1030px)');
 const { proxy } = getCurrentInstance();
 
 const tableList = ref([]);
 const loading = ref(true);
 const listError = ref("");
 let tableListRequestId = 0;
-const showSearch = ref(true);
+const showSearch = ref(!compact.value);
 const ids = ref([]);
 const single = ref(true);
 const multiple = ref(true);
@@ -197,7 +151,7 @@ const data = reactive({
     open: false,
     title: "代码预览",
     data: {},
-    activeName: "domain.java"
+    activeName: ""
   }
 });
 
@@ -207,9 +161,7 @@ onActivated(() => {
   const time = route.query.t;
   if (time != null && time != uniqueId.value) {
     uniqueId.value = time;
-    queryParams.value.pageNum = Number(route.query.pageNum);
-    dateRange.value = [];
-    proxy.resetForm("queryForm");
+    queryParams.value.pageNum = Number(route.query.pageNum) || 1;
     getList();
   }
 })
@@ -228,6 +180,8 @@ async function getList() {
   } catch (error) {
     if (requestId === tableListRequestId) {
       console.error("获取数据表列表失败:", error);
+      handleSelectionChange([]);
+      tableList.value = [];
       listError.value = "数据表列表加载失败，请重试";
     }
   } finally {
@@ -247,9 +201,11 @@ function handleGenTable(row) {
     return;
   }
   if (row.genType === "1") {
-    genCode(row.tableName).then(response => {
+    proxy.$modal.confirm(`即将生成到 ${row.genPath || '默认路径'}，可能覆盖已有文件。继续生成吗？`).then(() =>
+      genCode(row.tableName)
+    ).then(() => {
       proxy.$modal.msgSuccess("成功生成到自定义路径：" + row.genPath);
-    });
+    }).catch(() => {});
   } else {
     proxy.$download.zip("/tool/gen/batchGenCode?tables=" + tbNames, "neuedu.zip");
   }
@@ -261,6 +217,7 @@ function handleSynchDb(row) {
     return synchDb(tableName);
   }).then(() => {
     proxy.$modal.msgSuccess("同步成功");
+    getList();
   }).catch(() => {});
 }
 /** 打开导入表弹窗 */
@@ -277,12 +234,21 @@ function resetQuery() {
   handleQuery();
 }
 /** 预览按钮 */
-function handlePreview(row) {
-  previewTable(row.tableId).then(response => {
+let previewRequestId = 0;
+async function handlePreview(row) {
+  const requestId = ++previewRequestId;
+  try {
+    const response = await previewTable(row.tableId);
+    if (requestId !== previewRequestId) return;
+    const files = Object.keys(response.data || {});
+    if (!files.length) return proxy.$modal.msgWarning("没有可预览的文件");
     preview.value.data = response.data;
+    preview.value.title = row.tableName + " · 代码预览";
+    preview.value.activeName = files.find(key => key.endsWith("/domain.java.vm")) || files[0];
     preview.value.open = true;
-    preview.value.activeName = "domain.java";
-  });
+  } catch {
+    if (requestId === previewRequestId) proxy.$modal.msgError("预览加载失败，请重试");
+  }
 }
 /** 复制代码成功 */
 function copyTextSuccess() {
@@ -314,5 +280,33 @@ function handleDelete(row) {
 getList();
 onBeforeUnmount(() => {
   tableListRequestId += 1;
+  previewRequestId += 1;
 });
 </script>
+
+<style scoped>
+.preview-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  color: var(--shop-muted);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.preview-source {
+  margin: 10px 0 0;
+  padding: 16px;
+  overflow: auto;
+  max-height: 60vh;
+  line-height: 1.65;
+  border-radius: 10px;
+  background: var(--shop-page);
+  color: var(--shop-ink);
+}
+@media (max-width: 1030px) {
+  .record-actions :deep(.el-button) { font-size: 13px; }
+  .record-actions :deep(.el-icon) { display: none; }
+  .record-actions :deep(.el-button span) { margin-left: 0; }
+}
+</style>

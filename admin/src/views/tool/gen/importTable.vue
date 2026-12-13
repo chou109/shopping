@@ -1,7 +1,7 @@
 <template>
   <!-- 导入表 -->
-  <el-dialog title="导入表" v-model="visible" width="800px" top="5vh" append-to-body>
-    <el-form :model="queryParams" ref="queryRef" :inline="true">
+  <el-dialog title="导入表" v-model="visible" width="800px" align-center append-to-body :close-on-click-modal="false" :close-on-press-escape="!saving" :show-close="!saving">
+    <el-form :model="queryParams" ref="queryRef" :inline="true" label-position="top" :disabled="saving" class="import-filter">
       <el-form-item label="表名称" prop="tableName">
         <el-input
           v-model="queryParams.tableName"
@@ -26,26 +26,24 @@
     <el-alert v-if="listError" :title="listError" type="error" :closable="false" show-icon>
       <template #default><el-button link type="primary" :disabled="loading" @click="getList">重试</el-button></template>
     </el-alert>
-    <el-row>
-      <el-table v-loading="loading" @row-click="clickRow" ref="table" :data="dbTableList" @selection-change="handleSelectionChange" height="260px">
-        <el-table-column type="selection" width="55"></el-table-column>
-        <el-table-column prop="tableName" label="表名称" :show-overflow-tooltip="true"></el-table-column>
-        <el-table-column prop="tableComment" label="表描述" :show-overflow-tooltip="true"></el-table-column>
-        <el-table-column prop="createTime" label="创建时间"></el-table-column>
-        <el-table-column prop="updateTime" label="更新时间"></el-table-column>
-      </el-table>
-      <pagination
-        v-show="total>0"
-        :total="total"
-        v-model:page="queryParams.pageNum"
-        v-model:limit="queryParams.pageSize"
-        @pagination="getList"
-      />
-    </el-row>
+    <el-table v-else v-loading="loading" @row-click="clickRow" ref="table" :data="dbTableList"
+      @selection-change="handleSelectionChange" max-height="40vh">
+      <el-table-column type="selection" width="42" :selectable="() => !saving" />
+      <el-table-column prop="tableName" label="数据表 / 描述">
+        <template #default="{ row }">
+          <strong>{{ row.tableName }}</strong>
+          <span class="import-note">{{ row.tableComment || '暂无描述' }}</span>
+        </template>
+      </el-table-column>
+      <el-table-column v-if="!compact" prop="createTime" label="创建时间" width="170" />
+      <el-table-column v-if="!compact" prop="updateTime" label="更新时间" width="170" />
+    </el-table>
+    <pagination v-show="total > 0 && !listError" :total="total" :disabled="saving"
+      v-model:page="queryParams.pageNum" v-model:limit="queryParams.pageSize" @pagination="getList" />
     <template #footer>
       <div class="dialog-footer">
-        <el-button type="primary" @click="handleImportTable">确 定</el-button>
-        <el-button @click="visible = false">取 消</el-button>
+        <el-button type="primary" :loading="saving" :disabled="loading || !!listError || !tables.length" @click="handleImportTable">导入（{{ tables.length }}）</el-button>
+        <el-button :disabled="saving" @click="visible = false">取消</el-button>
       </div>
     </template>
   </el-dialog>
@@ -53,7 +51,10 @@
 
 <script setup>
 import { listDbTable, importTable } from "@/api/tool/gen";
+import { useMediaQuery } from '@vueuse/core';
 
+const compact = useMediaQuery('(max-width: 760px)');
+const saving = ref(false);
 const total = ref(0);
 const visible = ref(false);
 const loading = ref(false);
@@ -79,7 +80,7 @@ function show() {
 }
 /** 单击选择行 */
 function clickRow(row) {
-  proxy.$refs.table.toggleRowSelection(row);
+  if (!saving.value) proxy.$refs.table.toggleRowSelection(row);
 }
 /** 多选框选中数据 */
 function handleSelectionChange(selection) {
@@ -87,7 +88,10 @@ function handleSelectionChange(selection) {
 }
 /** 查询表数据 */
 async function getList() {
+  if (saving.value) return;
   const requestId = ++dbTableListRequestId;
+  tables.value = [];
+  dbTableList.value = [];
   loading.value = true;
   listError.value = "";
   try {
@@ -116,19 +120,19 @@ function resetQuery() {
   handleQuery();
 }
 /** 导入按钮操作 */
-function handleImportTable() {
-  const tableNames = tables.value.join(",");
-  if (tableNames == "") {
-    proxy.$modal.msgError("请选择要导入的表");
-    return;
-  }
-  importTable({ tables: tableNames }).then(res => {
+async function handleImportTable() {
+  if (!tables.value.length || saving.value || loading.value || listError.value) return;
+  saving.value = true;
+  try {
+    const res = await importTable({ tables: tables.value.join(",") });
     proxy.$modal.msgSuccess(res.msg);
-    if (res.code === 200) {
-      visible.value = false;
-      emit("ok");
-    }
-  });
+    visible.value = false;
+    emit("ok");
+  } catch {
+    // 请求层提示失败，保留本次选择。
+  } finally {
+    saving.value = false;
+  }
 }
 
 defineExpose({
@@ -138,3 +142,12 @@ onBeforeUnmount(() => {
   dbTableListRequestId += 1;
 });
 </script>
+
+<style scoped>
+.import-filter { display: flex; align-items: end; gap: 10px; flex-wrap: wrap; margin-bottom: 14px; }
+.import-filter :deep(.el-form-item) { margin: 0; }
+.import-note { display: block; color: var(--shop-muted); font-size: 12px; }
+@media (max-width: 760px) {
+  .import-filter :deep(.el-form-item), .import-filter :deep(.el-input) { width: 100%; }
+}
+</style>
