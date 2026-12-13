@@ -1,5 +1,6 @@
 <template>
-   <div class="app-container">
+   <div class="app-container directory-page">
+      <WorkspaceHeading title="系统参数" :count="loading || listError ? undefined : total" unit="个" description="按名称或键名查找。系统内置项不可删除，敏感键值和备注默认隐藏。" />
       <el-form :model="queryParams" ref="queryRef" :inline="true" v-show="showSearch" label-width="68px">
          <el-form-item label="参数名称" prop="configName">
             <el-input
@@ -29,7 +30,7 @@
                />
             </el-select>
          </el-form-item>
-         <el-form-item label="创建时间" style="width: 308px;">
+         <el-form-item label="创建时间">
             <el-date-picker
                v-model="dateRange"
                value-format="YYYY-MM-DD"
@@ -49,7 +50,6 @@
          <el-col :span="1.5">
             <el-button
                type="primary"
-               plain
                icon="Plus"
                @click="handleAdd"
                v-hasPermi="['system:config:add']"
@@ -57,10 +57,10 @@
          </el-col>
          <el-col :span="1.5">
             <el-button
-               type="success"
+               type="default"
                plain
                icon="Edit"
-               :disabled="single"
+               :disabled="loading || Boolean(listError) || single"
                @click="handleUpdate"
                v-hasPermi="['system:config:edit']"
             >修改</el-button>
@@ -70,15 +70,14 @@
                type="danger"
                plain
                icon="Delete"
-               :disabled="multiple"
+               :disabled="loading || Boolean(listError) || multiple || includesBuiltIn"
                @click="handleDelete"
                v-hasPermi="['system:config:remove']"
             >删除</el-button>
          </el-col>
          <el-col :span="1.5">
             <el-button
-               type="warning"
-               plain
+               type="default"
                icon="Download"
                @click="handleExport"
                v-hasPermi="['system:config:export']"
@@ -86,8 +85,6 @@
          </el-col>
          <el-col :span="1.5">
             <el-button
-               type="danger"
-               plain
                icon="Refresh"
                @click="handleRefreshCache"
                v-hasPermi="['system:config:remove']"
@@ -101,33 +98,43 @@
          </template>
       </el-alert>
 
-      <el-table v-loading="loading" :data="configList" @selection-change="handleSelectionChange">
-         <el-table-column type="selection" width="55" align="center" />
-         <el-table-column label="参数主键" align="center" prop="configId" />
-         <el-table-column label="参数名称" align="center" prop="configName" :show-overflow-tooltip="true" />
-         <el-table-column label="参数键名" align="center" prop="configKey" :show-overflow-tooltip="true" />
-         <el-table-column label="参数键值" align="center" prop="configValue" />
-         <el-table-column label="系统内置" align="center" prop="configType">
-            <template #default="scope">
-               <dict-tag :options="sys_yes_no" :value="scope.row.configType" />
+      <el-table v-else v-loading="loading" :data="configList" @selection-change="handleSelectionChange">
+         <el-table-column type="selection" :width="compact ? 36 : 46" align="center" />
+         <el-table-column label="参数名称 / 键名" prop="configName" min-width="140">
+            <template #default="{ row }">
+               <span class="record-main">{{ row.configName }}</span>
+               <span class="record-note">{{ row.configKey }}</span>
+               <span class="record-note">编号 {{ row.configId }} · {{ row.configType === 'Y' ? '系统内置' : '自定义' }}</span>
+               <template v-if="compact">
+                  <span class="record-note">键值 {{ isSensitive(row.configKey) ? '已隐藏' : row.configValue }}</span>
+                  <span v-if="!isSensitive(row.configKey)" class="record-note">{{ row.remark }}</span>
+               </template>
             </template>
          </el-table-column>
-         <el-table-column label="备注" align="center" prop="remark" :show-overflow-tooltip="true" />
-         <el-table-column label="创建时间" align="center" prop="createTime" width="180">
-            <template #default="scope">
-               <span>{{ parseTime(scope.row.createTime) }}</span>
+         <el-table-column v-if="!compact" label="键值 / 备注" min-width="174">
+            <template #default="{ row }">
+               <span v-if="isSensitive(row.configKey)" class="record-note"><el-icon><Lock /></el-icon> 已隐藏</span>
+               <template v-else>
+                  <span class="record-main">{{ row.configValue }}</span>
+                  <span class="record-note">{{ row.remark }}</span>
+               </template>
             </template>
          </el-table-column>
-         <el-table-column label="操作" align="center" width="150" class-name="small-padding fixed-width">
+         <el-table-column v-if="!compact" label="创建时间" prop="createTime" width="138">
+            <template #default="{ row }">{{ parseTime(row.createTime) || '—' }}</template>
+         </el-table-column>
+         <el-table-column label="操作" align="center" :width="compact ? 84 : 156">
             <template #default="scope">
-               <el-button link type="primary" icon="Edit" @click="handleUpdate(scope.row)" v-hasPermi="['system:config:edit']" >修改</el-button>
-               <el-button link type="primary" icon="Delete" @click="handleDelete(scope.row)" v-hasPermi="['system:config:remove']">删除</el-button>
+               <div class="record-actions">
+                  <el-button link type="primary" icon="Edit" @click="handleUpdate(scope.row)" v-hasPermi="['system:config:edit']" >修改</el-button>
+                  <el-button link type="danger" icon="Delete" :disabled="scope.row.configType === 'Y'" @click="handleDelete(scope.row)" v-hasPermi="['system:config:remove']">删除</el-button>
+               </div>
             </template>
          </el-table-column>
       </el-table>
 
       <pagination
-         v-show="total > 0"
+         v-show="total > 0 && !listError"
          :total="total"
          v-model:page="queryParams.pageNum"
          v-model:limit="queryParams.pageSize"
@@ -135,8 +142,8 @@
       />
 
       <!-- 添加或修改参数配置对话框 -->
-      <el-dialog :title="title" v-model="open" width="500px" append-to-body>
-         <el-form ref="configRef" :model="form" :rules="rules" label-width="80px">
+      <el-dialog :title="title" v-model="open" width="500px" append-to-body align-center :show-close="!saving" :close-on-click-modal="false" :close-on-press-escape="!saving" destroy-on-close>
+         <el-form ref="configRef" :model="form" :rules="rules" label-position="top" :disabled="saving">
             <el-form-item label="参数名称" prop="configName">
                <el-input v-model="form.configName" placeholder="请输入参数名称" />
             </el-form-item>
@@ -144,25 +151,27 @@
                <el-input v-model="form.configKey" placeholder="请输入参数键名" />
             </el-form-item>
             <el-form-item label="参数键值" prop="configValue">
-               <el-input v-model="form.configValue" placeholder="请输入参数键值" />
+               <el-input v-model="form.configValue" placeholder="请输入参数键值" autocomplete="off"
+                  :type="sensitiveForm ? 'password' : 'text'" :show-password="sensitiveForm" />
             </el-form-item>
             <el-form-item label="系统内置" prop="configType">
                <el-radio-group v-model="form.configType">
                   <el-radio
                      v-for="dict in sys_yes_no"
                      :key="dict.value"
-                     :label="dict.value"
+                     :value="dict.value"
                   >{{ dict.label }}</el-radio>
                </el-radio-group>
             </el-form-item>
             <el-form-item label="备注" prop="remark">
-               <el-input v-model="form.remark" type="textarea" placeholder="请输入内容" />
+               <el-button v-if="sensitiveForm && !showRemark" icon="View" @click="showRemark = true">查看并编辑备注</el-button>
+               <el-input v-else v-model="form.remark" type="textarea" placeholder="请输入内容" />
             </el-form-item>
          </el-form>
          <template #footer>
             <div class="dialog-footer">
-               <el-button type="primary" @click="submitForm">确 定</el-button>
-               <el-button @click="cancel">取 消</el-button>
+               <el-button type="primary" :loading="saving" @click="submitForm">保存</el-button>
+               <el-button :disabled="saving" @click="cancel">取消</el-button>
             </div>
          </template>
       </el-dialog>
@@ -170,8 +179,11 @@
 </template>
 
 <script setup name="Config">
+import WorkspaceHeading from '@/components/WorkspaceHeading'
+import { useMediaQuery } from '@vueuse/core'
 import { listConfig, getConfig, delConfig, addConfig, updateConfig, refreshCache } from "@/api/system/config";
 
+const compact = useMediaQuery('(max-width: 950px)');
 const { proxy } = getCurrentInstance();
 const { sys_yes_no } = proxy.useDict("sys_yes_no");
 
@@ -179,7 +191,7 @@ const configList = ref([]);
 const open = ref(false);
 const loading = ref(true);
 const listError = ref("");
-const showSearch = ref(true);
+const showSearch = ref(!compact.value);
 const ids = ref([]);
 const single = ref(true);
 const multiple = ref(true);
@@ -205,6 +217,11 @@ const data = reactive({
 });
 
 const { queryParams, form, rules } = toRefs(data);
+const includesBuiltIn = computed(() => configList.value.some(row => row.configType === "Y" && ids.value.includes(row.configId)));
+const showRemark = ref(false);
+const isSensitive = key => /password|passwd|secret|token|api[._-]?key|private[._-]?key|密码|密钥/i.test(key);
+const sensitiveForm = computed(() => isSensitive(form.value.configKey)
+  || isSensitive(configList.value.find(row => row.configId === form.value.configId)?.configKey));
 
 /** 查询参数列表 */
 async function getList() {
@@ -233,6 +250,7 @@ function cancel() {
 }
 /** 表单重置 */
 function reset() {
+  showRemark.value = false;
   form.value = {
     configId: undefined,
     configName: undefined,
@@ -277,24 +295,23 @@ function handleUpdate(row) {
   });
 }
 /** 提交按钮 */
-function submitForm() {
-  proxy.$refs["configRef"].validate(valid => {
-    if (valid) {
-      if (form.value.configId != undefined) {
-        updateConfig(form.value).then(response => {
-          proxy.$modal.msgSuccess("修改成功");
-          open.value = false;
-          getList();
-        });
-      } else {
-        addConfig(form.value).then(response => {
-          proxy.$modal.msgSuccess("新增成功");
-          open.value = false;
-          getList();
-        });
-      }
-    }
-  });
+const saving = ref(false);
+async function submitForm() {
+  if (saving.value || !proxy.$refs.configRef) return;
+  saving.value = true;
+  try {
+    if (!await proxy.$refs.configRef.validate().catch(() => false)) return;
+    const editing = form.value.configId != null;
+    if (editing) await updateConfig(form.value);
+    else await addConfig(form.value);
+    proxy.$modal.msgSuccess(editing ? "修改成功" : "新增成功");
+    open.value = false;
+    await getList();
+  } catch {
+    // 请求失败时保留表单以便重试。
+  } finally {
+    saving.value = false;
+  }
 }
 /** 删除按钮操作 */
 function handleDelete(row) {
