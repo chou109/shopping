@@ -39,6 +39,8 @@ export function toggleFavorite(targetType, targetId) {
   return request({
     url: '/system/favorite/toggle',
     method: 'post',
+    // 页面已锁定进行中的请求。完成后的下一次点击表示反向操作。
+    headers: { repeatSubmit: false },
     data: { targetType, targetId }
   })
 }
