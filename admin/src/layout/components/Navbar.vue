@@ -1,7 +1,7 @@
 <template>
   <div class="navbar">
     <hamburger id="hamburger-container" :is-active="appStore.sidebar.opened" class="hamburger-container" @toggleClick="toggleSideBar" />
-    <span v-if="appStore.device === 'mobile'" class="mobile-title">{{ $route.meta.title || '平台管理' }}</span>
+    <span v-if="appStore.device === 'mobile'" class="mobile-title">{{ route.meta.title || '平台管理' }}</span>
     <breadcrumb v-else-if="!settingsStore.topNav" id="breadcrumb-container" class="breadcrumb-container" />
     <top-nav id="topmenu-container" class="topmenu-container" v-else />
 
@@ -63,6 +63,9 @@ import useAppStore from '@/store/modules/app'
 import useUserStore from '@/store/modules/user'
 import useSettingsStore from '@/store/modules/settings'
 import router from '@/router'
+import { useRoute } from 'vue-router'
+
+const route = useRoute()
 
 const appStore = useAppStore()
 const userStore = useUserStore()
