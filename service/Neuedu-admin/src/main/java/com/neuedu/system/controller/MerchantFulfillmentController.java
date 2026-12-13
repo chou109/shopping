@@ -30,13 +30,20 @@ public class MerchantFulfillmentController extends BaseController {
     private final OrderInfoMapper orders;
     private final IRefundRecordService refunds;
 
+    @GetMapping("/pending")
+    public AjaxResult pending() {
+        return success(orders.selectMerchantPending(shopAccess.requireShop().getId()));
+    }
+
     @GetMapping("/orders")
     public TableDataInfo orders(@RequestParam(required = false) String orderNo,
-                                @RequestParam(required = false) Integer status) {
+                                @RequestParam(required = false) Integer status,
+                                @RequestParam(defaultValue = "false") boolean pendingOnly) {
         OrderInfo query = new OrderInfo();
         query.setShopId(shopAccess.requireShop().getId());
         query.setOrderNo(orderNo);
         query.setStatus(status);
+        query.getParams().put("pendingOnly", pendingOnly);
         startPage();
         return getDataTable(orders.selectMerchantOrderList(query));
     }
@@ -59,11 +66,13 @@ public class MerchantFulfillmentController extends BaseController {
 
     @GetMapping("/refunds")
     public TableDataInfo refunds(@RequestParam(required = false) String orderNo,
-                                 @RequestParam(required = false) Integer status) {
+                                 @RequestParam(required = false) Integer status,
+                                @RequestParam(defaultValue = "false") boolean pendingOnly) {
         RefundRecord query = new RefundRecord();
         query.setShopId(shopAccess.requireShop().getId());
         query.setOrderNo(orderNo);
         query.setRefundStatus(status);
+        query.getParams().put("pendingOnly", pendingOnly);
         startPage();
         return getDataTable(refunds.selectRefundRecordList(query));
     }

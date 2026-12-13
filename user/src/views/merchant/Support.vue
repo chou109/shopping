@@ -5,9 +5,10 @@
         <h2>店铺客服</h2>
         <el-button size="small" :loading="loadingSessions" @click="refresh">刷新</el-button>
       </div>
+      <RouterLink v-if="pendingOnly" to="/merchant/support" class="pending-reset">待回复 · 查看全部</RouterLink>
       <p v-if="sessionError" role="alert">{{ sessionError }}</p>
-      <el-empty v-else-if="!sessions.length && !loadingSessions" description="暂无店铺咨询" :image-size="72" />
-      <button v-for="session in sessions" :key="session.sessionId" type="button" class="inbox-session"
+      <el-empty v-else-if="!visibleSessions.length && !loadingSessions" :description="pendingOnly ? '暂无待回复咨询' : '暂无店铺咨询'" :image-size="72" />
+      <button v-for="session in visibleSessions" :key="session.sessionId" type="button" class="inbox-session"
         :aria-pressed="active?.sessionId === session.sessionId" :disabled="sending" @click="openConversation(session)">
         <strong>{{ session.userName || '买家' }}</strong>
         <span v-if="session.unreadCount" class="inbox-unread" :aria-label="`${session.unreadCount} 条未读`">{{ session.unreadCount }}</span>
@@ -57,6 +58,7 @@
 
 <script setup>
 import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
+import { useRoute } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import {
   listShopSupportSessions, getShopSupportMessages, replyToShopSupport, markShopSupportRead, resolveShopSupport
@@ -66,7 +68,11 @@ import { readCustomerMessageList, shopSupportLabels, shopSupportState } from '@/
 defineProps({ shop: { type: Object, required: true } })
 
 const active = ref(null)
+const emit = defineEmits(['tasks-changed'])
+const route = useRoute()
 const sessions = ref([])
+const pendingOnly = computed(() => route.query.pending === '1')
+const visibleSessions = computed(() => pendingOnly.value ? sessions.value.filter(item => item.shopState === 'pending') : sessions.value)
 const messages = ref([])
 const state = computed(() => shopSupportState(messages.value.at(-1)))
 const thread = ref(null)
@@ -88,7 +94,10 @@ async function loadSessions() {
   if (loadingSessions.value || disposed) return
   loadingSessions.value = true
   try {
-    sessions.value = readCustomerMessageList(await listShopSupportSessions())
+    const list = readCustomerMessageList(await listShopSupportSessions())
+    const waiting = items => items.filter(item => item.shopState === 'pending').length
+    if (waiting(sessions.value) !== waiting(list)) emit('tasks-changed')
+    sessions.value = list
     sessionError.value = ''
   } catch {
     if (!disposed) sessionError.value = '会话加载失败，请刷新重试'
@@ -204,6 +213,8 @@ function formatTime(value) {
   const date = new Date(value)
   return Number.isFinite(date.getTime()) ? date.toLocaleString('zh-CN', { hour12: false }) : ''
 }
+
+defineExpose({ refreshTasks: refresh })
 
 onMounted(() => {
   loadSessions()

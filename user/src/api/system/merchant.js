@@ -1,5 +1,6 @@
 import request from '@/utils/request'
 
+export const getMerchantPending = () => request({ url: '/merchant/pending' })
 export const getMerchantShop = () => request({ url: '/merchant/shop' })
 export const getMerchantShopCatalog = () => request({ url: '/merchant/shop/catalog' })
 export const saveMerchantShopProfile = data => request({ url: '/merchant/shop/profile', method: 'put', data })

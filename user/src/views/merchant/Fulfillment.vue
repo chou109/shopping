@@ -2,8 +2,9 @@
   <section class="merchant-panel" :aria-label="refunds ? '退款售后' : '订单发货'">
     <form class="merchant-toolbar" @submit.prevent="search">
       <el-input v-model="orderNo" aria-label="订单编号" placeholder="输入完整订单编号" clearable />
-      <el-select v-model="status" aria-label="处理状态" @change="search">
+      <el-select v-model="status" aria-label="处理状态" @change="changeStatus">
         <el-option label="全部状态" value="" />
+        <el-option :label="refunds ? '待本店审核' : '可立即发货'" value="pending" />
         <el-option v-for="option in statusOptions" :key="option[0]" :label="option[1]" :value="option[0]" />
       </el-select>
       <el-button native-type="submit">查询</el-button>
@@ -100,7 +101,7 @@
 
 <script setup>
 import { computed, reactive, ref, watch } from 'vue'
-import { useRoute } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { formatOrderPrice as formatPrice } from '@/utils/orderDisplay.mjs'
 import {
@@ -110,20 +111,30 @@ import {
 import { useMerchantList } from './useMerchantList'
 
 const props = defineProps({ refunds: Boolean, shop: { type: Object, required: true } })
+const emit = defineEmits(['tasks-changed'])
+const router = useRouter()
 const route = useRoute()
 const routeOrderNo = computed(() => typeof route.query.orderNo === 'string' ? route.query.orderNo.slice(0, 60) : '')
 const orderNo = ref(routeOrderNo.value)
-const status = ref('')
+const pendingOnly = computed(() => route.query.pending === '1')
+const status = ref(pendingOnly.value ? 'pending' : '')
 const statusOptions = computed(() => props.refunds
   ? [[1, '待商家审核'], [2, '处理中'], [3, '退款成功'], [5, '已拒绝']]
   : [[20, '待发货'], [30, '待收货'], [40, '待评价'], [50, '交易完成'], [60, '已取消']])
 const { rows, page, pageSize, total, loading, failed, load, search } = useMerchantList(
   props.refunds ? listMerchantRefunds : listMerchantOrders,
-  () => ({ orderNo: orderNo.value.trim(), status: status.value })
+  () => ({ orderNo: orderNo.value.trim(), status: status.value === 'pending' ? '' : status.value, pendingOnly: status.value === 'pending' })
 )
-watch(routeOrderNo, value => {
-  orderNo.value = value
-  status.value = ''
+defineExpose({ refreshTasks: load })
+
+function changeStatus(value) {
+  if ((value === 'pending') === pendingOnly.value) search()
+  else router.replace({ query: { orderNo: orderNo.value.trim() || undefined, pending: value === 'pending' ? '1' : undefined } })
+}
+watch([routeOrderNo, pendingOnly], ([number, pending]) => {
+  orderNo.value = number
+  if (pending) status.value = 'pending'
+  else if (status.value === 'pending') status.value = ''
   search()
 })
 const detail = ref(null)
@@ -185,6 +196,7 @@ async function submitShipment() {
     await shipMerchantOrder(selectedOrder.value.orderNo, { company: carrier.value })
     shipmentVisible.value = false
     ElMessage.success('订单已发货')
+    emit('tasks-changed')
     await load()
   } catch { /* 请求层展示错误。 */ }
   finally { busy.value = false }
@@ -203,6 +215,7 @@ async function submitReview() {
     await reviewMerchantRefund(refundNo, { ...review, returnCarrier, returnTrackingNo })
     reviewVisible.value = false
     ElMessage.success('售后审核已提交')
+    emit('tasks-changed')
     await load()
   } catch { /* 请求层展示错误。 */ }
   finally { busy.value = false }
@@ -215,6 +228,7 @@ async function sendInstructions() {
     await sendMerchantReturnInstructions(selectedRefund.value.refundNo, returnInstructions.value.trim())
     reviewVisible.value = false
     ElMessage.success('退货说明已发送')
+    emit('tasks-changed')
     await load()
   } catch { /* 请求层展示错误。 */ }
   finally { busy.value = false }

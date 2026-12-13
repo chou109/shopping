@@ -3,6 +3,9 @@ package com.neuedu.system.controller;
 import com.neuedu.common.core.domain.entity.SysUser;
 import com.neuedu.common.core.domain.model.LoginUser;
 import com.neuedu.system.domain.OrderInfo;
+import com.neuedu.system.domain.Shop;
+import com.neuedu.system.service.impl.MerchantShopAccess;
+import com.neuedu.common.exception.ServiceException;
 import com.neuedu.system.mapper.OrderInfoMapper;
 import com.neuedu.system.service.IRefundRecordService;
 import com.neuedu.system.service.impl.OrderInfoServiceImpl;
@@ -23,6 +26,31 @@ public class MerchantOrderShippingControllerTest {
     @After
     public void clearContext() {
         SecurityContextHolder.clearContext();
+    }
+
+    @Test
+    public void pendingTasksUseOnlyTheSignedInShopAndRejectUnboundMerchants() {
+        Shop shop = new Shop();
+        shop.setId(6L);
+        AtomicReference<Shop> current = new AtomicReference<>(shop);
+        MerchantShopAccess access = new MerchantShopAccess(null) {
+            @Override public Shop currentShop() { return current.get(); }
+        };
+        OrderInfoMapper mapper = (OrderInfoMapper) Proxy.newProxyInstance(OrderInfoMapper.class.getClassLoader(),
+                new Class<?>[]{OrderInfoMapper.class}, (target, method, args) -> {
+                    assertEquals("selectMerchantPending", method.getName());
+                    assertArrayEquals(new Object[]{6L}, args);
+                    return Collections.singletonMap("orders", 2L);
+                });
+        MerchantFulfillmentController controller = new MerchantFulfillmentController(access, null, mapper, null);
+        assertEquals(Collections.singletonMap("orders", 2L), controller.pending().get("data"));
+        current.set(null);
+        try {
+            controller.pending();
+            fail("Expected an unbound merchant to be denied");
+        } catch (ServiceException expected) {
+            assertTrue(expected.getMessage().contains("未绑定店铺"));
+        }
     }
 
     @Test

@@ -156,7 +156,7 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
         (select case when latest.sender_type = 1 then 'pending'
                      when latest.shop_resolved_at is null then 'replied' else 'resolved' end
          from customer_message latest
-         where latest.session_id = cm.session_id and latest.shop_id is not null and latest.status = 1
+         where latest.session_id = cm.session_id and latest.shop_id = cm.shop_id and latest.status = 1
          order by latest.create_time desc, latest.id desc limit 1)
     </sql>
 
@@ -171,7 +171,7 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
                sum(case when cm.is_read = 0 and cm.receiver_type = 2 then 1 else 0 end) as unreadCount
         from customer_message cm
         where cm.shop_id = #{shopId} and cm.status = 1
-        group by cm.session_id
+        group by cm.session_id, cm.shop_id
         order by lastMessageTime desc, cm.session_id
     </select>
 
@@ -211,7 +211,7 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
         WHERE ((cm.sender_id = #{userId} AND cm.sender_type = 1) 
            OR (cm.receiver_id = #{userId} AND cm.receiver_type = 1))
           AND cm.status = 1
-        GROUP BY cm.session_id
+        GROUP BY cm.session_id, cm.shop_id
         ORDER BY lastMessageTime DESC
     </select>
 

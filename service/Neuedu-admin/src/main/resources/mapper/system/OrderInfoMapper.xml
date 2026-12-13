@@ -144,11 +144,7 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
         ua.area as ua_area,
         ua.street as ua_street,
         ua.postal_code as ua_postal_code
-        from order_info oi
-        left join refund_record rr on rr.id = (
-            select latest.id from refund_record latest where latest.order_no = oi.order_no and latest.delete_flag = 0
-            order by latest.id desc limit 1
-        )
+        <include refid="orderWithLatestRefund"/>
         left join user u on oi.user_id = u.id and u.delete_flag = 0
         left join user_address ua on oi.address_id = ua.address_id and ua.delete_flag = 0
     </sql>
@@ -223,16 +219,37 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
         )
     </select>
 
-    <select id="selectMerchantOrderList" resultMap="OrderInfoResult">
-        select oi.id, oi.order_no, oi.create_time, oi.status, oi.status_desc, oi.payment,
-               rr.id as latest_refund_id, rr.refund_status as latest_refund_status,
-               rr.refund_status_desc as latest_refund_desc
+    <sql id="orderWithLatestRefund">
         from order_info oi
         left join refund_record rr on rr.id = (
             select latest.id from refund_record latest where latest.order_no = oi.order_no and latest.delete_flag = 0
             order by latest.id desc limit 1
         )
+    </sql>
+
+    <sql id="readyToShip">
+        and oi.status = 20 and (rr.refund_status is null or rr.refund_status not in (1, 2))
+    </sql>
+
+    <select id="selectMerchantPending" resultType="java.util.HashMap">
+        select (select count(*) <include refid="orderWithLatestRefund"/>
+                where oi.delete_flag = 0 <include refid="readyToShip"/>
+                <include refid="orderShopScope"/>) as orders,
+               (select count(*) from refund_record where delete_flag = 0
+                <include refid="com.neuedu.system.mapper.RefundRecordMapper.pendingReview"/>
+                <include refid="com.neuedu.system.mapper.RefundRecordMapper.refundShopScope"/>) as refunds,
+               (select count(*) from (select distinct shop_id, session_id from customer_message
+                    where shop_id = #{shopId} and status = 1) cm
+                where <include refid="com.neuedu.system.mapper.CustomerMessageMapper.shopSupportState"/> = 'pending') as support
+    </select>
+
+    <select id="selectMerchantOrderList" resultMap="OrderInfoResult">
+        select oi.id, oi.order_no, oi.create_time, oi.status, oi.status_desc, oi.payment,
+               rr.id as latest_refund_id, rr.refund_status as latest_refund_status,
+               rr.refund_status_desc as latest_refund_desc
+        <include refid="orderWithLatestRefund"/>
         <include refid="baseWhereClause"/>
+        <if test="params.pendingOnly == true"><include refid="readyToShip"/></if>
         order by oi.create_time desc, oi.id desc
     </select>
 

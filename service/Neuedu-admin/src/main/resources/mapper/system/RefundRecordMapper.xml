@@ -57,6 +57,17 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
 <!--    </select>-->
 
 
+    <sql id="pendingReview">
+        and refund_status in (1, 2) and platform_requested_at is null
+    </sql>
+
+    <sql id="refundShopScope">
+        and exists (
+            select 1 from order_info oi where oi.order_no = refund_record.order_no and oi.delete_flag = 0
+            <include refid="com.neuedu.system.mapper.OrderInfoMapper.orderShopScope"/>
+        )
+    </sql>
+
     <select id="selectRefundRecordList" parameterType="com.neuedu.system.domain.RefundRecord" resultMap="RefundRecordResult">
         <include refid="selectRefundRecordVo"/>
         <where>
@@ -68,10 +79,8 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
             <if test="refundReason != null and refundReason != ''"> and refund_reason like concat('%', #{refundReason}, '%')</if>
             <if test="platformOnly == true"> and platform_requested_at is not null</if>
             <if test="shopId != null">
-                and exists (
-                    select 1 from order_info oi where oi.order_no = refund_record.order_no and oi.delete_flag = 0
-                    <include refid="com.neuedu.system.mapper.OrderInfoMapper.orderShopScope"/>
-                )
+                <include refid="refundShopScope"/>
+                <if test="params.pendingOnly == true"><include refid="pendingReview"/></if>
             </if>
         </where>
         order by create_time desc

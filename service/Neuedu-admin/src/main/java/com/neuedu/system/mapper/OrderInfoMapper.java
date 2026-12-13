@@ -68,6 +68,8 @@ public interface OrderInfoMapper extends BaseMapper<OrderInfo>
 
     boolean hasBlindBoxOrder(@Param("userId") Long userId);
 
+    Map<String, Long> selectMerchantPending(@Param("shopId") Long shopId);
+
     List<OrderInfo> selectMerchantOrderList(OrderInfo query);
 
     OrderInfo selectShopOrder(@Param("orderNo") String orderNo, @Param("shopId") Long shopId);
