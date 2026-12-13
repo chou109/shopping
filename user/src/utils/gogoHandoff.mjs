@@ -30,12 +30,12 @@ export function createGogoHandoffContext(chatMessages, selectedAnswer = null, pr
   const name = user ? user.productName : product?.name
   const productName = typeof name === 'string' ? name.trim().slice(0, 80) : ''
   if (userIndex < 0 && !productName) return null
-  const hasAnswerText = message => message?.type === 'ai' && typeof message.content === 'string' && message.content.trim()
-  const answer = hasAnswerText(selectedAnswer) ? selectedAnswer : chatMessages.slice(userIndex + 1).find(hasAnswerText)
+  const answer = selectedAnswer || chatMessages[userIndex + 1]
+  const completed = answer?.type === 'ai' && !answer.interrupted && typeof answer.content === 'string'
   return {
     productName,
     question: user?.content.trim().slice(0, 1000) || '',
-    answer: answer?.content.trim().slice(0, 2000) || '',
+    answer: completed ? answer.content.trim().slice(0, 2000) : '',
     sources: Array.isArray(answer?.sources)
       ? answer.sources.slice(0, 3).map(source => String(source?.title || '').trim().slice(0, 120)).filter(Boolean)
       : []

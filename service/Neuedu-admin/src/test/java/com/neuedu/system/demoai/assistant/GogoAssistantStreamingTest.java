@@ -60,7 +60,11 @@ public class GogoAssistantStreamingTest {
             List<String> tokens = new ArrayList<>();
             AtomicBoolean handoff = new AtomicBoolean(false);
 
-            assistant.answer("你好", null, null, new ArrayList<>(), tokens::add, sources -> { }, handoff::set);
+            List<ObjectNode> history = new ArrayList<>();
+            boolean completed = assistant.answer("你好", null, null, history, tokens::add,
+                    sources -> { }, result -> { }, handoff::set, () -> { });
+            assertFalse(completed);
+            assertTrue(history.isEmpty());
 
             assertEquals(1, tokens.size());
             assertFalse(tokens.get(0).contains("private upstream detail"));
@@ -172,8 +176,10 @@ public class GogoAssistantStreamingTest {
             GogoAssistantService assistant = assistant(server, products);
             AtomicBoolean handoff = new AtomicBoolean(false);
 
-            assistant.answer("推荐耳机", null, null, new ArrayList<>(), token -> { }, sources -> { }, handoff::set);
+            List<ObjectNode> history = new ArrayList<>();
+            assistant.answer("推荐耳机", null, null, history, token -> { }, sources -> { }, handoff::set);
 
+            assertTrue(history.isEmpty());
             assertEquals(0, productQueries.get());
             assertTrue(handoff.get());
         } finally { server.stop(0); }

@@ -140,7 +140,7 @@ public class GogoAssistantService {
         answer(question, productId, loginUser, history, onToken, onSources, onToolResult, onHandoff, () -> { });
     }
 
-    public void answer(String question, Long productId, LoginUser loginUser, List<ObjectNode> history,
+    public boolean answer(String question, Long productId, LoginUser loginUser, List<ObjectNode> history,
                        Consumer<String> onToken, Consumer<List<Map<String, Object>>> onSources,
                        Consumer<Map<String, Object>> onToolResult, Consumer<Boolean> onHandoff, Runnable onModelFailure) {
         if (history == null) history = new ArrayList<>();
@@ -161,7 +161,7 @@ public class GogoAssistantService {
             recordMetrics(sources.stream().anyMatch(source -> !source.containsKey("productId")),
                     0, 0, 0, 0, duration, true, null);
             log.info("ai_chat model_configured=false retrieval_hits={} duration_ms={}", sources.size(), duration);
-            return;
+            return false;
         }
 
         ArrayNode messages = mapper.createArrayNode();
@@ -261,6 +261,10 @@ public class GogoAssistantService {
             log.warn("AI assistant request failed: type={}", ex.getClass().getSimpleName());
             modelFailed = true;
             onModelFailure.run();
+            if (finalAnswer.length() > 0) {
+                finalAnswer.setLength(0);
+                onToken.accept("\n\n");
+            }
             if (sources.isEmpty()) emit.accept("模型暂时无法回答，且没有检索到可核验资料。请联系人工客服确认。");
             else emit.accept("模型服务暂时不可用。您可以先参考上方资料，或联系人工客服确认。");
             handoff = true;
@@ -286,9 +290,11 @@ public class GogoAssistantService {
                 retrievalHit && !modelFailed ? (citedKnowledge ? 1 : 0) : null);
         log.info("ai_chat model={} retrieval_hits={} tool_calls={} tool_failures={} prompt_tokens={} completion_tokens={} estimated_cost={} duration_ms={} handoff={}",
                 model, sources.size(), toolCount, toolFailures, promptTokens, completionTokens, estimatedCost(promptTokens, completionTokens), duration, handoff);
+        if (modelFailed) return false;
         history.add(user.deepCopy());
         ObjectNode answer = mapper.createObjectNode(); answer.put("role", "assistant"); answer.put("content", answerText); history.add(answer);
         while (history.size() > 12) history.remove(0);
+        return true;
     }
 
     private JsonNode canonicalJson(JsonNode value) {

@@ -81,7 +81,7 @@ public class AIChatWebSocket {
             StringBuilder answer = new StringBuilder();
             ObjectNode details = mapper.createObjectNode();
             ArrayNode savedResults = details.putArray("toolResults");
-            assistantService.answer(question, request.getProductId(), loginUser, history,
+            boolean complete = assistantService.answer(question, request.getProductId(), loginUser, history,
                     text -> { answer.append(text); send(session, "stream", text); }, sources -> {
                         details.set("sources", mapper.valueToTree(sources));
                         sendPayload(session, "sources", sources);
@@ -96,6 +96,10 @@ public class AIChatWebSocket {
                             send(session, "handoff", "");
                         }
                     }, () -> send(session, "model_error", ""));
+            if (!complete) {
+                send(session, "end", "");
+                return;
+            }
             if (opened != null && opened.getKey() != null && conversationService != null) {
                 try { conversationService.saveExchange(opened.getKey(), userId, question, answer.toString(), details); }
                 catch (Exception e) { log.debug("保存 AI 会话记录失败，错误类型={}", e.getClass().getSimpleName()); }
@@ -105,6 +109,7 @@ public class AIChatWebSocket {
             send(session, "end", "");
         } catch (Exception e) {
             log.warn("客服消息处理失败，会话ID={}，错误类型={}", session.getId(), e.getClass().getSimpleName());
+            send(session, "model_error", "");
             send(session, "stream", "客服服务暂时不可用，请稍后重试或联系人工客服。");
             send(session, "handoff", ""); send(session, "end", "");
         }

@@ -39,6 +39,20 @@ test('keeps the question available for human support when the model has not answ
   assert.doesNotMatch(uncompleted, /逛逛答复：/)
 })
 
+test('interrupted handoffs exclude partial answers and later turns', () => {
+  const failed = { type: 'ai', content: '不完整答复', interrupted: true }
+  const turns = [
+    { type: 'user', content: '原问题' }, failed,
+    { type: 'user', content: '后续问题' }, { type: 'ai', content: '后续答复' }
+  ]
+  for (const message of [failed, { type: 'ai', content: '', interrupted: true }]) {
+    turns[1] = message
+    const draft = formatGogoHandoffDraft(createGogoHandoffContext(turns, message))
+    assert.match(draft, /我的问题：原问题/)
+    assert.doesNotMatch(draft, /不完整|后续|逛逛答复/)
+  }
+})
+
 test('bounds user-submitted handoff drafts to the message limit', () => {
   const draft = formatGogoHandoffDraft({ question: '问题'.repeat(400), answer: '答复'.repeat(1200), sources: ['政策'] })
   assert.equal(draft.length, 500)

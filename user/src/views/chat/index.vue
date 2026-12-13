@@ -241,14 +241,17 @@ const processMessage = event => {
         requestLabel.value = '已收到查询结果，正在整理回复…'
       } else if (type === 'model_error') {
         const message = ensureAnswer()
+        message.content = ''
         message.interrupted = true
         message.question = active.question
         notice.value = '模型服务暂时无法完成回复，你可以重试或联系人工客服。'
         if (!inputMsg.value) inputMsg.value = active.question
       } else if (type === 'handoff') ensureAnswer().handoff = true
       else if (type === 'end') {
-        const answer = active.answerIndex == null ? '' : chatList.value[active.answerIndex].content
-        historySnapshot = [...historySnapshot, { role: 'user', content: active.question }, { role: 'assistant', content: answer }].slice(-12)
+        const answer = chatList.value[active.answerIndex]
+        if (answer && !answer.interrupted) {
+          historySnapshot = [...historySnapshot, { role: 'user', content: active.question }, { role: 'assistant', content: answer.content }].slice(-12)
+        }
         active = null
         isRequestInFlight.value = false
       }
