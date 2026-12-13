@@ -2,7 +2,11 @@
   <div class="app-container">
     <h2>{{ shops ? '店铺与商家账号' : '商品推荐' }}</h2>
     <form class="platform-filters" @submit.prevent="search">
-      <el-input v-model="name" :placeholder="shops ? '店铺名称' : '商品名称'" :aria-label="shops ? '店铺名称' : '商品名称'" clearable />
+      <el-input v-model="name" :placeholder="shops ? '店铺名称或商家账号' : '商品名称'" :aria-label="shops ? '店铺名称或商家账号' : '商品名称'" clearable />
+      <el-select v-if="!shops" v-model="hotFlag" placeholder="全部推荐状态" clearable aria-label="推荐状态" @change="search">
+        <el-option label="已推荐" :value="1" />
+        <el-option label="未推荐" :value="0" />
+      </el-select>
       <el-button native-type="submit" type="primary">查询</el-button>
     </form>
     <el-alert v-if="failed" title="列表加载失败" type="error" :closable="false" />
@@ -36,8 +40,18 @@
     <el-dialog v-model="visible" class="shop-workflow-dialog" :title="titles[action]" width="480px"
       align-center append-to-body :close-on-click-modal="false">
       <el-form label-position="top" :disabled="saving" @submit.prevent="save">
+        <strong>{{ draft.label }}</strong>
         <template v-if="action === 'owner'">
-          <el-form-item label="商家用户 ID"><el-input v-model="draft.userId" inputmode="numeric" aria-label="商家用户 ID" /></el-form-item>
+          <p class="platform-hint">当前店主 · {{ draft.ownerName || '待绑定' }}　保存后原店主将失去本店管理权限。</p>
+          <el-form-item label="新店主">
+            <el-select v-model="draft.userId" filterable remote :remote-method="findOwners" :loading="finding"
+              placeholder="搜索商家账号、昵称或 ID" aria-label="新店主" no-data-text="未找到可用商家账号">
+              <el-option v-for="owner in owners" :key="owner.userId" :value="owner.userId"
+                :label="`${owner.userName} · ${owner.nickName} (#${owner.userId})`" :disabled="!!owner.shopName">
+                {{ owner.userName }} · {{ owner.shopName ? '已绑定 ' + owner.shopName : owner.nickName }}
+              </el-option>
+            </el-select>
+          </el-form-item>
           <el-form-item label="绑定原因"><el-input v-model="draft.reason" type="textarea" aria-label="绑定原因" maxlength="200" /></el-form-item>
         </template>
         <el-form-item v-else-if="action === 'status'" label="营业状态">
@@ -60,7 +74,7 @@
 import { onMounted, reactive, ref, watch } from 'vue'
 import { ElMessage } from 'element-plus'
 import {
-  bindPlatformShop, changePlatformShopStatus, listPlatformShops, listRecommendedProducts,
+  bindPlatformShop, changePlatformShopStatus, findMerchantAccounts, listPlatformShops, listRecommendedProducts,
   saveProductRecommendation, saveShopRecommendation
 } from '@/api/system/platform'
 
@@ -68,6 +82,10 @@ const props = defineProps({ shops: Boolean })
 const shopStatuses = { 1: '营业中', 2: '已关闭', 3: '审核中' }
 const titles = { owner: '绑定商家账号', status: '调整营业状态', recommendation: '编辑热门推荐' }
 const name = ref('')
+const hotFlag = ref()
+const owners = ref([])
+const finding = ref(false)
+let ownerRequest = 0
 const rows = ref([])
 const page = ref(1)
 const pageSize = ref(15)
@@ -86,7 +104,7 @@ async function load() {
   loading.value = true
   try {
     const query = { name: name.value.trim(), pageNum: page.value, pageSize: pageSize.value }
-    const result = await (props.shops ? listPlatformShops(query) : listRecommendedProducts(query))
+    const result = await (props.shops ? listPlatformShops(query) : listRecommendedProducts({ ...query, hotFlag: hotFlag.value }))
     if (requestId !== loadId) return
     rows.value = result.rows || []
     total.value = result.total || 0
@@ -102,10 +120,25 @@ function search() {
   load()
 }
 
+async function findOwners(keyword) {
+  const id = ++ownerRequest
+  finding.value = true
+  try {
+    const result = await findMerchantAccounts(keyword)
+    if (id === ownerRequest) owners.value = result.data
+  } catch {
+    if (id === ownerRequest) owners.value = []
+  } finally {
+    if (id === ownerRequest) finding.value = false
+  }
+}
+
 function open(row, mode) {
   action.value = mode
+  if (mode === 'owner') findOwners('')
   Object.assign(draft, {
-    id: row.id, userId: row.ownerName ? String(row.userId) : '', reason: '', status: row.status,
+    id: row.id, label: row.shopName || row.name, previousOwnerId: row.userId, ownerName: row.ownerName,
+    userId: null, reason: '', status: row.status,
     recommended: row.hotFlag === 1, rank: row.recommendationRank ?? 0
   })
   visible.value = true
@@ -113,13 +146,15 @@ function open(row, mode) {
 
 async function save() {
   if (saving.value) return
-  if (action.value === 'owner' && (!/^\d+$/.test(draft.userId) || !draft.reason.trim())) {
-    ElMessage.warning('请填写商家用户 ID 和绑定原因')
+  if (action.value === 'owner' && (!draft.userId || !draft.reason.trim())) {
+    ElMessage.warning('请选择新店主并填写绑定原因')
     return
   }
   saving.value = true
   try {
-    if (action.value === 'owner') await bindPlatformShop(draft.id, { userId: draft.userId, reason: draft.reason })
+    if (action.value === 'owner') await bindPlatformShop(draft.id, {
+      userId: draft.userId, previousOwnerId: draft.previousOwnerId, reason: draft.reason.trim()
+    })
     else if (action.value === 'status') await changePlatformShopStatus(draft.id, draft.status)
     else if (props.shops) await saveShopRecommendation(draft.id, draft.rank ?? 0)
     else await saveProductRecommendation(draft.id, { recommended: draft.recommended, rank: draft.rank ?? 0 })
@@ -131,6 +166,8 @@ async function save() {
 }
 
 watch(() => props.shops, () => {
+  visible.value = false
+  hotFlag.value = undefined
   name.value = ''
   rows.value = []
   search()
@@ -141,5 +178,6 @@ onMounted(load)
 <style scoped>
 .platform-filters { display: flex; gap: 8px; flex-wrap: wrap; margin: 14px 0; }
 .platform-filters .el-input { width: min(240px, 100%); }
+.platform-filters .el-select { width: min(160px, 100%); }
 .platform-hint { color: var(--shop-muted); font-size: 13px; }
 </style>

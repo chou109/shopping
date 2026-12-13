@@ -51,3 +51,11 @@ export function delCategory(id) {
     method: 'delete'
   })
 }
+
+export const changeCategoryHot = (id, hotFlag) => request({
+  url: '/system/category/changeHotFlag', method: 'put', data: { id, hotFlag }
+})
+
+export const changeCategoryStatus = (id, status) => request({
+  url: '/system/category/changeStatus', method: 'put', data: { id, status }
+})

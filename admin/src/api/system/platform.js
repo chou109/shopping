@@ -1,6 +1,7 @@
 import request from '@/utils/request'
 
 export const listPlatformShops = params => request({ url: '/platform/shops', params })
+export const findMerchantAccounts = keyword => request({ url: '/platform/merchants', params: { keyword } })
 export const bindPlatformShop = (shopId, data) => request({ url: `/platform/shops/${shopId}/owner`, method: 'put', data })
 export const changePlatformShopStatus = (shopId, status) => request({ url: `/platform/shops/${shopId}/status`, method: 'put', params: { status } })
 export const listRecommendedProducts = params => request({ url: '/platform/recommendations/products', params })

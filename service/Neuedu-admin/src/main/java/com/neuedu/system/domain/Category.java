@@ -62,6 +62,9 @@ public class Category extends BaseEntity
     @TableField("hot_flag")
     private Integer hotFlag;
 
+    @TableField(exist = false)
+    private Integer productCount;
+
     // ================ 排除BaseEntity中的字段 ================
     /** 创建者（不存在于数据库） */
     @TableField(exist = false)

@@ -78,6 +78,13 @@
           </template>
         </el-table-column>
         
+        <el-table-column prop="productCount" label="直属商品" width="98" align="center" />
+        <el-table-column label="热门推荐" width="106" align="center">
+          <template #default="{ row }">
+            <el-switch :model-value="row.hotFlag ?? 0" :active-value="1" :inactive-value="0" :loading="row.pendingHot"
+              :aria-label="`${row.name} 热门推荐`" @change="value => setHot(row, value)" />
+          </template>
+        </el-table-column>
         <el-table-column prop="status" label="状态" width="100" align="center" class-name="status-column">
           <template #default="scope">
             <div class="status-cell">
@@ -113,6 +120,8 @@
                 icon="Delete" 
                 size="small"
                 @click="handleDelete(scope.row)"
+                :disabled="scope.row.productCount > 0"
+                :title="scope.row.productCount ? '请先将直属商品移至其他类目' : '删除类目'"
                 v-if="scope.row.parentId != 0 && !hasChildren(scope.row) && !scope.row.deleteFlag"
               >删除</el-button>
             </div>
@@ -179,7 +188,7 @@
 import { ref, reactive, onMounted, nextTick } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { FolderOpened, Folder, Document } from '@element-plus/icons-vue'
-import { listCategory, getCategory, addCategory, updateCategory, delCategory } from "@/api/system/category";
+import { listCategory, getCategory, addCategory, updateCategory, delCategory, changeCategoryHot, changeCategoryStatus } from "@/api/system/category";
 import { buildCategoryTree as buildFlatCategoryTree, fetchAllCategoryPages } from '@/utils/product-category.mjs'
 
 // 状态管理
@@ -461,15 +470,21 @@ function getAllChildrenIds(categories, parentId) {
   return result
 }
 
+async function setHot(row, value) {
+  if (row.pendingHot || value === (row.hotFlag ?? 0)) return
+  row.pendingHot = true
+  try {
+    await changeCategoryHot(row.id, value)
+    row.hotFlag = value
+    ElMessage.success(value ? '已设为热门分类' : '已取消热门推荐')
+  } catch { /* 请求层展示错误，保留原状态。 */ }
+  finally { row.pendingHot = false }
+}
+
 /** 状态切换 */
 function handleStatusChange(row) {
   const newStatus = row.status
-  const updateData = {
-    id: row.id,
-    status: newStatus
-  }
-  
-  updateCategory(updateData).then(response => {
+  changeCategoryStatus(row.id, newStatus).then(response => {
     if (response.code === 200) {
       ElMessage.success(newStatus === 1 ? '启用成功' : '禁用成功')
     } else {

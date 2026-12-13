@@ -21,12 +21,15 @@ public class PlatformShopService {
     private final ISysUserService users;
 
     @Transactional
-    public Map<String, Object> bind(Long shopId, Long userId, String reason) {
+    public Map<String, Object> bind(Long shopId, Long userId, Long previousOwnerId, String reason) {
         if (reason == null || reason.trim().isEmpty() || reason.length() > 200) {
             throw new ServiceException("请填写 200 字以内的绑定原因");
         }
         Shop shop = shops.lockShopById(shopId);
         if (shop == null) throw new ServiceException("店铺不存在");
+        if (previousOwnerId != null && !previousOwnerId.equals(shop.getUserId())) {
+            throw new ServiceException("店铺归属已变化，请刷新后核对原店主");
+        }
         if (userId == null || !LoginClient.MERCHANT.accepts(users.selectUserById(userId))) {
             throw new ServiceException("请选择已启用的商家账号");
         }

@@ -9,6 +9,7 @@ import java.util.stream.Collectors;
 
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.neuedu.common.utils.DateUtils;
+import com.neuedu.common.exception.ServiceException;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import com.neuedu.system.mapper.CategoryMapper;
@@ -81,8 +82,10 @@ public class CategoryServiceImpl extends ServiceImpl<CategoryMapper, Category> i
      * @return 结果
      */
     @Override
+    @Transactional
     public int insertCategory(Category category)
     {
+        validateParent(category);
         // 使用常量设置默认值
         if (category.getStatus() == null) {
             category.setStatus(CategoryConstants.STATUS_ENABLED);  // 默认启用
@@ -119,10 +122,24 @@ public class CategoryServiceImpl extends ServiceImpl<CategoryMapper, Category> i
      * @return 结果
      */
     @Override
+    @Transactional
     public int updateCategory(Category category)
     {
+        validateParent(category);
         category.setUpdateTime(DateUtils.getNowDate());
         return categoryMapper.updateCategory(category);
+    }
+
+    private void validateParent(Category category) {
+        Set<Long> visited = new HashSet<>();
+        visited.add(category.getId());
+        Long id = category.getParentId();
+        while (id != null && id != 0) {
+            if (!visited.add(id)) throw new ServiceException("上级类目不能是当前类目或其子类目");
+            Category parent = categoryMapper.lockCategory(id);
+            if (parent == null) throw new ServiceException("上级类目不存在");
+            id = parent.getParentId();
+        }
     }
 
     /**
@@ -132,12 +149,20 @@ public class CategoryServiceImpl extends ServiceImpl<CategoryMapper, Category> i
      * @return 结果
      */
     @Override
+    @Transactional
     public int deleteCategoryByIds(Long[] ids)
     {
-        // 先检查是否有子分类，如果有则不允许删除
+        // 商品保存、添加下级类目和删除类目使用同一行锁。
         for (Long id : ids) {
+            if (categoryMapper.lockCategory(id) == null) throw new ServiceException("类目不存在或已删除");
+        }
+        for (Long id : ids) {
+            int count = categoryMapper.countProductsByCategoryId(id);
+            if (count > 0) {
+                throw new ServiceException("该类目仍关联 " + count + " 件商品，请先调整商品类目");
+            }
             if (hasChildren(id)) {
-                throw new RuntimeException("分类ID[" + id + "]存在子分类，不能删除");
+                throw new ServiceException("该类目存在子类目，不能删除");
             }
         }
         return categoryMapper.deleteCategoryByIds(ids);
@@ -150,19 +175,10 @@ public class CategoryServiceImpl extends ServiceImpl<CategoryMapper, Category> i
      * @return 结果
      */
     @Override
+    @Transactional
     public int deleteCategoryById(Long id)
     {
-        // 检查是否有子分类
-        if (hasChildren(id)) {
-            throw new RuntimeException("该分类存在子分类，不能删除");
-        }
-
-        // 改为逻辑删除，设置删除标志
-        Category category = new Category();
-        category.setId(id);
-        category.setDeleteFlag(CategoryConstants.DELETE_FLAG_YES);
-        category.setUpdateTime(DateUtils.getNowDate());
-        return updateCategory(category);
+        return deleteCategoryByIds(new Long[]{id});
     }
 
     /**
@@ -289,22 +305,18 @@ public class CategoryServiceImpl extends ServiceImpl<CategoryMapper, Category> i
                 CategoryTreeNode parent = nodeMap.get(parentId);
                 if (parent != null) {
                     parent.getChildren().add(node);
-                } else {
-                    // 如果父节点不存在，也作为根节点
-                    rootNodes.add(node);
                 }
             }
         }
 
-        // 对子节点按sortOrder排序
+        Comparator<CategoryTreeNode> order = Comparator
+                .comparing((CategoryTreeNode node) -> !Integer.valueOf(1).equals(node.getHotFlag()))
+                .thenComparing(CategoryTreeNode::getSortOrder)
+                .thenComparing(CategoryTreeNode::getId);
         for (CategoryTreeNode node : allNodes) {
-            if (!node.getChildren().isEmpty()) {
-                node.getChildren().sort(Comparator.comparing(CategoryTreeNode::getSortOrder));
-            }
+            node.getChildren().sort(order);
         }
-
-        // 对根节点排序
-        rootNodes.sort(Comparator.comparing(CategoryTreeNode::getSortOrder));
+        rootNodes.sort(order);
 
         return rootNodes;
     }

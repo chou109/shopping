@@ -8,7 +8,7 @@ import com.neuedu.system.domain.Shop;
 import com.neuedu.system.domain.ShopStorefront.ProductDisplay;
 import com.neuedu.system.mapper.ProductMapper;
 import com.neuedu.system.mapper.ShopCatalogMapper;
-import com.neuedu.system.service.ICategoryService;
+import com.neuedu.system.mapper.CategoryMapper;
 import com.neuedu.system.service.IProductService;
 import lombok.Data;
 import lombok.RequiredArgsConstructor;
@@ -29,7 +29,7 @@ public class MerchantProductService {
 
     private final MerchantShopAccess shopAccess;
     private final IProductService products;
-    private final ICategoryService categories;
+    private final CategoryMapper categories;
     private final ProductMapper productMapper;
     private final ShopCatalogMapper catalog;
 
@@ -74,9 +74,8 @@ public class MerchantProductService {
         change.setSubTitle(text(draft.getSubTitle(), 100, "商品描述"));
         change.setDescriptionText(text(draft.getDetail(), 4000, "详细说明"));
         change.setSpecificationsText(text(draft.getSpecifications(), 1500, "规格参数"));
-        Category category = draft.getCategoryId() == null ? null : categories.selectCategoryById(draft.getCategoryId());
-        if (category == null || !Integer.valueOf(1).equals(category.getStatus())
-                || Integer.valueOf(1).equals(category.getDeleteFlag())) {
+        Category category = draft.getCategoryId() == null ? null : categories.lockCategory(draft.getCategoryId());
+        if (category == null || !Integer.valueOf(1).equals(category.getStatus())) {
             throw new ServiceException("请选择已启用的商品类目");
         }
         change.setCategoryId(category.getId());

@@ -263,8 +263,24 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
         from shop s left join sys_user shop_owner on shop_owner.user_id = s.user_id
             and <include refid="activeMerchantAccount"/>
         where s.delete_flag = 0
-        <if test="name != null and name != ''"> and s.shop_name like concat('%', #{name}, '%')</if>
+        <if test="name != null and name != ''">
+            and (s.shop_name like concat('%', #{name}, '%') or shop_owner.user_name like concat('%', #{name}, '%'))
+        </if>
         order by s.id
+    </select>
+
+    <select id="selectMerchantAccounts" resultType="map">
+        select shop_owner.user_id as userId, shop_owner.user_name as userName,
+               shop_owner.nick_name as nickName, s.shop_name as shopName
+        from sys_user shop_owner left join shop s on s.user_id = shop_owner.user_id
+        where <include refid="activeMerchantAccount"/>
+        <if test="keyword != ''">
+            and (shop_owner.user_name like concat('%', #{keyword}, '%')
+              or shop_owner.nick_name like concat('%', #{keyword}, '%')
+              or cast(shop_owner.user_id as char) = #{keyword})
+        </if>
+        order by (shop_owner.user_name = #{keyword}) desc, s.id is not null, shop_owner.user_id
+        limit 20
     </select>
 
     <update id="updateRecommendation">

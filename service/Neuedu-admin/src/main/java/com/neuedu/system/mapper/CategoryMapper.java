@@ -23,6 +23,8 @@ public interface CategoryMapper extends BaseMapper<Category>
      */
     public Category selectCategoryById(Long id);
 
+    Category lockCategory(@Param("id") Long id);
+
     /**
      * 查询类目列表
      * 
@@ -80,7 +82,5 @@ public interface CategoryMapper extends BaseMapper<Category>
     /**
      * 统计分类下的商品数量
      */
-    int countProductsByCategoryId(@Param("categoryId") Long categoryId,
-                                  @Param("statusEnabled") Integer statusEnabled,
-                                  @Param("deleteFlagNo") Integer deleteFlagNo);
+    int countProductsByCategoryId(@Param("categoryId") Long categoryId);
 }

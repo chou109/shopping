@@ -104,11 +104,7 @@ const loadCategories = async function () {
     const response = await getFrontCategoryTree()
 
     if (response.code === 200 && Array.isArray(response.data)) {
-      // 过滤出顶级分类（parentId=0）作为大类
-      const topLevelCategories = response.data
-
-      // 只显示前6个大类
-      categories.value = topLevelCategories.slice(0, 6)
+      categories.value = response.data
 
     } else {
       console.error('获取分类树失败:', response.msg)
@@ -208,7 +204,7 @@ onUnmounted(() => {
           @focus="showCategoryChildren(item)"
           @click="handleCategoryActivation(item)" @keydown.enter.prevent="handleCategoryActivation(item)"
           @keydown.space.prevent="handleCategoryActivation(item)">
-          <div class="category-main">{{ item.name }}</div>
+          <div class="category-main">{{ item.name }}<small v-if="item.hotFlag === 1" class="category-hot">热</small></div>
         </li>
       </ul>
 
@@ -226,7 +222,7 @@ onUnmounted(() => {
             @keydown.space.prevent="handleSubCategoryClick(child.id)">
             <div class="sub-category-item">
               <p class="name ellipsis-2">
-                {{ child.name }}
+                {{ child.name }}<small v-if="child.hotFlag === 1" class="category-hot">热</small>
               </p>
             </div>
           </li>
@@ -501,7 +497,9 @@ onUnmounted(() => {
   outline-offset: 2px;
 }
 
+.category-hot { margin-left: 5px; font-size: 11px; color: var(--shop-accent); }
 .menu {
+  overflow-y: auto;
   list-style: none !important;
   padding: 0;
   margin: 0;

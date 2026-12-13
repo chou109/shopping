@@ -16,6 +16,7 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
         <result property="status"    column="status"    />
         <result property="sortOrder"    column="sort_order"    />
         <result property="hotFlag"    column="hot_flag"    />
+        <result property="productCount" column="product_count" />
     </resultMap>
 
     <sql id="selectCategoryVo">
@@ -23,7 +24,8 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
     </sql>
 
     <select id="selectCategoryList" parameterType="Category" resultMap="CategoryResult">
-        <include refid="selectCategoryVo"/>
+        select c.*, (select count(*) from product p where p.category_id = c.id and p.delete_flag = 0) as product_count
+        from category c
         <where>  
             <if test="createUser != null "> and create_user = #{createUser}</if>
             <if test="updateUser != null "> and update_user = #{updateUser}</if>
@@ -34,6 +36,11 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
             <if test="sortOrder != null "> and sort_order = #{sortOrder}</if>
             <if test="hotFlag != null "> and hot_flag = #{hotFlag}</if>
         </where>
+        order by sort_order, id
+    </select>
+
+    <select id="lockCategory" resultMap="CategoryResult">
+        select id, status, parent_id from category where id = #{id} and delete_flag = 0 for update
     </select>
 
     <select id="selectCategoryById" parameterType="Long" resultMap="CategoryResult">
@@ -76,14 +83,13 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
             <if test="updateTime != null">update_time = #{updateTime},</if>
             <if test="createUser != null">create_user = #{createUser},</if>
             <if test="updateUser != null">update_user = #{updateUser},</if>
-            <if test="deleteFlag != null">delete_flag = #{deleteFlag},</if>
             <if test="parentId != null">parent_id = #{parentId},</if>
             <if test="name != null">name = #{name},</if>
             <if test="status != null">status = #{status},</if>
             <if test="sortOrder != null">sort_order = #{sortOrder},</if>
             <if test="hotFlag != null">hot_flag = #{hotFlag},</if>
         </trim>
-        where category.id = #{id}
+        where category.id = #{id} and delete_flag = 0
     </update>
 
     <!-- 修改删除方法为软删除 -->
@@ -113,9 +119,6 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
     </select>
 
     <select id="countProductsByCategoryId" parameterType="Long" resultType="int">
-        select count(*) from product
-        where category_id = #{categoryId}
-          and delete_flag = #{deleteFlagNo}
-          and status = #{statusEnabled}
+        select count(*) from product where category_id = #{categoryId} and delete_flag = 0
     </select>
 </mapper>

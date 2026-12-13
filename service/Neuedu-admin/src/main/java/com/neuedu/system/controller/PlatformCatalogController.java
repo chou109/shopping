@@ -30,10 +30,15 @@ public class PlatformCatalogController extends BaseController {
         return getDataTable(shops.selectPlatformShops(name));
     }
 
+    @GetMapping("/merchants")
+    public AjaxResult merchants(@RequestParam(defaultValue = "") String keyword) {
+        return success(shops.selectMerchantAccounts(keyword.trim()));
+    }
+
     @PutMapping("/shops/{id}/owner")
     @Log(title = "平台店铺归属", businessType = BusinessType.UPDATE)
     public AjaxResult bind(@PathVariable Long id, @RequestBody OwnerBinding binding) {
-        return success(shopService.bind(id, binding.getUserId(), binding.getReason()));
+        return success(shopService.bind(id, binding.getUserId(), binding.getPreviousOwnerId(), binding.getReason()));
     }
 
     @PutMapping("/shops/{id}/status")
@@ -75,6 +80,7 @@ public class PlatformCatalogController extends BaseController {
     @Data
     public static class OwnerBinding {
         private Long userId;
+        private Long previousOwnerId;
         private String reason;
     }
 }

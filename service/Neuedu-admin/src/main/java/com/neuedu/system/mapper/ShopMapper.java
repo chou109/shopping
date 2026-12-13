@@ -2,6 +2,7 @@ package com.neuedu.system.mapper;
 
 import java.math.BigDecimal;
 import java.util.List;
+import java.util.Map;
 import com.neuedu.system.domain.Shop;
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
 import org.apache.ibatis.annotations.Mapper;
@@ -126,4 +127,6 @@ public interface ShopMapper extends BaseMapper<Shop>
     int updateRecommendation(@Param("id") Long id, @Param("rank") int rank, @Param("operatorId") Long operatorId);
 
     List<Shop> selectPlatformShops(@Param("name") String name);
+
+    List<Map<String, Object>> selectMerchantAccounts(@Param("keyword") String keyword);
 }
