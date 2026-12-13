@@ -1,42 +1,49 @@
 <template>
-  <main class="auth-page">
-    <el-form ref="loginRef" :model="loginForm" :rules="loginRules" class="auth-card">
-      <span class="auth-brand">ESHOP 管理台</span>
-      <h1 class="auth-title">登录后台</h1>
-      <el-form-item prop="username">
-        <el-input v-model="loginForm.username" type="text" size="large" auto-complete="off" label="账号" aria-label="账号" placeholder="账号">
-          <template #prefix><svg-icon icon-class="user" class="el-input__icon input-icon" /></template>
-        </el-input>
-      </el-form-item>
-      <el-form-item prop="password">
-        <el-input v-model="loginForm.password" type="password" size="large" auto-complete="off" label="密码" aria-label="密码" placeholder="密码"
-          @keyup.enter="handleLogin">
-          <template #prefix><svg-icon icon-class="password" class="el-input__icon input-icon" /></template>
-        </el-input>
-      </el-form-item>
-      <el-form-item prop="code" v-if="captchaEnabled">
-        <div class="auth-captcha">
-          <el-input v-model="loginForm.code" size="large" auto-complete="off" label="验证码" aria-label="验证码" placeholder="验证码"
-          @keyup.enter="handleLogin">
-          <template #prefix><svg-icon icon-class="validCode" class="el-input__icon input-icon" /></template>
-        </el-input>
-          <button type="button" class="captcha-refresh" aria-label="刷新验证码" @click="getCode">
-            <img v-if="codeUrl" :src="codeUrl" alt="验证码" />
-            <span v-else>重新加载</span>
-          </button>
-        </div>
-      </el-form-item>
-      <el-checkbox v-model="loginForm.rememberMe">记住账号</el-checkbox>
-      <el-form-item>
-        <el-button :loading="loading" size="large" type="primary" class="auth-submit" @click.prevent="handleLogin">
-          <span v-if="!loading">登 录</span>
-          <span v-else>登 录 中...</span>
-        </el-button>
-        <div class="auth-switch" v-if="register">
-          <router-link :to="'/register'">立即注册</router-link>
-        </div>
-      </el-form-item>
-    </el-form>
+  <main class="auth-page" data-role="admin">
+    <div class="auth-shell">
+      <aside class="auth-story" aria-hidden="true">
+        <strong>平台运营中心</strong>
+        <p>管理商家、商品类目与平台服务。</p>
+        <div class="auth-illustration"></div>
+      </aside>
+      <el-form ref="loginRef" :model="loginForm" :rules="loginRules" class="auth-card">
+        <span class="auth-brand">ESHOP</span>
+        <h1 class="auth-title">平台管理登录</h1>
+        <el-form-item prop="username">
+          <el-input v-model="loginForm.username" type="text" size="large" autocomplete="username" label="账号" aria-label="账号" placeholder="账号">
+            <template #prefix><svg-icon icon-class="user" class="el-input__icon input-icon" /></template>
+          </el-input>
+        </el-form-item>
+        <el-form-item prop="password">
+          <el-input v-model="loginForm.password" type="password" show-password size="large" autocomplete="current-password" label="密码" aria-label="密码" placeholder="密码"
+            @keyup.enter="handleLogin">
+            <template #prefix><svg-icon icon-class="password" class="el-input__icon input-icon" /></template>
+          </el-input>
+        </el-form-item>
+        <el-form-item prop="code" v-if="captchaEnabled">
+          <div class="auth-captcha">
+            <el-input v-model="loginForm.code" size="large" auto-complete="off" label="验证码" aria-label="验证码" placeholder="验证码"
+            @keyup.enter="handleLogin">
+            <template #prefix><svg-icon icon-class="validCode" class="el-input__icon input-icon" /></template>
+          </el-input>
+            <button type="button" class="captcha-refresh" aria-label="刷新验证码" @click="getCode">
+              <img v-if="codeUrl" :src="codeUrl" alt="验证码" />
+              <span v-else>重新加载</span>
+            </button>
+          </div>
+        </el-form-item>
+        <el-checkbox v-model="loginForm.rememberMe">记住账号</el-checkbox>
+        <el-form-item>
+          <el-button :loading="loading" size="large" type="primary" class="auth-submit" @click.prevent="handleLogin">
+            <span v-if="!loading">登录</span>
+            <span v-else>登录中…</span>
+          </el-button>
+          <div class="auth-switch" v-if="register">
+            <router-link :to="'/register'">立即注册</router-link>
+          </div>
+        </el-form-item>
+      </el-form>
+    </div>
   </main>
 </template>
 
@@ -50,7 +57,7 @@ const router = useRouter();
 const { proxy } = getCurrentInstance();
 
 const loginForm = ref({
-  username: "admin",
+  username: "",
   password: "",
   rememberMe: false,
   code: "",

@@ -1,7 +1,8 @@
 <template>
   <el-config-provider :locale="locale" :size="size">
     <div id="app">
-      <router-view />
+      <div v-if="!$route.matched.length" class="workspace-loading" role="status">正在进入工作区</div>
+      <router-view v-else />
       <!-- 右侧固定侧边栏 -->
       <FixedSidebar v-if="isStorefront && $route.matched.length && !$route.meta.hideQuickNav" />
     </div>
@@ -40,7 +41,7 @@ body,
   min-height: 100vh;
   background-color: var(--shop-page);
   width: 100%;
-  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  font-family: var(--shop-font);
 }
 
 /* ========== 滚动优化 ========== */

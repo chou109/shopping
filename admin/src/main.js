@@ -49,6 +49,7 @@ import DictTag from '@/components/DictTag'
 // 富文本编辑器组件
 const Editor = defineAsyncComponent(() => import('@/components/Editor'))
 
+document.documentElement.dataset.workspace = 'admin'
 const app = createApp(App)
 
 // 全局方法挂载

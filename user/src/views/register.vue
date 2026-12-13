@@ -1,104 +1,111 @@
 <template>
-  <main class="auth-page">
-    <form class="auth-card" @submit.prevent="handleRegister">
-      <a :href="storefront" class="auth-brand"><img src="@/assets/logo/logo.png" alt="" />ESHOP</a>
-      <h1 class="auth-title">注册商城账号</h1>
+  <main class="auth-page" data-role="user">
+    <div class="auth-shell">
+      <aside class="auth-story" aria-hidden="true">
+        <strong>开启你的收藏夹</strong>
+        <p>关注店铺，收藏心仪的好物。</p>
+        <div class="auth-illustration"></div>
+      </aside>
+      <form class="auth-card" @submit.prevent="handleRegister">
+        <a :href="storefront" class="auth-brand">ESHOP</a>
+        <h1 class="auth-title">注册商城账号</h1>
 
-      <!-- 用户名 -->
-      <div class="form-item">
-        <div class="input-wrapper">
-          <el-icon class="input-icon">
-            <User />
-          </el-icon>
-          <input ref="usernameInput" v-model="registerForm.username" type="text" aria-label="用户名" placeholder="请输入用户名（2-20位字符）"
-            :disabled="loading" @input="onUsernameInput" autocomplete="username" class="custom-input" />
-        </div>
-        <div v-if="errors.username" class="error-message">{{ errors.username }}</div>
-      </div>
-
-      <!-- 密码 -->
-      <div class="form-item">
-        <div class="input-wrapper">
-          <el-icon class="input-icon">
-            <Lock />
-          </el-icon>
-          <input ref="passwordInput" v-model="registerForm.password" :type="showPassword ? 'text' : 'password'"
-            aria-label="密码"
-            placeholder="请输入密码（5-20位字符）" :disabled="loading" @input="onPasswordInput" autocomplete="new-password"
-            class="custom-input" />
-          <button type="button" class="password-toggle" :aria-label="showPassword ? '隐藏密码' : '显示密码'"
-            :aria-pressed="showPassword" @click="showPassword = !showPassword">
-            <el-icon><Hide v-if="showPassword" /><View v-else /></el-icon>
-          </button>
-        </div>
-        <div v-if="errors.password" class="error-message">{{ errors.password }}</div>
-      </div>
-
-      <!-- 确认密码 -->
-      <div class="form-item">
-        <div class="input-wrapper">
-          <el-icon class="input-icon">
-            <Lock />
-          </el-icon>
-          <input ref="confirmPasswordInput" v-model="registerForm.confirmPassword"
-            :type="showConfirmPassword ? 'text' : 'password'" aria-label="确认密码"
-            placeholder="请再次输入密码" :disabled="loading"
-            @input="onConfirmPasswordInput" autocomplete="new-password" class="custom-input" />
-          <button type="button" class="password-toggle" :aria-label="showConfirmPassword ? '隐藏确认密码' : '显示确认密码'"
-            :aria-pressed="showConfirmPassword" @click="showConfirmPassword = !showConfirmPassword">
-            <el-icon><Hide v-if="showConfirmPassword" /><View v-else /></el-icon>
-          </button>
-        </div>
-        <div v-if="errors.confirmPassword" class="error-message">{{ errors.confirmPassword }}</div>
-      </div>
-
-      <!-- 验证码 -->
-      <div v-if="captchaEnabled" class="form-item">
-        <div class="auth-captcha">
+        <!-- 用户名 -->
+        <div class="form-item">
           <div class="input-wrapper">
             <el-icon class="input-icon">
-              <Key />
+              <User />
             </el-icon>
-            <input ref="codeInput" v-model="registerForm.code" type="text" aria-label="验证码" placeholder="请输入验证码" :disabled="loading"
-              @input="onCodeInput" autocomplete="off" class="custom-input" />
+            <input ref="usernameInput" v-model="registerForm.username" type="text" aria-label="用户名" placeholder="请输入用户名（2-20位字符）"
+              :disabled="loading" @input="onUsernameInput" autocomplete="username" class="custom-input" />
           </div>
-            <button type="button" class="register-code-button" aria-label="刷新验证码"
-              :disabled="loading" :title="loading ? '正在加载...' : '点击刷新验证码'" @click="getCode">
-              <img v-if="codeUrl" :src="codeUrl" alt="验证码" />
-              <span v-else>重新加载</span>
+          <div v-if="errors.username" class="error-message">{{ errors.username }}</div>
+        </div>
+
+        <!-- 密码 -->
+        <div class="form-item">
+          <div class="input-wrapper">
+            <el-icon class="input-icon">
+              <Lock />
+            </el-icon>
+            <input ref="passwordInput" v-model="registerForm.password" :type="showPassword ? 'text' : 'password'"
+              aria-label="密码"
+              placeholder="请输入密码（5-20位字符）" :disabled="loading" @input="onPasswordInput" autocomplete="new-password"
+              class="custom-input" />
+            <button type="button" class="password-toggle" :aria-label="showPassword ? '隐藏密码' : '显示密码'"
+              :aria-pressed="showPassword" @click="showPassword = !showPassword">
+              <el-icon><Hide v-if="showPassword" /><View v-else /></el-icon>
             </button>
+          </div>
+          <div v-if="errors.password" class="error-message">{{ errors.password }}</div>
         </div>
-        <div v-if="errors.code" class="error-message">{{ errors.code }}</div>
-      </div>
 
-      <!-- 协议 -->
-      <div class="form-item">
-        <div class="agreement-checkbox">
-          <label class="agreement-control">
-            <input type="checkbox" v-model="registerForm.agreed" :disabled="loading" class="checkbox-input" />
-            我已阅读并同意
-          </label>
-          <button type="button" class="agreement-link" @click="showAgreement">《用户注册协议》</button>
+        <!-- 确认密码 -->
+        <div class="form-item">
+          <div class="input-wrapper">
+            <el-icon class="input-icon">
+              <Lock />
+            </el-icon>
+            <input ref="confirmPasswordInput" v-model="registerForm.confirmPassword"
+              :type="showConfirmPassword ? 'text' : 'password'" aria-label="确认密码"
+              placeholder="请再次输入密码" :disabled="loading"
+              @input="onConfirmPasswordInput" autocomplete="new-password" class="custom-input" />
+            <button type="button" class="password-toggle" :aria-label="showConfirmPassword ? '隐藏确认密码' : '显示确认密码'"
+              :aria-pressed="showConfirmPassword" @click="showConfirmPassword = !showConfirmPassword">
+              <el-icon><Hide v-if="showConfirmPassword" /><View v-else /></el-icon>
+            </button>
+          </div>
+          <div v-if="errors.confirmPassword" class="error-message">{{ errors.confirmPassword }}</div>
         </div>
-      </div>
 
-      <!-- 注册按钮 -->
-      <div class="form-item" style="width:100%;">
-        <button type="submit" :disabled="loading || !registerForm.agreed" class="register-button"
-          :class="{ 'loading': loading }">
-          <span v-if="!loading">立即注册</span>
-          <span v-else class="loading-text">
-            <span class="loading-spinner"></span>注册中...
-          </span>
-        </button>
-      </div>
+        <!-- 验证码 -->
+        <div v-if="captchaEnabled" class="form-item">
+          <div class="auth-captcha">
+            <div class="input-wrapper">
+              <el-icon class="input-icon">
+                <Key />
+              </el-icon>
+              <input ref="codeInput" v-model="registerForm.code" type="text" aria-label="验证码" placeholder="请输入验证码" :disabled="loading"
+                @input="onCodeInput" autocomplete="off" class="custom-input" />
+            </div>
+              <button type="button" class="register-code-button" aria-label="刷新验证码"
+                :disabled="loading" :title="loading ? '正在加载...' : '点击刷新验证码'" @click="getCode">
+                <img v-if="codeUrl" :src="codeUrl" alt="验证码" />
+                <span v-else>重新加载</span>
+              </button>
+          </div>
+          <div v-if="errors.code" class="error-message">{{ errors.code }}</div>
+        </div>
 
-      <!-- 登录链接 -->
-      <div class="auth-switch">
-        已有账号？
-        <router-link to="/login">立即登录</router-link>
-      </div>
-    </form>
+        <!-- 协议 -->
+        <div class="form-item">
+          <div class="agreement-checkbox">
+            <label class="agreement-control">
+              <input type="checkbox" v-model="registerForm.agreed" :disabled="loading" class="checkbox-input" />
+              我已阅读并同意
+            </label>
+            <button type="button" class="agreement-link" @click="showAgreement">《用户注册协议》</button>
+          </div>
+        </div>
+
+        <!-- 注册按钮 -->
+        <div class="form-item" style="width:100%;">
+          <button type="submit" :disabled="loading || !registerForm.agreed" class="register-button"
+            :class="{ 'loading': loading }">
+            <span v-if="!loading">立即注册</span>
+            <span v-else class="loading-text">
+              <span class="loading-spinner"></span>注册中...
+            </span>
+          </button>
+        </div>
+
+        <!-- 登录链接 -->
+        <div class="auth-switch">
+          已有账号？
+          <router-link to="/login">立即登录</router-link>
+        </div>
+      </form>
+    </div>
   </main>
 </template>
 
