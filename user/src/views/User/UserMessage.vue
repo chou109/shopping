@@ -122,7 +122,10 @@ const loadSessions = async () => {
 // 打开聊天
 function sessionTitle(session) {
   if (session.shopId) return [session.shopName || '店铺', '店铺客服', shopSupportLabels[session.shopState]].filter(Boolean).join(' · ')
-  if (Number(session.receiverId) === 1) return '平台客服'
+  if (Number(session.receiverId) === 1) {
+    const state = { pending: '待受理', in_progress: '处理中', resolved: '已处理' }[session.handoff?.state]
+    return state ? `平台客服 · ${state}` : '平台客服'
+  }
   return session.shopName ? `${session.shopName} · 历史会话` : '历史客服会话'
 }
 

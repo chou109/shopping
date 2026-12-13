@@ -77,6 +77,36 @@ public class CustomerMessageControllerOwnershipTest {
     }
 
     @Test
+    public void directAndGogoConsultationsCreateRequestsFromStoredMessages() {
+        java.util.List<String> sources = new java.util.ArrayList<>();
+        CustomerMessageMapper mapper = proxy(CustomerMessageMapper.class, (method, args) -> {
+            if ("insertCustomerMessage".equals(method)) {
+                ((CustomerMessage) args[0]).setId(101L);
+            } else {
+                assertEquals("openHandoff", method);
+                assertEquals("CS_9_TO_1", args[0]);
+                assertEquals(101L, args[1]);
+                sources.add((String) args[2]);
+            }
+            return 1;
+        });
+        CustomerMessageServiceImpl service = new CustomerMessageServiceImpl(mapper, null, null, null, null);
+        service.sendMessageToAdmin(9L, "顾客", null, "咨询", 1, 1L);
+        service.sendHandoff(9L, "顾客", "逛逛摘要");
+        assertEquals(java.util.Arrays.asList("direct", "gogo"), sources);
+    }
+
+    @Test(expected = com.neuedu.common.exception.ServiceException.class)
+    public void onlyAssignedAgentCanReply() {
+        CustomerMessageMapper mapper = proxy(CustomerMessageMapper.class, (method, args) -> {
+            assertEquals("lockHandoffOwner", method);
+            return 42L;
+        });
+        new CustomerMessageServiceImpl(mapper, null, null, null, null)
+                .sendMessageToUser("CS_9_TO_1", 13L, "客服", "回复", 1, 101L);
+    }
+
+    @Test
     public void handoffReportsStaleRequestAndUsesAuthenticatedOperator() {
         setCurrentUser(12L, "admin");
         CustomerMessageMapper mapper = proxy(CustomerMessageMapper.class, (method, args) -> {
@@ -85,12 +115,16 @@ public class CustomerMessageControllerOwnershipTest {
             assertEquals(101L, args[1]);
             assertEquals("resolved", args[2]);
             assertEquals(12L, args[3]);
+            assertEquals("已答复", args[4]);
+            assertEquals(102L, args[5]);
             return 0;
         });
         CustomerMessageController controller = new CustomerMessageController(
                 new CustomerMessageServiceImpl(mapper, null, null, null, null));
         Map<String, String> body = new HashMap<>();
         body.put("state", "resolved");
+        body.put("resolution", "已答复");
+        body.put("throughId", "102");
         body.put("actorId", "77");
 
         assertEquals(409, controller.updateHandoff("CS_9_TO_1", 101L, body).get("code"));

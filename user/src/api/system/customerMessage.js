@@ -32,11 +32,11 @@ export function getUnreadCount() {
 }
 
 // 标记消息为已读
-export function markAsRead(receiverId = null) {
+export function markAsRead(receiverId = null, throughId) {
   return request({
     url: '/system/customerMessage/user/read',
     method: 'put',
-    params: { receiverId }
+    params: { receiverId, throughId }
   })
 }
 

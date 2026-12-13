@@ -130,7 +130,8 @@ public class CustomerMessageController extends BaseController
      */
     @Operation(summary = "用户标记消息为已读")
     @PutMapping("/user/read")
-    public AjaxResult userMarkAsRead(@RequestParam(required = false) Long receiverId)
+    public AjaxResult userMarkAsRead(@RequestParam(required = false) Long receiverId,
+                                     @RequestParam(required = false) Long throughId)
     {
         Long userId = getUserId();
         String sessionId;
@@ -139,7 +140,7 @@ public class CustomerMessageController extends BaseController
         } else {
             sessionId = customerMessageService.generateSessionId(userId);
         }
-        int result = customerMessageService.markAsRead(sessionId, CustomerMessage.SENDER_TYPE_USER);
+        int result = customerMessageService.markAsRead(sessionId, CustomerMessage.SENDER_TYPE_USER, throughId);
         return success(result);
     }
 
@@ -198,7 +199,7 @@ public class CustomerMessageController extends BaseController
         String adminName = getUsername();
         
         CustomerMessage message = customerMessageService.sendMessageToUser(
-            sessionId, userId, adminName, content, CustomerMessage.MESSAGE_TYPE_TEXT);
+            sessionId, userId, adminName, content, CustomerMessage.MESSAGE_TYPE_TEXT, messageId(params.get("requestId")));
         return success(message);
     }
 
@@ -215,13 +216,13 @@ public class CustomerMessageController extends BaseController
     }
 
     @PutMapping("/admin/session/{sessionId}/handoff/{requestId}")
-    @Log(title = "人工客服受理", businessType = BusinessType.UPDATE, isSaveResponseData = false)
+    @Log(title = "人工客服受理", businessType = BusinessType.UPDATE, isSaveRequestData = false, isSaveResponseData = false)
     public AjaxResult updateHandoff(@PathVariable String sessionId, @PathVariable Long requestId,
                                     @RequestBody Map<String, String> body)
     {
         requirePlatformSupport();
         boolean changed = customerMessageService.transitionHandoff(sessionId, requestId, body.get("state"),
-                getUserId(), null);
+                getUserId(), null, body.get("resolution"), messageId(body.get("throughId")));
         return changed ? success() : AjaxResult.error(409, "受理状态已更新或请求已失效，请刷新后重试");
     }
 
@@ -257,14 +258,23 @@ public class CustomerMessageController extends BaseController
      */
     @Operation(summary = "平台客服标记会话消息为已读")
     @PutMapping("/admin/read/{sessionId}")
-    public AjaxResult adminMarkAsRead(@PathVariable String sessionId)
+    public AjaxResult adminMarkAsRead(@PathVariable String sessionId, @RequestParam(required = false) Long throughId)
     {
         requirePlatformSupport();
         if (!customerMessageService.isAdminSessionOwned(sessionId, null)) {
             return AjaxResult.error(403, "无权操作此客服会话");
         }
-        int result = customerMessageService.markAdminSessionAsRead(sessionId, null);
+        int result = customerMessageService.markAdminSessionAsRead(sessionId, null, throughId);
         return success(result);
+    }
+
+    private Long messageId(Object value) {
+        if (value == null) return null;
+        try {
+            return Long.valueOf(value.toString());
+        } catch (NumberFormatException e) {
+            throw new com.neuedu.common.exception.ServiceException("消息编号无效");
+        }
     }
 
     private void requirePlatformSupport() {

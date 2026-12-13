@@ -36,7 +36,8 @@ public interface ICustomerMessageService extends IService<CustomerMessage>
 
     Map<String, Object> getUserHandoff(Long userId, Long receiverId);
 
-    boolean transitionHandoff(String sessionId, Long requestId, String state, Long actorId, Long receiverScope);
+    boolean transitionHandoff(String sessionId, Long requestId, String state, Long actorId, Long receiverScope,
+                              String resolution, Long throughId);
 
     /**
      * 查询客服消息
@@ -125,8 +126,8 @@ public interface ICustomerMessageService extends IService<CustomerMessage>
      * @param messageType 消息类型
      * @return 消息对象
      */
-    CustomerMessage sendMessageToUser(String sessionId, Long adminId, String adminName, 
-                                       String content, Integer messageType);
+    CustomerMessage sendMessageToUser(String sessionId, Long adminId, String adminName,
+                                       String content, Integer messageType, Long requestId);
 
     /**
      * 获取用户的会话消息列表
@@ -204,10 +205,10 @@ public interface ICustomerMessageService extends IService<CustomerMessage>
      * @param receiverType 接收者类型（1-用户，2-商家）
      * @return 影响行数
      */
-    int markAsRead(String sessionId, Integer receiverType);
+    int markAsRead(String sessionId, Integer receiverType, Long throughId);
 
     /** 商家按会话归属标记为已读；adminId 为 null 时仅允许系统管理员调用 */
-    int markAdminSessionAsRead(String sessionId, Long adminId);
+    int markAdminSessionAsRead(String sessionId, Long adminId, Long throughId);
 
     /**
      * 生成会话ID

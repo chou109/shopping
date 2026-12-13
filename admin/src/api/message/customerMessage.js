@@ -1,7 +1,7 @@
 import request from '@/utils/request'
 
 /**
- * 商家端客服消息API
+ * 平台人工客服消息 API
  */
 
 // 获取会话列表
@@ -20,20 +20,20 @@ export function getSessionMessages(sessionId) {
   })
 }
 
-export function updateHandoff(sessionId, requestId, state) {
+export function updateHandoff(sessionId, requestId, state, throughId, resolution) {
   return request({
     url: `/system/customerMessage/admin/session/${encodeURIComponent(sessionId)}/handoff/${encodeURIComponent(requestId)}`,
     method: 'put',
-    data: { state }
+    data: { state, throughId, resolution }
   })
 }
 
 // 回复消息给用户
-export function replyMessage(sessionId, content, messageType = 1) {
+export function replyMessage(sessionId, content, messageType = 1, requestId) {
   return request({
     url: '/system/customerMessage/admin/reply',
     method: 'post',
-    data: { sessionId, content, messageType }
+    data: { sessionId, content, messageType, requestId }
   })
 }
 
@@ -46,10 +46,11 @@ export function getUnreadCount() {
 }
 
 // 标记会话消息为已读
-export function markAsRead(sessionId) {
+export function markAsRead(sessionId, throughId) {
   return request({
     url: `/system/customerMessage/admin/read/${sessionId}`,
-    method: 'put'
+    method: 'put',
+    params: { throughId }
   })
 }
 

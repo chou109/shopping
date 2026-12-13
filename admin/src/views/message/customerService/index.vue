@@ -39,7 +39,7 @@
             </div>
             <div class="last-message">{{ session.lastMessage || '暂无消息' }}</div>
             <el-tag v-if="session.handoff" size="small" :type="handoffTypes[session.handoff.state]">
-              {{ handoffLabels[session.handoff.state] }}
+              {{ sources[session.handoff.source] }} · {{ handoffLabels[session.handoff.state] }}
             </el-tag>
           </div>
         </button>
@@ -87,10 +87,11 @@
         </div>
 
         <div v-if="currentSession.handoff" class="handoff-actions">
-          <span role="status">逛逛转人工 · {{ handoffLabels[currentSession.handoff.state] }}</span>
+          <span role="status">{{ sources[currentSession.handoff.source] }} · {{ handoffLabels[currentSession.handoff.state] }}</span>
+          <span v-if="currentSession.handoff.acceptedBy">受理人 #{{ currentSession.handoff.acceptedBy }}</span>
           <el-button v-if="currentSession.handoff.state === 'pending'" type="primary" size="small"
             :loading="updatingHandoff" @click="changeHandoff('in_progress')">受理咨询</el-button>
-          <el-button v-if="currentSession.handoff.state === 'in_progress'" type="primary" size="small"
+          <el-button v-if="canReply" type="primary" size="small" :disabled="sending || loadingMessages || Boolean(messageError)"
             :loading="updatingHandoff" @click="changeHandoff('resolved')">标记已处理</el-button>
         </div>
 
@@ -141,7 +142,7 @@
         </div>
 
         <!-- 输入区域 -->
-        <div class="input-area">
+        <div v-if="canReply" class="input-area">
           <div class="quick-replies">
             <span class="quick-label">快捷回复：</span>
             <button v-for="(reply, index) in quickReplies" :key="index" type="button" class="quick-tag"
@@ -168,8 +169,9 @@
 </template>
 
 <script setup name="CustomerServiceAdmin">
-import { ref, onMounted, nextTick, onUnmounted } from 'vue'
-import { ElMessage } from 'element-plus'
+import { ref, computed, onMounted, nextTick, onUnmounted } from 'vue'
+import { ElMessage, ElMessageBox } from 'element-plus'
+import useUserStore from '@/store/modules/user'
 import { ChatLineRound, Refresh, User, ChatDotRound, Service } from '@element-plus/icons-vue'
 import {
   getSessionList,
@@ -189,6 +191,13 @@ const loadingSession = ref(false)
 const loadingMessages = ref(false)
 const sending = ref(false)
 const updatingHandoff = ref(false)
+const userStore = useUserStore()
+const sources = { direct: '直接咨询', order: '订单咨询', gogo: '逛逛转人工' }
+const canReply = computed(() => {
+  const session = currentSession.value
+  if (!session?.handoff) return Boolean(session && !session.sessionId.endsWith('_TO_1'))
+  return session.handoff.state === 'in_progress' && Number(session.handoff.acceptedBy) === Number(userStore.userId)
+})
 const handoffLabels = { pending: '待受理', in_progress: '处理中', resolved: '已处理' }
 const handoffTypes = { pending: 'warning', in_progress: 'primary', resolved: 'success' }
 const totalUnreadCount = ref(0)
@@ -247,14 +256,28 @@ const refreshSessions = () => {
 
 const changeHandoff = async state => {
   const session = currentSession.value
-  if (!session?.handoff || updatingHandoff.value) return
+  if (!session?.handoff || updatingHandoff.value || sending.value) return
+  const throughId = messageList.value.at(-1)?.id
+  let resolution
+  if (state === 'resolved') {
+    if (!canReply.value || !throughId) return
+    try {
+      const { value } = await ElMessageBox.prompt('处理结果会发送给买家，仅办结本次咨询。', '确认办结', {
+        inputType: 'textarea', inputPlaceholder: '填写处理结果', confirmButtonText: '发送并办结',
+        inputValidator: text => Boolean(text?.trim() && text.trim().length <= 500) || '请填写 1 至 500 字的处理结果'
+      })
+      resolution = value.trim()
+    } catch { return }
+  }
   updatingHandoff.value = true
   try {
-    await updateHandoff(session.sessionId, session.handoff.requestId, state)
+    await updateHandoff(session.sessionId, session.handoff.requestId, state, throughId, resolution)
+    if (state === 'resolved') inputMessage.value = ''
   } catch {
     // The request interceptor shows the error, then the list reloads the current state.
   } finally {
     await loadSessions(true)
+    if (currentSession.value?.sessionId === session.sessionId) await loadMessages(session.sessionId)
     updatingHandoff.value = false
   }
 }
@@ -270,7 +293,7 @@ const selectSession = async (session) => {
   // 标记为已读
   if (loaded && componentActive && currentSession.value?.sessionId === session.sessionId && session.unreadCount > 0) {
     try {
-      await markAsRead(session.sessionId)
+      await markAsRead(session.sessionId, messageList.value.at(-1)?.id)
       if (!componentActive || currentSession.value?.sessionId !== session.sessionId) return
       session.unreadCount = 0
       totalUnreadCount.value = sessionList.value.reduce((sum, s) => sum + (s.unreadCount || 0), 0)
@@ -310,14 +333,14 @@ const loadMessages = async (sessionId) => {
 
 // 发送回复
 const sendReply = async () => {
-  if (!inputMessage.value.trim() || !currentSession.value || sending.value || loadingMessages.value) return
+  if (!inputMessage.value.trim() || !canReply.value || sending.value || loadingMessages.value || updatingHandoff.value) return
 
   const content = inputMessage.value.trim()
   const sessionId = currentSession.value.sessionId
   sending.value = true
 
   try {
-    const response = await replyMessage(sessionId, content, 1)
+    const response = await replyMessage(sessionId, content, 1, currentSession.value.handoff?.requestId)
     if (response.code === 200) {
       if (currentSession.value?.sessionId === sessionId && inputMessage.value === content) inputMessage.value = ''
       if (currentSession.value?.sessionId === sessionId) {
@@ -442,7 +465,7 @@ const startRefresh = () => {
             }
             const session = sessionList.value.find(item => item.sessionId === sessionId)
             if (session?.unreadCount > 0) {
-              await markAsRead(sessionId)
+              await markAsRead(sessionId, newMessages.at(-1)?.id)
               if (!componentActive || currentSession.value?.sessionId !== sessionId) return
               session.unreadCount = 0
               totalUnreadCount.value = sessionList.value.reduce((sum, item) => sum + (item.unreadCount || 0), 0)

@@ -29,12 +29,16 @@ public interface CustomerMessageMapper extends BaseMapper<CustomerMessage>
     int resolveShopSession(@Param("shopId") Long shopId, @Param("sessionId") String sessionId,
                            @Param("messageId") Long messageId);
 
-    int openHandoff(@Param("sessionId") String sessionId, @Param("messageId") Long messageId);
+    int openHandoff(@Param("sessionId") String sessionId, @Param("messageId") Long messageId,
+                    @Param("source") String source);
+
+    Long lockHandoffOwner(@Param("sessionId") String sessionId, @Param("requestId") Long requestId);
 
     List<Map<String, Object>> selectHandoffs(@Param("sessionIds") List<String> sessionIds);
 
     int transitionHandoff(@Param("sessionId") String sessionId, @Param("requestId") Long requestId,
-                          @Param("target") String target, @Param("actorId") Long actorId);
+                          @Param("target") String target, @Param("actorId") Long actorId,
+                          @Param("resolution") String resolution, @Param("throughId") Long throughId);
 
     /**
      * 查询客服消息
@@ -127,7 +131,7 @@ public interface CustomerMessageMapper extends BaseMapper<CustomerMessage>
      */
     int markAsRead(@Param("sessionId") String sessionId,
                    @Param("receiverType") Integer receiverType,
-                   @Param("adminId") Long adminId);
+                   @Param("adminId") Long adminId, @Param("throughId") Long throughId);
 
     /**
      * 标记单条消息为已读

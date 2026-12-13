@@ -5,9 +5,11 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
 <mapper namespace="com.neuedu.system.mapper.CustomerMessageMapper">
 
     <insert id="openHandoff">
-        insert into customer_handoff (session_id, request_message_id, state)
-        values (#{sessionId}, #{messageId}, 'pending')
+        insert into customer_handoff (session_id, request_message_id, state, source)
+        values (#{sessionId}, #{messageId}, 'pending', #{source})
         on duplicate key update
+            source = if(state = 'resolved', #{source}, source),
+            resolution = if(state = 'resolved', null, resolution),
             request_message_id = if(state = 'resolved', #{messageId}, request_message_id),
             requested_at = if(state = 'resolved', current_timestamp, requested_at),
             accepted_at = if(state = 'resolved', null, accepted_at),
@@ -19,11 +21,18 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
 
     <select id="selectHandoffs" resultType="java.util.HashMap">
         select session_id as sessionId, cast(request_message_id as char) as requestId,
-               state, requested_at as requestedAt, accepted_at as acceptedAt, resolved_at as resolvedAt
+               state, source, resolution, requested_at as requestedAt, accepted_at as acceptedAt, resolved_at as resolvedAt,
+               accepted_by as acceptedBy, resolved_by as resolvedBy
         from customer_handoff where session_id in
         <foreach collection="sessionIds" item="sessionId" open="(" separator="," close=")">
             #{sessionId}
         </foreach>
+    </select>
+
+    <select id="lockHandoffOwner" resultType="long">
+        select accepted_by from customer_handoff
+        where session_id = #{sessionId} and request_message_id = #{requestId} and state = 'in_progress'
+        for update
     </select>
 
     <update id="transitionHandoff">
@@ -34,8 +43,10 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
                 where state = 'pending'
             </when>
             <otherwise>
-                set state = 'resolved', resolved_at = current_timestamp, resolved_by = #{actorId}
-                where state = 'in_progress'
+                set state = 'resolved', resolved_at = current_timestamp, resolved_by = #{actorId}, resolution = #{resolution}
+                where state = 'in_progress' and accepted_by = #{actorId}
+                  and #{throughId} = (select max(id) from customer_message
+                    where session_id = #{sessionId} and shop_id is null and status = 1)
             </otherwise>
         </choose>
         and session_id = #{sessionId} and request_message_id = #{requestId}
@@ -335,6 +346,7 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
           AND shop_id IS NULL
           AND receiver_type = #{receiverType}
           AND is_read = 0
+        <if test="throughId != null">AND id &lt;= #{throughId}</if>
         <if test="receiverType != null and receiverType == 2 and adminId != null">
           AND receiver_id = #{adminId}
         </if>

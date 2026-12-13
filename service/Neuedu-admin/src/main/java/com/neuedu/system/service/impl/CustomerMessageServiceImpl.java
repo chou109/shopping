@@ -46,25 +46,29 @@ public class CustomerMessageServiceImpl extends ServiceImpl<CustomerMessageMappe
     @Override
     @Transactional
     public CustomerMessage sendHandoff(Long userId, String userName, String content) {
-        CustomerMessage message = sendMessageToAdmin(userId, userName, null, content,
-                CustomerMessage.MESSAGE_TYPE_TEXT, PLATFORM_SUPPORT_ID);
+        return startConsultation(newBuyerMessage(userId, userName, null, requireText(content),
+                CustomerMessage.MESSAGE_TYPE_TEXT, PLATFORM_SUPPORT_ID), "gogo");
+    }
+
+    private CustomerMessage startConsultation(CustomerMessage message, String source) {
+        customerMessageMapper.insertCustomerMessage(message);
         try {
-            customerMessageMapper.openHandoff(message.getSessionId(), message.getId());
+            customerMessageMapper.openHandoff(message.getSessionId(), message.getId(), source);
         } catch (BadSqlGrammarException ex) {
             if (!missingHandoffTable(ex)) throw ex;
-            throw new ServiceException("人工受理暂未启用，请重试或发送普通客服消息");
+            throw new ServiceException("平台人工受理暂未启用，请稍后重试");
         }
         return message;
     }
 
     @Override
+    @Transactional
     public CustomerMessage sendPlatformOrderMessage(Long userId, String userName, String content, String orderNo) {
         OrderInfo order = requireBuyerOrder(userId, orderNo);
         CustomerMessage message = newBuyerMessage(userId, userName, null, requireText(content),
                 CustomerMessage.MESSAGE_TYPE_TEXT, PLATFORM_SUPPORT_ID);
         attachOrder(message, order);
-        customerMessageMapper.insertCustomerMessage(message);
-        return message;
+        return startConsultation(message, "order");
     }
 
     @Override
@@ -197,19 +201,38 @@ public class CustomerMessageServiceImpl extends ServiceImpl<CustomerMessageMappe
     public Map<String, Object> getUserHandoff(Long userId, Long receiverId) {
         if (!PLATFORM_SUPPORT_ID.equals(receiverId)) return null;
         String sessionId = generateSessionId(userId) + "_TO_" + PLATFORM_SUPPORT_ID;
-        return selectHandoffs(Collections.singletonList(sessionId)).get(sessionId);
+        return buyerHandoff(selectHandoffs(Collections.singletonList(sessionId)).get(sessionId));
+    }
+
+    private Map<String, Object> buyerHandoff(Map<String, Object> handoff) {
+        if (handoff != null) {
+            handoff.remove("acceptedBy");
+            handoff.remove("resolvedBy");
+        }
+        return handoff;
     }
 
     @Override
-    public boolean transitionHandoff(String sessionId, Long requestId, String state, Long actorId, Long receiverScope) {
+    @Transactional
+    public boolean transitionHandoff(String sessionId, Long requestId, String state, Long actorId, Long receiverScope,
+                                     String resolution, Long throughId) {
         if (!isAdminSessionOwned(sessionId, receiverScope)) {
             throw new AccessDeniedException("无权操作此客服会话");
         }
         if (!"in_progress".equals(state) && !"resolved".equals(state)) {
             throw new ServiceException("无效的受理状态");
         }
+        boolean resolving = "resolved".equals(state);
+        String result = resolving ? requireText(resolution) : null;
+        if (resolving && throughId == null) throw new ServiceException("请核对最新消息后再办结");
         try {
-            return customerMessageMapper.transitionHandoff(sessionId, requestId, state, actorId) == 1;
+            int changed = customerMessageMapper.transitionHandoff(sessionId, requestId, state, actorId, result, throughId);
+            if (changed == 1 && resolving) {
+                CustomerMessage receipt = newReply(sessionId, extractUserIdFromSession(sessionId), actorId,
+                        "平台客服", "处理结果 · " + result, CustomerMessage.MESSAGE_TYPE_TEXT);
+                customerMessageMapper.insertCustomerMessage(receipt);
+            }
+            return changed == 1;
         } catch (BadSqlGrammarException ex) {
             if (!missingHandoffTable(ex)) throw ex;
             return false;
@@ -324,9 +347,11 @@ public class CustomerMessageServiceImpl extends ServiceImpl<CustomerMessageMappe
      * 用户发送消息给指定店铺主人
      */
     @Override
+    @Transactional
     public CustomerMessage sendMessageToAdmin(Long userId, String userName, String userAvatar,
                                                String content, Integer messageType, Long receiverId) {
         CustomerMessage message = newBuyerMessage(userId, userName, userAvatar, content, messageType, receiverId);
+        if (PLATFORM_SUPPORT_ID.equals(receiverId)) return startConsultation(message, "direct");
         customerMessageMapper.insertCustomerMessage(message);
         return message;
     }
@@ -359,8 +384,13 @@ public class CustomerMessageServiceImpl extends ServiceImpl<CustomerMessageMappe
      * 商家回复消息给用户
      */
     @Override
+    @Transactional
     public CustomerMessage sendMessageToUser(String sessionId, Long adminId, String adminName,
-                                              String content, Integer messageType) {
+                                              String content, Integer messageType, Long requestId) {
+        if (sessionId.endsWith("_TO_" + PLATFORM_SUPPORT_ID)
+                && (requestId == null || !adminId.equals(customerMessageMapper.lockHandoffOwner(sessionId, requestId)))) {
+            throw new ServiceException("请先受理当前咨询，已办结或其他客服受理的咨询不能回复");
+        }
         Long userId = extractUserIdFromSession(sessionId);
         CustomerMessage message = newReply(sessionId, userId, adminId, adminName, content, messageType);
         customerMessageMapper.insertCustomerMessage(message);
@@ -433,7 +463,15 @@ public class CustomerMessageServiceImpl extends ServiceImpl<CustomerMessageMappe
      */
     @Override
     public List<Map<String, Object>> getUserSessionList(Long userId) {
-        return customerMessageMapper.selectUserSessionList(userId);
+        List<Map<String, Object>> sessions = customerMessageMapper.selectUserSessionList(userId);
+        String platform = generateSessionId(userId) + "_TO_" + PLATFORM_SUPPORT_ID;
+        for (Map<String, Object> session : sessions) {
+            if (platform.equals(session.get("sessionId"))) {
+                Map<String, Object> handoff = getUserHandoff(userId, PLATFORM_SUPPORT_ID);
+                if (handoff != null) session.put("handoff", handoff);
+            }
+        }
+        return sessions;
     }
 
     /**
@@ -482,14 +520,14 @@ public class CustomerMessageServiceImpl extends ServiceImpl<CustomerMessageMappe
      * 标记会话消息为已读
      */
     @Override
-    public int markAsRead(String sessionId, Integer receiverType) {
-        return customerMessageMapper.markAsRead(sessionId, receiverType, null);
+    public int markAsRead(String sessionId, Integer receiverType, Long throughId) {
+        return customerMessageMapper.markAsRead(sessionId, receiverType, null, throughId);
     }
 
     @Override
-    public int markAdminSessionAsRead(String sessionId, Long adminId) {
+    public int markAdminSessionAsRead(String sessionId, Long adminId, Long throughId) {
         if (adminId != null && !isAdminSessionOwned(sessionId, adminId)) return 0;
-        return customerMessageMapper.markAsRead(sessionId, CustomerMessage.SENDER_TYPE_ADMIN, adminId);
+        return customerMessageMapper.markAsRead(sessionId, CustomerMessage.SENDER_TYPE_ADMIN, adminId, throughId);
     }
 
     /**

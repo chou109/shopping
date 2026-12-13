@@ -16,6 +16,7 @@
       </p>
       <p v-else-if="gogoHandoffStatus" class="handoff-status" :class="`is-${gogoHandoffStatus}`" role="status">
         {{ handoffLabels[gogoHandoffStatus] }}
+        <template v-if="gogoHandoffStatus === 'resolved'"> 再次发送可发起新咨询。</template>
       </p>
       <div ref="messageListRef" class="support-thread" @scroll.passive="trackScroll">
         <div class="support-body">
@@ -212,7 +213,8 @@ function loadConversation(shop, receiver) {
 
 function markConversationRead(shop, receiver) {
   if (!messages.value.length) return
-  return shop ? markShopConversationRead(shop, messages.value.at(-1).id) : markAsRead(receiver)
+  const throughId = messages.value.at(-1).id
+  return shop ? markShopConversationRead(shop, throughId) : markAsRead(receiver, throughId)
 }
 
 function updateConversationInfo(response, list) {
@@ -327,7 +329,7 @@ const sendMessage = async () => {
       } else if (!response.data) {
         await loadMessages()
       }
-      if (handoff && response.data) await loadMessages()
+      if (!requestShopId && response.data) await loadMessages()
     } else {
       // 发送失败，移除临时消息
       messages.value = messages.value.filter(m => m.id !== tempMessage.id)
