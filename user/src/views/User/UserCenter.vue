@@ -34,7 +34,7 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted, watch, provide } from 'vue'
+import { ref, computed, onMounted, onBeforeUnmount, watch, provide } from 'vue'
 import { useStore } from 'vuex'
 import { User, List, ShoppingCart, Clock, Shop, Star, ChatDotRound, Top, Message } from '@element-plus/icons-vue'
 import { DEFAULT_AVATAR_IMAGE } from '@/utils/image'
@@ -82,14 +82,18 @@ function scrollToTop() {
   contentRef.value?.scrollTo({ top: 0, behavior: reduce ? 'instant' : 'smooth' })
 }
 
-function revealSection() {
-  contentRef.value.scrollTop = 0
-  showBackTop.value = false
-  navigation.value.querySelector('[aria-current="page"]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+function revealLink() {
+  navigation.value?.querySelector('[aria-current="page"]')?.scrollIntoView({ block: 'nearest', inline: 'center' })
 }
 
-onMounted(revealSection)
-watch(activeNav, revealSection, { flush: 'post' })
+const resizeObserver = new ResizeObserver(revealLink)
+onMounted(() => resizeObserver.observe(navigation.value))
+onBeforeUnmount(() => resizeObserver.disconnect())
+watch(activeNav, () => {
+  contentRef.value.scrollTop = 0
+  showBackTop.value = false
+  revealLink()
+}, { flush: 'post' })
 </script>
 
 <style scoped>
@@ -120,6 +124,7 @@ watch(activeNav, revealSection, { flush: 'post' })
 .sidebar-nav a[aria-current] { font-weight: 650; color: var(--shop-accent-strong); background: var(--shop-accent-soft); }
 .user-content { align-self: stretch; min-width: 0; min-height: 0; overflow-y: auto; overscroll-behavior: contain; container-type: inline-size; }
 .user-content > :first-child { animation: var(--shop-enter); }
+.user-content :deep(.collection-summary) { color: var(--shop-muted); margin-bottom: 14px; }
 .back-to-top {
   position: absolute; right: 14px; bottom: calc(30px + var(--market-nav)); z-index: 5; display: grid; place-items: center;
   width: 40px; height: 40px; border-radius: 50%; border: 1px solid var(--shop-line); box-shadow: var(--shop-shadow);

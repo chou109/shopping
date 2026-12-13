@@ -1,8 +1,8 @@
 <template>
   <div class="favorite-products">
     <!-- 页面头部 -->
-    <div class="page-header">
-      <span class="count">共 {{ favoriteList.length }} 件商品</span>
+    <div class="collection-summary">
+      <span v-if="!loading && !loadError" class="count" role="status">共 {{ favoriteList.length }} 件商品</span>
     </div>
 
     <!-- 商品列表 -->
@@ -21,7 +21,7 @@
           <button type="button" class="product-card-open" :aria-label="`查看商品：${item.productName}`"
             @click="goProductDetail(item.targetId)">
             <div class="product-image">
-              <img :src="getProductImageUrl(item.productMainImage)" :alt="item.productName" @error="handleImageError" />
+              <img loading="lazy" :src="getProductImageUrl(item.productMainImage)" :alt="item.productName" @error="handleImageError" />
             </div>
             <div class="product-info">
               <div class="product-name">{{ item.productName }}</div>
@@ -34,12 +34,12 @@
               </div>
             </div>
           </button>
-          <button type="button" class="favorite-btn" :aria-label="`取消收藏：${item.productName}`"
+          <button type="button" class="favorite-btn" title="取消收藏" :aria-label="`取消收藏：${item.productName}`"
             :disabled="removingFavoriteIds.has(item.favoriteId)"
             :aria-busy="removingFavoriteIds.has(item.favoriteId)"
             @click="handleRemoveFavorite(item)">
               <el-icon>
-                <Star />
+                <StarFilled />
               </el-icon>
           </button>
         </article>
@@ -50,14 +50,16 @@
 
 <script setup>
 import { ref, onMounted, onBeforeUnmount } from 'vue'
+import { useListReturn } from '@/composables/useListReturn.mjs'
 import { useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { Star } from '@element-plus/icons-vue'
+import { StarFilled } from '@element-plus/icons-vue'
 import { getMyProductFavorites, removeFavorite } from '@/api/system/favorite'
 import { getProductImageUrl, handleImageError } from '@/utils/image'
 import { formatProductPrice } from '@/utils/productDetail.mjs'
 
 const router = useRouter()
+const { restoreScroll } = useListReturn()
 
 // 响应式数据
 const loading = ref(false)
@@ -138,8 +140,9 @@ const goShopping = () => {
   router.push('/index')
 }
 
-onMounted(() => {
-  loadFavorites()
+onMounted(async () => {
+  await loadFavorites()
+  await restoreScroll()
 })
 
 onBeforeUnmount(() => {
@@ -148,165 +151,36 @@ onBeforeUnmount(() => {
 </script>
 
 <style scoped>
-.favorite-products {
-  padding: 0;
-  min-height: 100%;
-}
-
-.page-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  background: white;
-  padding: 16px 20px;
-  border-radius: 8px;
-  margin-bottom: 16px;
-  position: sticky;
-  top: 70px;
-  z-index: 10;
-}
-
-.page-header h3 {
-  margin: 0;
-  font-size: 18px;
-  font-weight: 600;
-  color: #333;
-}
-
-.page-header .count {
-  font-size: 14px;
-  color: #999;
-}
-
-.products-container {
-  min-height: 400px;
-}
-
-.empty-state {
-  background: transparent;
-  padding: 60px 20px;
-  border-radius: 8px;
-  text-align: center;
-}
-
-.product-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
-  gap: 16px;
-}
-
+.product-grid { display: grid; gap: var(--market-gap); grid-template-columns: repeat(4,minmax(0,1fr)); }
 .product-card {
-  position: relative;
-  background: white;
-  border-radius: 8px;
-  overflow: hidden;
-  cursor: pointer;
-  transition: all 0.3s;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
+  position: relative; overflow: hidden; border: 1px solid var(--shop-line); border-radius: var(--shop-radius);
+  background: white; transition: box-shadow .2s, border-color .2s, transform .2s var(--shop-ease);
 }
-
-.product-card-open {
-  display: block;
-  width: 100%;
-  padding: 0;
-  border: 0;
-  background: transparent;
-  color: inherit;
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
+.product-card button { font: inherit; border: 0; cursor: pointer; }
+.product-card-open { display: flex; flex-direction: column; height: 100%; width: 100%; background: transparent; text-align: left; color: inherit; padding: 8px; }
+.product-card-open:focus-visible { outline-offset: -3px; }
+.product-image { overflow: hidden; width: 100%; aspect-ratio: 1; border-radius: 10px; background: var(--shop-page); }
+.product-image img { width: 100%; height: 100%; object-fit: contain; mix-blend-mode: multiply; padding: 8px; transition: transform .32s var(--shop-ease); }
+.product-info { display: flex; flex: 1; flex-direction: column; gap: 5px; width: 100%; padding: 12px 6px 6px; }
+.product-name { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font-weight: 600; overflow-wrap: anywhere; }
+.product-subtitle, .favorite-time { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--shop-muted); font-size: 12px; }
+.product-price { margin-top: auto; font-size: 20px; color: var(--shop-accent); font-weight: 700; overflow-wrap: anywhere; }
+.product-card .favorite-btn {
+  position: absolute; top: 12px; right: 12px; display: grid; place-items: center; width: 36px; height: 36px;
+  font-size: 21px; background: white; color: var(--shop-accent); border-radius: 50%; box-shadow: var(--shop-shadow);
 }
-
-.product-card-open:focus-visible,
-.favorite-btn:focus-visible {
-  outline: 3px solid var(--shop-accent-strong);
-  outline-offset: 3px;
-  z-index: 1;
+.favorite-btn:disabled { opacity: .5; }
+@media (hover:hover) {
+  .product-card:hover { border-color: var(--shop-accent-line); box-shadow: var(--shop-shadow); transform: translateY(-2px); }
+  .product-card-open:hover img { transform: scale(1.05); }
+  .favorite-btn:hover { color: var(--shop-muted); }
 }
-
-.product-card:hover {
-  transform: translateY(-4px);
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
-}
-
-.product-image {
-  position: relative;
-  width: 100%;
-  padding-top: 100%;
-  overflow: hidden;
-}
-
-.product-image img {
-  position: absolute;
-  top: 0;
-  left: 0;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
-
-.favorite-btn {
-  position: absolute;
-  top: 8px;
-  right: 8px;
-  width: 32px;
-  height: 32px;
-  background: rgba(255, 255, 255, 0.9);
-  border-radius: 50%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  cursor: pointer;
-  transition: all 0.3s;
-  border: 0;
-  padding: 0;
-}
-
-.favorite-btn .el-icon {
-  font-size: 18px;
-  color: var(--shop-accent);
-}
-
-.favorite-btn:hover {
-  background: #fff;
-  transform: scale(1.1);
-}
-
-.product-info {
-  padding: 12px;
-}
-
-.product-name {
-  font-size: 14px;
-  color: #333;
-  font-weight: 500;
-  margin-bottom: 4px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  min-height: 40px;
-}
-
-.product-subtitle {
-  font-size: 12px;
-  color: #999;
-  margin-bottom: 8px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.product-price .price {
-  color: var(--shop-accent);
-  font-size: 18px;
-  font-weight: 700;
-}
-
-.favorite-time {
-  font-size: 12px;
-  color: #bbb;
-  margin-top: 8px;
+@container (max-width: 820px) { .product-grid { grid-template-columns: repeat(3,minmax(0,1fr)); } }
+@container (max-width: 590px) {
+  .product-grid { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .product-card-open { padding: 5px; }
+  .product-info { padding: 10px 5px 5px; }
+  .product-price { font-size: 18px; }
+  .product-card .favorite-btn { right: 8px; top: 8px; }
 }
 </style>

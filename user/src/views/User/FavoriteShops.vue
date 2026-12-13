@@ -1,8 +1,8 @@
 <template>
   <div class="favorite-shops">
     <!-- 页面头部 -->
-    <div class="page-header">
-      <span class="count">共关注 {{ favoriteList.length }} 家店铺</span>
+    <div class="collection-summary">
+      <span v-if="!loading && !loadError" class="count" role="status">共关注 {{ favoriteList.length }} 家店铺</span>
     </div>
 
     <!-- 店铺列表 -->
@@ -21,7 +21,7 @@
           <router-link class="shop-card-link" :to="{ path: '/shop', query: { id: item.targetId } }"
             :aria-label="`查看店铺：${item.shopName || '未知店铺'}`">
             <div class="shop-logo">
-              <img :src="getShopLogoUrl(item.shopLogo)" :alt="item.shopName" @error="handleLogoError" />
+              <img loading="lazy" :src="getShopLogoUrl(item.shopLogo)" :alt="item.shopName" @error="handleLogoError" />
             </div>
             <div class="shop-info">
               <div class="shop-name">{{ item.shopName || '未知店铺' }}</div>
@@ -32,7 +32,7 @@
                   </el-icon>
                   {{ formatNumber(item.shopFollowers) }} 粉丝
                 </span>
-                <span class="rating" v-if="item.shopRating">
+                <span class="rating" v-if="item.shopRating != null">
                   <el-icon>
                     <Star />
                   </el-icon>
@@ -45,11 +45,11 @@
             </div>
           </router-link>
           <div class="shop-actions">
-            <el-button type="danger" size="small" plain :loading="removingFavoriteIds.has(item.favoriteId)"
+            <el-button plain :loading="removingFavoriteIds.has(item.favoriteId)"
               :disabled="removingFavoriteIds.has(item.favoriteId)" @click="handleRemoveFavorite(item)">
               取消关注
             </el-button>
-            <el-button type="primary" size="small" @click="goShopDetail(item.targetId)">
+            <el-button type="primary" @click="goShopDetail(item.targetId)">
               进入店铺
             </el-button>
           </div>
@@ -61,6 +61,7 @@
 
 <script setup>
 import { ref, onMounted, onBeforeUnmount } from 'vue'
+import { useListReturn } from '@/composables/useListReturn.mjs'
 import { useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { User, Star } from '@element-plus/icons-vue'
@@ -68,6 +69,7 @@ import { getMyShopFavorites, removeFavorite } from '@/api/system/favorite'
 import { DEFAULT_SHOP_IMAGE, getProductImageUrl, handleImageError } from '@/utils/image'
 
 const router = useRouter()
+const { restoreScroll } = useListReturn()
 
 // 响应式数据
 const loading = ref(false)
@@ -156,11 +158,12 @@ const goShopDetail = (shopId) => {
 
 // 去购物
 const goShopping = () => {
-  router.push('/index')
+  router.push('/search?type=shop')
 }
 
-onMounted(() => {
-  loadFavorites()
+onMounted(async () => {
+  await loadFavorites()
+  await restoreScroll()
 })
 
 onBeforeUnmount(() => {
@@ -169,162 +172,26 @@ onBeforeUnmount(() => {
 </script>
 
 <style scoped>
-.favorite-shops {
-  padding: 0;
-  min-height: 100%;
+.shop-list { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: var(--market-gap); }
+.shop-card { display: flex; flex-direction: column; gap: 18px; background: white; border: 1px solid var(--shop-line); border-radius: var(--shop-radius); padding: clamp(16px,2.3cqi,24px); transition: border-color .2s, box-shadow .2s; }
+.shop-card-link { display: flex; align-items: center; gap: 16px; min-width: 0; }
+.shop-logo { width: clamp(62px,9cqi,88px); aspect-ratio: 1; flex: none; border: 1px solid var(--shop-line); border-radius: 16px; overflow: hidden; }
+.shop-logo img { display: block; width: 100%; height: 100%; object-fit: contain; transition: transform .3s var(--shop-ease); }
+.shop-info { min-width: 0; overflow-wrap: anywhere; }
+.shop-name { font-size: 17px; color: var(--shop-ink); font-weight: 650; }
+.shop-meta, .shop-meta span, .shop-actions { display: flex; flex-wrap: wrap; align-items: center; }
+.shop-meta { margin: 6px 0; gap: 14px; font-size: 13px; }
+.shop-meta span { gap: 4px; }
+.rating { color: var(--shop-accent-strong); }
+.favorite-time { color: var(--shop-muted); font-size: 12px; }
+.shop-actions { margin-top: auto; gap: 10px; padding-top: 16px; border-top: 1px solid var(--shop-line); justify-content: flex-end; }
+.shop-actions .el-button { margin: 0; height: 38px; }
+@media (hover:hover) {
+  .shop-card:hover { border-color: var(--shop-accent-line); box-shadow: var(--shop-shadow); }
+  .shop-card-link:hover img { transform: scale(1.05); }
 }
-
-.page-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  background: white;
-  padding: 16px 20px;
-  border-radius: 8px;
-  margin-bottom: 16px;
-  position: sticky;
-  top: 70px;
-  z-index: 10;
-}
-
-.page-header h3 {
-  margin: 0;
-  font-size: 18px;
-  font-weight: 600;
-  color: #333;
-}
-
-.page-header .count {
-  font-size: 14px;
-  color: #999;
-}
-
-.shops-container {
-  min-height: 400px;
-}
-
-.empty-state {
-  background: transparent;
-  padding: 60px 20px;
-  border-radius: 8px;
-  text-align: center;
-}
-
-.shop-list {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-
-.shop-card {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-  background: white;
-  padding: 16px 20px;
-  border-radius: 8px;
-  transition: all 0.3s;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
-}
-
-.shop-card:hover {
-  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.1);
-}
-
-.shop-card-link {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-  flex: 1;
-  min-width: 0;
-  color: inherit;
-  text-decoration: none;
-  border-radius: 4px;
-}
-
-.shop-card-link:focus-visible {
-  outline: 3px solid var(--shop-accent-strong);
-  outline-offset: 4px;
-}
-
-.shop-logo {
-  width: 64px;
-  height: 64px;
-  border-radius: 8px;
-  overflow: hidden;
-  flex-shrink: 0;
-  background: #f5f5f5;
-}
-
-.shop-logo img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
-
-.shop-info {
-  flex: 1;
-  min-width: 0;
-}
-
-.shop-name {
-  font-size: 16px;
-  font-weight: 600;
-  color: #333;
-  margin-bottom: 8px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.shop-meta {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-  margin-bottom: 4px;
-}
-
-.shop-meta span {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  font-size: 13px;
-  color: #666;
-}
-
-.shop-meta .el-icon {
-  font-size: 14px;
-}
-
-.shop-meta .rating {
-  color: #ff9500;
-}
-
-.favorite-time {
-  font-size: 12px;
-  color: #bbb;
-}
-
-.shop-actions {
-  display: flex;
-  gap: 8px;
-  flex-shrink: 0;
-}
-
-@media (max-width: 600px) {
-  .shop-card {
-    flex-wrap: wrap;
-    gap: 12px;
-    padding: 14px;
-  }
-
-  .shop-card-link {
-    flex: 1 1 100%;
-  }
-
-  .shop-actions {
-    width: 100%;
-    justify-content: flex-end;
-  }
+@container (max-width: 680px) {
+  .shop-list { grid-template-columns: 100%; }
+  .shop-actions .el-button { flex: 1; }
 }
 </style>

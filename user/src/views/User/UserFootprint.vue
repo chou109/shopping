@@ -1,32 +1,18 @@
 <template>
   <div class="user-footprint">
-    <!-- 页面标题和操作 -->
-    <div class="page-header">
-      <div class="page-actions">
-        <el-button type="danger" plain :disabled="!footprints || footprints.length === 0 || clearingFootprints || loading || loadingMore || deletingFootprintIds.size > 0" :loading="clearingFootprints" @click="handleClearAll">
-          清空全部足迹
-        </el-button>
-      </div>
-    </div>
-
-    <!-- 分类筛选选项卡 -->
     <div class="filter-tabs">
-      <el-radio-group v-model="activeFilter" @change="handleFilterChange">
+      <el-radio-group v-model="activeFilter" aria-label="足迹类型" @change="handleFilterChange">
         <el-radio-button value="all">全部</el-radio-button>
         <el-radio-button value="shop">店铺</el-radio-button>
         <el-radio-button value="product">商品</el-radio-button>
       </el-radio-group>
-
-      <!-- 统计信息 -->
-      <div class="filter-stats">
-        <span class="stat-item">共 {{ totalCount }} 条记录</span>
-        <span class="stat-item" v-if="activeFilter === 'shop'">店铺: {{ totalCount }} 个</span>
-        <span class="stat-item" v-if="activeFilter === 'product'">商品: {{ totalCount }} 个</span>
-      </div>
+      <span v-if="!loading && !loadError" class="filter-stats" role="status">共 {{ totalCount }} 条记录</span>
+      <el-button type="danger" link :disabled="!footprints.length || clearingFootprints || loading || loadingMore || deletingFootprintIds.size > 0"
+        :loading="clearingFootprints" @click="handleClearAll">清空全部足迹</el-button>
     </div>
 
     <!-- 足迹列表 -->
-    <div class="footprint-list" ref="footprintListRef" v-loading="loading">
+    <div class="footprint-list" v-loading="loading">
       <el-alert v-if="loadError && !loadMoreError" :title="loadError" type="error" :closable="false" show-icon>
         <template #default><el-button link type="primary" :disabled="loading" @click="loadFootprints(true)">重试</el-button></template>
       </el-alert>
@@ -46,7 +32,7 @@
                 <div class="item-image" role="button" tabindex="0" :aria-label="`查看足迹：${item.targetName || '商品或店铺'}`"
                   @click="handleItemClick(item)" @keydown.enter.prevent="handleItemClick(item)"
                   @keydown.space.prevent="handleItemClick(item)">
-                  <img :src="getProductImageUrl(item.targetImage)" :alt="item.targetName || '浏览记录图片'" @error="handleImageError">
+                  <img loading="lazy" :src="getProductImageUrl(item.targetImage)" :alt="item.targetName || '浏览记录图片'" @error="handleImageError">
                   <!-- 类型标签 -->
                   <div class="type-badge" :class="getTypeBadgeClass(item.targetType)">
                     {{ getTypeText(item.targetType) }}
@@ -66,23 +52,22 @@
                     ¥{{ formatPrice(item.price) }}
                   </div>
                   <div v-if="item.targetType === 2" class="shop-info">
-                    <span class="shop-tag">店铺</span>
-                    <span class="follower-count" v-if="item.followerCount">粉丝: {{ item.followerCount }}</span>
+                      <span class="follower-count" v-if="item.followerCount">{{ item.followerCount }} 人关注</span>
                   </div>
                 </div>
 
                 <!-- 操作区域 -->
                 <div class="item-actions">
-                  <el-button type="danger" text size="small" :loading="deletingFootprintIds.has(item.id)"
+                  <el-button text :loading="deletingFootprintIds.has(item.id)"
                     :disabled="deletingFootprintIds.has(item.id)" @click="handleDelete(item.id)">
                     删除
                   </el-button>
-                  <el-button v-if="item.targetType === 1" type="primary" text size="small"
+                  <el-button v-if="item.targetType === 1" type="primary" plain
                     :loading="cartActionIds.has(item.id)" :disabled="cartActionIds.has(item.id)"
                     @click="handleAddToCart(item)">
                     加入购物车
                   </el-button>
-                  <el-button v-if="item.targetType === 2" type="primary" text size="small"
+                  <el-button v-if="item.targetType === 2" type="primary" plain
                     :loading="followActionIds.has(item.id)" :disabled="followActionIds.has(item.id)"
                     @click="handleFollowShop(item)">
                     关注店铺
@@ -98,18 +83,18 @@
       </div>
 
       <!-- 空状态 -->
-      <div v-else-if="!loadError" class="empty-state">
+      <div v-else-if="!loading && !loadError" class="empty-state">
         <el-empty :description="getEmptyDescription()">
           <el-button type="primary" @click="handleEmptyAction">
             {{ getEmptyButtonText() }}
           </el-button>
         </el-empty>
       </div>
-      
+
       <!-- 加载更多提示 -->
       <div v-if="hasMore && displayedFootprints.length > 0" class="load-more-tip">
         <span v-if="loadingMore">加载中...</span>
-        <span v-else>下滑加载更多</span>
+        <el-button v-else-if="!loadMoreError" link type="primary" @click="loadMore">加载更多足迹</el-button>
       </div>
       <div v-if="!hasMore && displayedFootprints.length > 0" class="no-more-tip">
         已加载全部
@@ -123,7 +108,8 @@
 </template>
 
 <script setup>
-import { ref, onMounted, computed, watch, onUnmounted, inject, nextTick } from 'vue'
+import { ref, onMounted, computed, onBeforeUnmount } from 'vue'
+import { useListReturn } from '@/composables/useListReturn.mjs'
 import { useRouter } from 'vue-router'
 import { useStore } from 'vuex'
 import { ElMessage, ElMessageBox } from 'element-plus'
@@ -143,26 +129,18 @@ const deletingFootprintIds = ref(new Set())
 const cartActionIds = ref(new Set())
 const followActionIds = ref(new Set())
 const clearingFootprints = ref(false)
-const activeFilter = ref('all') // 当前激活的筛选类型：all, shop, product
+const { saved, restoreScroll, container: scrollContainer } = useListReturn(() => ({
+  filter: activeFilter.value,
+  nextPage: pageNum.value
+}))
+const activeFilter = ref(saved?.filter || 'all')
 
 // 懒加载相关
-const footprintListRef = ref(null)
 const pageSize = 10
 const loadingMore = ref(false)
 const pageNum = ref(1)
 const totalCount = ref(0)
 let footprintRequestId = 0
-
-// 注入父组件的滚动容器引用
-const scrollContainer = inject('scrollContainer', null)
-
-// 处理商品点击
-const handleProductClick = (productId) => {
-  router.push({
-    path: '/product/detail',
-    query: { id: productId }
-  })
-}
 
 // 处理足迹项点击
 const handleItemClick = (item) => {
@@ -203,11 +181,11 @@ const loadMore = () => {
 // 滚动加载更多（监听父容器 .user-content 的滚动事件）
 const handleScroll = () => {
   if (!scrollContainer || !scrollContainer.value) return
-  
+
   const { scrollTop, scrollHeight, clientHeight } = scrollContainer.value
-  
+
   // 距离底部 200px 时加载更多
-  if (scrollHeight - scrollTop - clientHeight < 200 && hasMore.value && !loadingMore.value) {
+  if (scrollHeight - scrollTop - clientHeight < 200 && !loadMoreError.value) {
     loadMore()
   }
 }
@@ -243,8 +221,8 @@ const groupedFootprints = computed(() => {
 })
 
 // 处理筛选变化
-const handleFilterChange = (filterType) => {
-  activeFilter.value = filterType
+const handleFilterChange = () => {
+  scrollContainer.value.scrollTop = 0
   loadFootprints(true)
 }
 
@@ -281,7 +259,7 @@ const getEmptyButtonText = () => {
 // 空状态按钮动作
 const handleEmptyAction = () => {
   if (activeFilter.value === 'shop') {
-    router.push('/shops')
+    router.push('/search?type=shop')
   } else if (activeFilter.value === 'product') {
     router.push('/products')
   } else {
@@ -420,6 +398,7 @@ const loadFootprints = async (reset = true) => {
       footprints.value = reset ? rows : footprints.value.concat(rows)
       totalCount.value = Number(response.total) || 0
       pageNum.value += 1
+      return rows.length > 0
     } else {
       loadMoreError.value = !reset
       loadError.value = response.msg || '足迹数据格式异常，请重试'
@@ -503,353 +482,63 @@ const handleClearAll = async () => {
   }
 }
 
-onMounted(() => {
-  loadFootprints()
-  // 使用 nextTick 等待父容器准备完毕
-  nextTick(() => {
-    if (scrollContainer && scrollContainer.value) {
-      scrollContainer.value.addEventListener('scroll', handleScroll)
-    }
-  })
+onMounted(async () => {
+  scrollContainer.value.addEventListener('scroll', handleScroll)
+  if (!await loadFootprints()) return
+  // 返回深层记录时先补齐原页，防止滚动位置被首屏高度截断。
+  while (saved?.filter === activeFilter.value && pageNum.value < saved.nextPage && hasMore.value) {
+    if (!await loadFootprints(false)) return
+  }
+  if (saved?.filter === activeFilter.value) await restoreScroll()
 })
 
-onUnmounted(() => {
+onBeforeUnmount(() => {
   footprintRequestId++
-  if (scrollContainer && scrollContainer.value) {
-    scrollContainer.value.removeEventListener('scroll', handleScroll)
-  }
+  scrollContainer.value?.removeEventListener('scroll', handleScroll)
 })
 </script>
 
 <style scoped>
-.user-footprint {
-  padding: 0;
-  background: transparent;
-}
-
-.page-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-bottom: 20px;
-  padding: 15px 0;
-  border-bottom: 1px solid #f0f0f0;
-  position: sticky;
-  top: 70px;
-  background: white;
-  z-index: 10;
-}
-
-/* 筛选选项卡样式 */
-.filter-tabs {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-bottom: 20px;
-  padding: 15px;
-  background: white;
-  border-radius: 8px;
-  position: sticky;
-  top: 130px;
-  z-index: 9;
-}
-
-.filter-stats {
-  display: flex;
-  gap: 20px;
-  font-size: 14px;
-  color: #666;
-}
-
-.stat-item {
-  padding: 4px 8px;
-  background: transparent;
-  border-radius: 4px;
-  border: 1px solid #e0e0e0;
-}
-
-.footprint-list {
-  min-height: 400px;
-}
-
-.footprint-container {
-  max-width: 100%;
-}
-
-/* 加载更多提示 */
-.load-more-tip,
-.no-more-tip {
-  text-align: center;
-  padding: 20px;
-  color: #999;
-  font-size: 14px;
-}
-
-.load-more-tip {
-  color: var(--shop-accent);
-}
-
-.footprint-group {
-  margin-bottom: 30px;
-}
-
-.group-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-bottom: 15px;
-  padding: 0 10px;
-}
-
-.group-date {
-  font-size: 16px;
-  font-weight: 600;
-  color: #333;
-  border-left: 3px solid var(--shop-accent);
-  padding-left: 10px;
-}
-
-.group-count {
-  font-size: 14px;
-  color: #999;
-}
-
-.footprint-items {
-  background: transparent;
-  border-radius: 8px;
-  padding: 15px;
-}
-
+.filter-tabs, .group-header, .item-meta, .item-actions { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+.filter-tabs { border-radius: 14px; padding: 14px 18px; background: white; border: 1px solid var(--shop-line); }
+.filter-tabs .el-button { margin-left: auto; min-height: 36px; }
+.filter-tabs :deep(.el-radio-button__inner) { padding: 10px 18px; }
+.filter-stats, .group-count, .item-meta, .shop-info, .load-more-tip, .no-more-tip { color: var(--shop-muted); font-size: 13px; }
+.footprint-list { min-height: 160px; }
+.group-header { margin: 22px 0 12px; }
+.group-date { font-size: 17px; font-weight: 650; }
+.footprint-items { display: grid; gap: 10px; }
 .footprint-item {
-  display: flex;
-  align-items: center;
-  padding: 15px;
-  background: transparent;
-  border-radius: 6px;
-  margin-bottom: 10px;
-  transition: all 0.3s ease;
-  border-left: 4px solid transparent;
+  display: grid; grid-template-columns: 94px minmax(0,1fr) auto; gap: 18px; align-items: center;
+  padding: 14px; background: white; border: 1px solid var(--shop-line); border-radius: var(--shop-radius);
+  transition: border-color .2s, box-shadow .2s;
 }
-
-.footprint-item:hover {
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
-  transform: translateY(-1px);
-}
-
-.footprint-item:last-child {
-  margin-bottom: 0;
-}
-
-/* 商品和店铺的不同样式 */
-.product-item {
-  border-left-color: var(--shop-accent);
-}
-
-.shop-item {
-  border-left-color: #67c23a;
-}
-
-.item-image {
-  width: 80px;
-  height: 80px;
-  border-radius: 4px;
-  overflow: hidden;
-  margin-right: 15px;
-  flex-shrink: 0;
-  cursor: pointer;
-  position: relative;
-}
-
-.item-image img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  transition: transform 0.3s ease;
-}
-
-.item-image:hover img {
-  transform: scale(1.05);
-}
-
-/* 类型徽章 */
-.type-badge {
-  position: absolute;
-  top: 5px;
-  right: 5px;
-  padding: 2px 6px;
-  border-radius: 3px;
-  font-size: 10px;
-  color: white;
-  font-weight: bold;
-}
-
-.product-badge {
-  background: var(--shop-accent-strong);
-}
-
-.shop-badge {
-  background: rgba(103, 194, 58, 0.9);
-}
-
-.activity-badge {
-  background: rgba(255, 153, 0, 0.9);
-}
-
-.default-badge {
-  background: rgba(102, 102, 102, 0.9);
-}
-
-.item-info {
-  flex: 1;
-  min-width: 0;
-}
-
+.item-image { position: relative; background: var(--shop-page); border-radius: 10px; aspect-ratio: 1; overflow: hidden; cursor: pointer; }
+.item-image img { width: 100%; height: 100%; object-fit: contain; mix-blend-mode: multiply; padding: 6px; transition: transform .28s var(--shop-ease); }
+.type-badge { position: absolute; left: 0; bottom: 0; padding: 2px 8px; font-size: 11px; background: #343740e6; color: white; border-top-right-radius: 9px; }
+.shop-badge { background: #146553; }
 .item-title {
-  display: block;
-  padding: 0;
-  border: 0;
-  background: none;
-  text-align: left;
-  font: inherit;
-  margin: 0 0 8px 0;
-  font-size: 16px;
-  color: #333;
-  cursor: pointer;
-  transition: color 0.3s ease;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere;
+  text-align: left; font: 600 15px/1.55 var(--shop-font); cursor: pointer; padding: 0; background: none; color: var(--shop-ink); border: 0;
 }
-
-.item-title:hover {
-  color: var(--shop-accent);
+.item-meta { margin: 6px 0; }
+.item-price { font-size: 18px; color: var(--shop-accent); font-weight: 700; }
+.item-actions .el-button { margin-left: 0; min-height: 38px; }
+.load-more-tip, .no-more-tip { padding: 18px; text-align: center; }
+@media (hover:hover) {
+  .footprint-item:hover { border-color: var(--shop-accent-line); box-shadow: var(--shop-shadow); }
+  .item-image:hover img { transform: scale(1.05); }
+  .item-title:hover { color: var(--shop-accent); }
 }
-
-.item-title:focus-visible {
-  outline: 2px solid var(--shop-accent);
-  outline-offset: 3px;
-  border-radius: 2px;
-}
-
-.item-meta {
-  display: flex;
-  align-items: center;
-  gap: 15px;
-  margin-bottom: 8px;
-  font-size: 12px;
-  color: #999;
-}
-
-.item-price {
-  font-size: 16px;
-  color: var(--shop-accent);
-  font-weight: 600;
-  margin-top: 5px;
-}
-
-.shop-info {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  margin-top: 5px;
-}
-
-.shop-tag {
-  background: #67c23a;
-  color: white;
-  padding: 2px 6px;
-  border-radius: 3px;
-  font-size: 12px;
-}
-
-.follower-count {
-  font-size: 12px;
-  color: #666;
-}
-
-.item-actions {
-  flex-shrink: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 5px;
-}
-
-.empty-state {
-  padding: 60px 0;
-  text-align: center;
-}
-
-.no-data {
-  text-align: center;
-  padding: 40px;
-  color: #999;
-}
-
-/* 响应式设计 */
-@media (max-width: 768px) {
-  .page-header {
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 15px;
-  }
-
-  .filter-tabs {
-    flex-direction: column;
-    gap: 15px;
-    align-items: flex-start;
-  }
-
-  .filter-stats {
-    align-self: stretch;
-    justify-content: space-between;
-  }
-
-  .footprint-item {
-    flex-direction: column;
-    align-items: flex-start;
-    text-align: left;
-  }
-
-  .item-image {
-    width: 100%;
-    height: 150px;
-    margin-right: 0;
-    margin-bottom: 10px;
-  }
-
-  .item-info {
-    width: 100%;
-    margin-bottom: 10px;
-  }
-
-  .item-meta {
-    flex-wrap: wrap;
-    gap: 8px;
-  }
-
-  .item-actions {
-    align-self: stretch;
-    flex-direction: row;
-    justify-content: flex-end;
-  }
-}
-
-@media (max-width: 480px) {
-  .filter-stats {
-    flex-direction: column;
-    gap: 8px;
-  }
-
-  .stat-item {
-    align-self: flex-start;
-  }
-
-  .item-actions {
-    flex-direction: column;
-  }
-
-  .item-actions .el-button {
-    width: 100%;
-  }
+@container (max-width: 640px) {
+  .filter-tabs { padding: 10px 12px; gap: 8px; }
+  .filter-tabs :deep(.el-radio-button__inner) { padding-inline: 12px; }
+  .filter-stats { display: none; }
+  .footprint-item { grid-template-columns: 80px minmax(0,1fr); gap: 8px 12px; padding: 12px; }
+  .item-actions { grid-column: 1/-1; gap: 6px; justify-content: flex-end; }
+  .item-actions .el-button { min-height: 36px; }
+  .item-title { font-size: 14px; }
+  .item-meta { font-size: 12px; margin: 3px 0; gap: 4px 8px; }
+  .item-price { font-size: 16px; }
 }
 </style>
