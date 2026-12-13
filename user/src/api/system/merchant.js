@@ -25,7 +25,7 @@ function uploadMerchantImage(url, file) {
   const data = new FormData()
   data.append('file', file)
   return request({
-    url, method: 'post', data, headers: { repeatSubmit: false }
+    url, method: 'post', data, headers: { 'Content-Type': 'multipart/form-data', repeatSubmit: false }
   })
 }
 export const uploadMerchantProductImage = file => uploadMerchantImage('/merchant/products/images', file)
