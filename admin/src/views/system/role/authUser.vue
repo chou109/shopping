@@ -1,6 +1,7 @@
 
 <template>
-   <div class="app-container">
+   <div class="app-container directory-page">
+      <WorkspaceHeading :title="'授权成员 · ' + (roleName || '角色 #' + queryParams.roleId)" :count="loading || listError ? undefined : total" unit="人" description="选择需要加入角色的账号，撤销授权只移除本角色。" />
       <el-form :model="queryParams" ref="queryRef" v-show="showSearch" :inline="true">
          <el-form-item label="用户名称" prop="userName">
             <el-input
@@ -30,10 +31,9 @@
          <el-col :span="1.5">
             <el-button
                type="primary"
-               plain
                icon="Plus"
                @click="openSelectUser"
-               v-hasPermi="['system:role:add']"
+               v-hasPermi="['system:role:edit']"
             >添加用户</el-button>
          </el-col>
          <el-col :span="1.5">
@@ -43,7 +43,7 @@
                icon="CircleClose"
                :disabled="multiple"
                @click="cancelAuthUserAll"
-               v-hasPermi="['system:role:remove']"
+               v-hasPermi="['system:role:edit']"
             >批量取消授权</el-button>
          </el-col>
          <el-col :span="1.5">
@@ -61,29 +61,11 @@
          <template #default><el-button link type="primary" :disabled="loading" @click="getList">重试</el-button></template>
       </el-alert>
 
-      <el-table v-loading="loading" :data="userList" @selection-change="handleSelectionChange">
-         <el-table-column type="selection" width="55" align="center" />
-         <el-table-column label="用户名称" prop="userName" :show-overflow-tooltip="true" />
-         <el-table-column label="用户昵称" prop="nickName" :show-overflow-tooltip="true" />
-         <el-table-column label="邮箱" prop="email" :show-overflow-tooltip="true" />
-         <el-table-column label="手机" prop="phonenumber" :show-overflow-tooltip="true" />
-         <el-table-column label="状态" align="center" prop="status">
-            <template #default="scope">
-               <dict-tag :options="sys_normal_disable" :value="scope.row.status" />
-            </template>
-         </el-table-column>
-         <el-table-column label="创建时间" align="center" prop="createTime" width="180">
-            <template #default="scope">
-               <span>{{ parseTime(scope.row.createTime) }}</span>
-            </template>
-         </el-table-column>
-         <el-table-column label="操作" align="center" class-name="small-padding fixed-width">
-            <template #default="scope">
-               <el-button link type="primary" icon="CircleClose" @click="cancelAuthUser(scope.row)" v-hasPermi="['system:role:remove']">取消授权</el-button>
-            </template>
-         </el-table-column>
-      </el-table>
-
+      <MemberTable v-else v-loading="loading" :rows="userList" @selection-change="handleSelectionChange">
+         <template #default="{ row }">
+            <el-button link type="danger" @click="cancelAuthUser(row)" v-hasPermi="['system:role:edit']">取消授权</el-button>
+         </template>
+      </MemberTable>
       <pagination
          v-show="total > 0"
          :total="total"
@@ -91,22 +73,27 @@
          v-model:limit="queryParams.pageSize"
          @pagination="getList"
       />
-      <select-user ref="selectRef" :roleId="queryParams.roleId" @ok="handleQuery" />
+      <select-user ref="selectRef" :role-name="roleName" :roleId="queryParams.roleId" @ok="handleQuery" />
    </div>
 </template>
 
 <script setup name="AuthUser">
+import WorkspaceHeading from '@/components/WorkspaceHeading'
+import { useMediaQuery } from '@vueuse/core'
+import MemberTable from './MemberTable.vue'
 import selectUser from "./selectUser";
-import { allocatedUserList, authUserCancel, authUserCancelAll } from "@/api/system/role";
+import { getRole, allocatedUserList, authUserCancel, authUserCancelAll } from "@/api/system/role";
 
 const route = useRoute();
+const compact = useMediaQuery('(max-width: 760px)');
 const { proxy } = getCurrentInstance();
-const { sys_normal_disable } = proxy.useDict("sys_normal_disable");
+const roleName = ref('');
+getRole(route.params.roleId).then(res => { roleName.value = res.data.roleName; }).catch(() => {});
 
 const userList = ref([]);
 const loading = ref(true);
 const listError = ref("");
-const showSearch = ref(true);
+const showSearch = ref(!compact.value);
 const multiple = ref(true);
 const total = ref(0);
 const userIds = ref([]);
@@ -124,11 +111,17 @@ const queryParams = reactive({
 async function getList() {
   const requestId = ++authorizedUserListRequestId;
   loading.value = true;
+  multiple.value = true;
+  userIds.value = [];
   listError.value = "";
   try {
     const response = await allocatedUserList(queryParams);
     if (requestId !== authorizedUserListRequestId) return;
     if (!Array.isArray(response.rows)) throw new Error("已授权用户列表数据格式异常");
+    if (!response.rows.length && queryParams.pageNum > 1 && response.total <= (queryParams.pageNum - 1) * queryParams.pageSize) {
+      queryParams.pageNum--;
+      return getList();
+    }
     userList.value = response.rows;
     total.value = Number(response.total) || 0;
   } catch (error) {
@@ -166,7 +159,7 @@ function openSelectUser() {
 }
 /** 取消授权按钮操作 */
 function cancelAuthUser(row) {
-  proxy.$modal.confirm('确认要取消该用户"' + row.userName + '"角色吗？').then(function () {
+  proxy.$modal.confirm(`确认从角色“${roleName.value}”中移除账号“${row.userName}”吗？`).then(function () {
     return authUserCancel({ userId: row.userId, roleId: queryParams.roleId });
   }).then(() => {
     getList();
@@ -177,7 +170,7 @@ function cancelAuthUser(row) {
 function cancelAuthUserAll(row) {
   const roleId = queryParams.roleId;
   const uIds = userIds.value.join(",");
-  proxy.$modal.confirm("是否取消选中用户授权数据项?").then(function () {
+  proxy.$modal.confirm(`确认从角色“${roleName.value}”中移除选中的 ${userIds.value.length} 个账号吗？`).then(function () {
     return authUserCancelAll({ roleId: roleId, userIds: uIds });
   }).then(() => {
     getList();

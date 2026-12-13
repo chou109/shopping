@@ -1,7 +1,7 @@
 <template>
    <!-- 授权用户 -->
-   <el-dialog title="选择用户" v-model="visible" width="800px" top="5vh" append-to-body>
-      <el-form :model="queryParams" ref="queryRef" :inline="true">
+   <el-dialog :title="'选择用户 · ' + (roleName || '#' + roleId)" v-model="visible" width="840px" destroy-on-close align-center append-to-body :close-on-click-modal="false" :show-close="!saving" :close-on-press-escape="!saving">
+      <el-form :model="queryParams" ref="queryRef" class="member-search" :inline="true" :disabled="saving">
          <el-form-item label="用户名称" prop="userName">
             <el-input
                v-model="queryParams.userName"
@@ -28,52 +28,36 @@
       <el-alert v-if="listError" :title="listError" type="error" :closable="false" show-icon>
          <template #default><el-button link type="primary" :disabled="loading" @click="getList">重试</el-button></template>
       </el-alert>
-      <el-row>
-         <el-table v-loading="loading" @row-click="clickRow" ref="refTable" :data="userList" @selection-change="handleSelectionChange" height="260px">
-            <el-table-column type="selection" width="55"></el-table-column>
-            <el-table-column label="用户名称" prop="userName" :show-overflow-tooltip="true" />
-            <el-table-column label="用户昵称" prop="nickName" :show-overflow-tooltip="true" />
-            <el-table-column label="邮箱" prop="email" :show-overflow-tooltip="true" />
-            <el-table-column label="手机" prop="phonenumber" :show-overflow-tooltip="true" />
-            <el-table-column label="状态" align="center" prop="status">
-               <template #default="scope">
-                  <dict-tag :options="sys_normal_disable" :value="scope.row.status" />
-               </template>
-            </el-table-column>
-            <el-table-column label="创建时间" align="center" prop="createTime" width="180">
-               <template #default="scope">
-                  <span>{{ parseTime(scope.row.createTime) }}</span>
-               </template>
-            </el-table-column>
-         </el-table>
-         <pagination
+      <MemberTable v-else v-loading="loading" :rows="userList" picker @selection-change="handleSelectionChange" />
+      <pagination
             v-show="total > 0"
             :total="total"
             v-model:page="queryParams.pageNum"
             v-model:limit="queryParams.pageSize"
             @pagination="getList"
          />
-      </el-row>
       <template #footer>
          <div class="dialog-footer">
-            <el-button type="primary" @click="handleSelectUser">确 定</el-button>
-            <el-button @click="visible = false">取 消</el-button>
+            <el-button type="primary" :disabled="loading || !!listError || !userIds.length" :loading="saving" @click="handleSelectUser">确认添加（{{ userIds.length }}）</el-button>
+            <el-button :disabled="saving" @click="visible = false">取消</el-button>
          </div>
       </template>
    </el-dialog>
 </template>
 
 <script setup name="SelectUser">
+import MemberTable from './MemberTable.vue'
 import { authUserSelectAll, unallocatedUserList } from "@/api/system/role";
 
 const props = defineProps({
+  roleName: String,
   roleId: {
     type: [Number, String]
   }
 });
 
 const { proxy } = getCurrentInstance();
-const { sys_normal_disable } = proxy.useDict("sys_normal_disable");
+const saving = ref(false);
 
 const userList = ref([]);
 const visible = ref(false);
@@ -94,12 +78,10 @@ const queryParams = reactive({
 // 显示弹框
 function show() {
   queryParams.roleId = props.roleId;
+  queryParams.userName = queryParams.phonenumber = undefined;
+  queryParams.pageNum = 1;
   getList();
   visible.value = true;
-}
-/**选择行 */
-function clickRow(row) {
-  proxy.$refs["refTable"].toggleRowSelection(row);
 }
 // 多选框选中数据
 function handleSelectionChange(selection) {
@@ -109,6 +91,7 @@ function handleSelectionChange(selection) {
 async function getList() {
   const requestId = ++userListRequestId;
   loading.value = true;
+  userIds.value = [];
   listError.value = "";
   try {
     const res = await unallocatedUserList(queryParams);
@@ -137,20 +120,19 @@ function resetQuery() {
 }
 const emit = defineEmits(["ok"]);
 /** 选择授权用户操作 */
-function handleSelectUser() {
-  const roleId = queryParams.roleId;
-  const uIds = userIds.value.join(",");
-  if (uIds == "") {
-    proxy.$modal.msgError("请选择要分配的用户");
-    return;
+async function handleSelectUser() {
+  if (saving.value || loading.value || listError.value || !userIds.value.length) return;
+  saving.value = true;
+  try {
+    await authUserSelectAll({ roleId: queryParams.roleId, userIds: userIds.value.join(",") });
+    proxy.$modal.msgSuccess("已添加 " + userIds.value.length + " 个账号");
+    visible.value = false;
+    emit("ok");
+  } catch {
+    // 请求失败时保留选中账号。
+  } finally {
+    saving.value = false;
   }
-  authUserSelectAll({ roleId: roleId, userIds: uIds }).then(res => {
-    proxy.$modal.msgSuccess(res.msg);
-    if (res.code === 200) {
-      visible.value = false;
-      emit("ok");
-    }
-  });
 }
 
 defineExpose({
@@ -160,3 +142,12 @@ onBeforeUnmount(() => {
   userListRequestId += 1;
 });
 </script>
+
+<style scoped>
+.member-search { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 14px; }
+.member-search .el-form-item { margin: 0; max-width: 100%; }
+.member-search :deep(.el-input) { max-width: 100%; }
+@media (max-width: 700px) {
+  .member-search .el-form-item { width: 100%; }
+}
+</style>

@@ -1,5 +1,6 @@
 <template>
-   <div class="app-container">
+   <div class="app-container directory-page">
+      <WorkspaceHeading title="角色与权限" :count="loading || listError ? undefined : total" unit="个" description="维护角色菜单、数据范围和成员。平台内置管理员角色受保护。" />
       <el-form :model="queryParams" ref="queryRef" v-show="showSearch" :inline="true" label-width="68px">
          <el-form-item label="角色名称" prop="roleName">
             <el-input
@@ -53,7 +54,6 @@
          <el-col :span="1.5">
             <el-button
                type="primary"
-               plain
                icon="Plus"
                @click="handleAdd"
                v-hasPermi="['system:role:add']"
@@ -98,45 +98,36 @@
       </el-alert>
 
       <!-- 表格数据 -->
-      <el-table v-loading="loading" :data="roleList" @selection-change="handleSelectionChange">
-         <el-table-column type="selection" width="55" align="center" />
-         <el-table-column label="角色编号" prop="roleId" width="120" />
-         <el-table-column label="角色名称" prop="roleName" :show-overflow-tooltip="true" width="150" />
-         <el-table-column label="权限字符" prop="roleKey" :show-overflow-tooltip="true" width="150" />
-         <el-table-column label="显示顺序" prop="roleSort" width="100" />
-         <el-table-column label="状态" align="center" width="100">
-            <template #default="scope">
-               <el-switch
-                  v-model="scope.row.status"
-                  active-value="0"
-                  inactive-value="1"
-                  :disabled="statusUpdatingIds.has(scope.row.roleId) || deletingRoleIds.has(scope.row.roleId)"
-                  @change="handleStatusChange(scope.row)"
-               ></el-switch>
+      <el-table v-else v-loading="loading || loadingEditor" :data="roleList" :row-class-name="({ row }) => row.status === '1' ? 'is-inactive' : ''" @selection-change="handleSelectionChange">
+         <el-table-column type="selection" :selectable="row => row.roleId !== 1" width="38" align="center" />
+         <el-table-column label="角色与权限字符" min-width="128">
+            <template #default="{ row }">
+               <b class="record-main">{{ row.roleName }}</b>
+               <span class="record-note">#{{ row.roleId }} · {{ row.roleKey }}</span>
+               <span v-if="compact" class="record-note">{{ scopeLabel(row.dataScope) }} · 顺序 {{ row.roleSort }}</span>
+               <span v-if="compact" class="record-note">{{ parseTime(row.createTime) }}</span>
             </template>
          </el-table-column>
-         <el-table-column label="创建时间" align="center" prop="createTime">
-            <template #default="scope">
-               <span>{{ parseTime(scope.row.createTime) }}</span>
-            </template>
+         <el-table-column v-if="!compact" label="数据范围" min-width="146">
+            <template #default="{ row }">{{ scopeLabel(row.dataScope) }}</template>
          </el-table-column>
-         <el-table-column label="操作" align="center" class-name="small-padding fixed-width">
-            <template #default="scope">
-              <el-tooltip content="修改" placement="top" v-if="scope.row.roleId !== 1">
-                <el-button link type="primary" icon="Edit" @click="handleUpdate(scope.row)" v-hasPermi="['system:role:edit']"></el-button>
-              </el-tooltip>
-              <el-tooltip content="删除" placement="top" v-if="scope.row.roleId !== 1">
-                <el-button link type="primary" icon="Delete" @click="handleDelete(scope.row)"
-                  :loading="deletingRoleIds.has(scope.row.roleId)"
-                  :disabled="deletingRoleIds.size > 0 || statusUpdatingIds.size > 0"
-                  v-hasPermi="['system:role:remove']"></el-button>
-              </el-tooltip>
-              <el-tooltip content="数据权限" placement="top" v-if="scope.row.roleId !== 1">
-                <el-button link type="primary" icon="CircleCheck" @click="handleDataScope(scope.row)" v-hasPermi="['system:role:edit']"></el-button>
-              </el-tooltip>
-              <el-tooltip content="分配用户" placement="top" v-if="scope.row.roleId !== 1">
-                <el-button link type="primary" icon="User" @click="handleAuthUser(scope.row)" v-hasPermi="['system:role:edit']"></el-button>
-              </el-tooltip>
+         <el-table-column v-if="!compact" label="顺序" prop="roleSort" width="68" align="center" />
+         <el-table-column v-if="!compact" label="创建时间" prop="createTime" width="180">
+            <template #default="{ row }">{{ parseTime(row.createTime) }}</template>
+         </el-table-column>
+         <el-table-column label="状态与操作" align="center" :width="compact ? 108 : 334">
+            <template #default="{ row }">
+               <span v-if="row.roleId === 1" class="record-note">内置角色 · 受保护</span>
+               <div v-else class="record-actions">
+                  <el-switch :model-value="row.status" active-value="0" inactive-value="1" inline-prompt active-text="启用" inactive-text="停用"
+                     :aria-label="'启用角色 ' + row.roleName" :loading="statusUpdatingIds.has(row.roleId)"
+                     :disabled="deletingRoleIds.has(row.roleId)" @change="v => handleStatusChange(row, v)" />
+                  <el-button link type="primary" @click="handleUpdate(row)" v-hasPermi="['system:role:edit']">修改</el-button>
+                  <el-button link type="primary" @click="handleDataScope(row)" v-hasPermi="['system:role:edit']">数据权限</el-button>
+                  <el-button link type="primary" @click="handleAuthUser(row)" v-hasPermi="['system:role:edit']">分配用户</el-button>
+                  <el-button link type="danger" @click="handleDelete(row)" :loading="deletingRoleIds.has(row.roleId)"
+                     :disabled="deletingRoleIds.size > 0 || statusUpdatingIds.size > 0" v-hasPermi="['system:role:remove']">删除</el-button>
+               </div>
             </template>
          </el-table-column>
       </el-table>
@@ -150,8 +141,8 @@
       />
 
       <!-- 添加或修改角色配置对话框 -->
-      <el-dialog :title="title" v-model="open" width="500px" append-to-body>
-         <el-form ref="roleRef" :model="form" :rules="rules" label-width="100px">
+      <el-dialog :title="title" v-model="open" width="590px" append-to-body align-center destroy-on-close :close-on-click-modal="false" :close-on-press-escape="!saving" :show-close="!saving">
+         <el-form ref="roleRef" :model="form" :rules="rules" label-position="top" :disabled="saving">
             <el-form-item label="角色名称" prop="roleName">
                <el-input v-model="form.roleName" placeholder="请输入角色名称" />
             </el-form-item>
@@ -174,7 +165,7 @@
                   <el-radio
                      v-for="dict in sys_normal_disable"
                      :key="dict.value"
-                     :label="dict.value"
+                     :value="dict.value"
                   >{{ dict.label }}</el-radio>
                </el-radio-group>
             </el-form-item>
@@ -199,15 +190,19 @@
          </el-form>
          <template #footer>
             <div class="dialog-footer">
-               <el-button type="primary" @click="submitForm">确 定</el-button>
-               <el-button @click="cancel">取 消</el-button>
+               <el-button type="primary" :loading="saving" @click="submitForm">确 定</el-button>
+               <el-button :disabled="saving" @click="cancel">取 消</el-button>
             </div>
          </template>
       </el-dialog>
 
       <!-- 分配角色数据权限对话框 -->
-      <el-dialog :title="title" v-model="openDataScope" width="500px" append-to-body>
-         <el-form :model="form" label-width="80px">
+      <el-dialog :title="title" v-model="openDataScope" width="590px" append-to-body align-center destroy-on-close :close-on-click-modal="false" :close-on-press-escape="!saving" :show-close="!saving">
+         <div class="scope-preview" role="status">
+            <span>当前 · {{ scopeLabel(originalScope) }}</span>
+            <strong>保存后 · {{ scopeLabel(form.dataScope) }}</strong>
+         </div>
+         <el-form :model="form" label-position="top" :disabled="saving">
             <el-form-item label="角色名称">
                <el-input v-model="form.roleName" :disabled="true" />
             </el-form-item>
@@ -243,8 +238,8 @@
          </el-form>
          <template #footer>
             <div class="dialog-footer">
-               <el-button type="primary" @click="submitDataScope">确 定</el-button>
-               <el-button @click="cancelDataScope">取 消</el-button>
+               <el-button type="primary" :loading="saving" @click="submitDataScope">确 定</el-button>
+               <el-button :disabled="saving" @click="cancelDataScope">取 消</el-button>
             </div>
          </template>
       </el-dialog>
@@ -252,18 +247,25 @@
 </template>
 
 <script setup name="Role">
+import WorkspaceHeading from '@/components/WorkspaceHeading'
+import { useMediaQuery } from '@vueuse/core'
 import { addRole, changeRoleStatus, dataScope, delRole, getRole, listRole, updateRole, deptTreeSelect } from "@/api/system/role";
 import { roleMenuTreeselect, treeselect as menuTreeselect } from "@/api/system/menu";
 
 const router = useRouter();
+const compact = useMediaQuery('(max-width: 850px)');
 const { proxy } = getCurrentInstance();
 const { sys_normal_disable } = proxy.useDict("sys_normal_disable");
 
 const roleList = ref([]);
+const loadingEditor = ref(false);
+const saving = ref(false);
+const originalScope = ref('');
+const scopeLabel = key => dataScopeOptions.value.find(item => item.value === key)?.label || '未设置';
 const open = ref(false);
 const loading = ref(true);
 const listError = ref("");
-const showSearch = ref(true);
+const showSearch = ref(!compact.value);
 const ids = ref([]);
 const single = ref(true);
 const multiple = ref(true);
@@ -372,19 +374,18 @@ function handleSelectionChange(selection) {
   multiple.value = !selection.length;
 }
 /** 角色状态修改 */
-async function handleStatusChange(row) {
+async function handleStatusChange(row, requestedStatus) {
   if (statusUpdatingIds.value.has(row.roleId) || deletingRoleIds.value.has(row.roleId)) return;
-  const requestedStatus = row.status;
-  const originalStatus = requestedStatus === "0" ? "1" : "0";
   const text = requestedStatus === "0" ? "启用" : "停用";
   statusUpdatingIds.value = new Set([...statusUpdatingIds.value, row.roleId]);
   try {
-    await proxy.$modal.confirm('确认要"' + text + '""' + row.roleName + '"角色吗?');
+    await proxy.$modal.confirm(`确认${text}角色“${row.roleName}”吗？变更会影响已分配该角色的账号。`);
     const response = await changeRoleStatus(row.roleId, requestedStatus);
     if (response.code !== 200) throw new Error(response.msg || `${text}失败`);
+    row.status = requestedStatus;
+    if (queryParams.value.status) await getList();
     proxy.$modal.msgSuccess(text + "成功");
   } catch (error) {
-    row.status = originalStatus;
     if (error !== "cancel" && error !== "close") console.error(`${text}角色失败:`, error);
   } finally {
     const pendingIds = new Set(statusUpdatingIds.value);
@@ -408,12 +409,6 @@ function handleCommand(command, row) {
 /** 分配用户 */
 function handleAuthUser(row) {
   router.push("/system/role-auth/user/" + row.roleId);
-}
-/** 查询菜单树结构 */
-function getMenuTreeselect() {
-  menuTreeselect().then(response => {
-    menuOptions.value = response.data;
-  });
 }
 /** 所有部门节点数据 */
 function getDeptAllCheckedKeys() {
@@ -447,49 +442,56 @@ function reset() {
   };
   proxy.resetForm("roleRef");
 }
-/** 添加角色 */
-function handleAdd() {
-  reset();
-  getMenuTreeselect();
-  open.value = true;
-  title.value = "添加角色";
-}
-/** 修改角色 */
-function handleUpdate(row) {
-  reset();
-  const roleId = row.roleId || ids.value;
-  const roleMenu = getRoleMenuTreeselect(roleId);
-  getRole(roleId).then(response => {
-    form.value = response.data;
-    form.value.roleSort = Number(form.value.roleSort);
+async function handleAdd() {
+  if (loadingEditor.value) return;
+  loadingEditor.value = true;
+  try {
+    reset();
+    menuOptions.value = (await menuTreeselect()).data;
+    title.value = "添加角色";
     open.value = true;
-    nextTick(() => {
-      roleMenu.then((res) => {
-        let checkedKeys = res.checkedKeys;
-        checkedKeys.forEach((v) => {
-          nextTick(() => {
-            menuRef.value.setChecked(v, true, false);
-          });
-        });
-      });
-    });
-    title.value = "修改角色";
-  });
+  } catch {
+    proxy.$modal.msgError("菜单读取失败，请重试");
+  } finally {
+    loadingEditor.value = false;
+  }
 }
-/** 根据角色ID查询菜单树结构 */
-function getRoleMenuTreeselect(roleId) {
-  return roleMenuTreeselect(roleId).then(response => {
-    menuOptions.value = response.menus;
-    return response;
-  });
+
+function handleUpdate(row) {
+  return openEditor(row.roleId || ids.value[0], false);
 }
-/** 根据角色ID查询部门树结构 */
-function getDeptTree(roleId) {
-  return deptTreeSelect(roleId).then(response => {
-    deptOptions.value = response.depts;
-    return response;
-  });
+
+function handleDataScope(row) {
+  return openEditor(row.roleId, true);
 }
+
+async function openEditor(roleId, scope) {
+  if (loadingEditor.value || !roleId || roleId === 1) return;
+  loadingEditor.value = true;
+  reset();
+  try {
+    const [role, tree] = await Promise.all([getRole(roleId), scope ? deptTreeSelect(roleId) : roleMenuTreeselect(roleId)]);
+    const options = scope ? tree.depts : tree.menus;
+    if (!role.data || !Array.isArray(options) || !Array.isArray(tree.checkedKeys)) throw new Error();
+    form.value = role.data;
+    originalScope.value = role.data.dataScope;
+    form.value.roleSort = Number(form.value.roleSort);
+    if (scope) deptOptions.value = options;
+    else menuOptions.value = options;
+    title.value = scope ? "分配数据权限" : "修改角色";
+    const dialog = scope ? openDataScope : open;
+    dialog.value = true;
+    await nextTick();
+    if (scope) deptRef.value?.setCheckedKeys(tree.checkedKeys);
+    else tree.checkedKeys.forEach(key => menuRef.value?.setChecked(key, true, false));
+  } catch {
+    openDataScope.value = open.value = false;
+    proxy.$modal.msgError("角色或权限读取失败，请重试");
+  } finally {
+    loadingEditor.value = false;
+  }
+}
+
 /** 树权限（展开/折叠）*/
 function handleCheckedTreeExpand(value, type) {
   if (type == "menu") {
@@ -530,26 +532,22 @@ function getMenuAllCheckedKeys() {
   return checkedKeys;
 }
 /** 提交按钮 */
-function submitForm() {
-  proxy.$refs["roleRef"].validate(valid => {
-    if (valid) {
-      if (form.value.roleId != undefined) {
-        form.value.menuIds = getMenuAllCheckedKeys();
-        updateRole(form.value).then(response => {
-          proxy.$modal.msgSuccess("修改成功");
-          open.value = false;
-          getList();
-        });
-      } else {
-        form.value.menuIds = getMenuAllCheckedKeys();
-        addRole(form.value).then(response => {
-          proxy.$modal.msgSuccess("新增成功");
-          open.value = false;
-          getList();
-        });
-      }
-    }
-  });
+async function submitForm() {
+  if (saving.value || loadingEditor.value || !menuRef.value) return;
+  saving.value = true;
+  try {
+    if (!await proxy.$refs.roleRef.validate().catch(() => false)) return;
+    form.value.menuIds = getMenuAllCheckedKeys();
+    if (form.value.roleId != null) await updateRole(form.value);
+    else await addRole(form.value);
+    proxy.$modal.msgSuccess(form.value.roleId != null ? "修改成功" : "新增成功");
+    open.value = false;
+    await getList();
+  } catch {
+    // 请求层提示错误，保留当前勾选。
+  } finally {
+    saving.value = false;
+  }
 }
 /** 取消按钮 */
 function cancel() {
@@ -562,37 +560,22 @@ function dataScopeSelectChange(value) {
     deptRef.value.setCheckedKeys([]);
   }
 }
-/** 分配数据权限操作 */
-function handleDataScope(row) {
-  reset();
-  const deptTreeSelect = getDeptTree(row.roleId);
-  getRole(row.roleId).then(response => {
-    form.value = response.data;
-    openDataScope.value = true;
-    nextTick(() => {
-      deptTreeSelect.then(res => {
-        nextTick(() => {
-          if (deptRef.value) {
-            deptRef.value.setCheckedKeys(res.checkedKeys);
-          }
-        });
-      });
-    });
-    title.value = "分配数据权限";
-  });
-}
-/** 提交按钮（数据权限） */
-function submitDataScope() {
-  if (form.value.roleId != undefined) {
-    form.value.deptIds = getDeptAllCheckedKeys();
-    dataScope(form.value).then(response => {
-      proxy.$modal.msgSuccess("修改成功");
-      openDataScope.value = false;
-      getList();
-    });
+async function submitDataScope() {
+  if (saving.value || !form.value.roleId || !deptRef.value) return;
+  saving.value = true;
+  try {
+    form.value.deptIds = form.value.dataScope === "2" ? getDeptAllCheckedKeys() : [];
+    await dataScope(form.value);
+    proxy.$modal.msgSuccess("数据权限已更新");
+    openDataScope.value = false;
+    await getList();
+  } catch {
+    // 保留数据范围和部门选择。
+  } finally {
+    saving.value = false;
   }
 }
-/** 取消按钮（数据权限）*/
+
 function cancelDataScope() {
   openDataScope.value = false;
   reset();
@@ -603,3 +586,13 @@ onBeforeUnmount(() => {
   roleListRequestId += 1;
 });
 </script>
+
+<style scoped>
+.scope-preview { display: grid; gap: 8px; margin-bottom: 16px; padding: 14px; border-radius: 12px; background: var(--shop-accent-soft); color: var(--shop-accent-strong); }
+.scope-preview span { color: var(--shop-muted); }
+.el-tree { max-height: 36dvh; width: 100%; overflow: auto; overscroll-behavior: contain; }
+@media (max-width: 850px) {
+  .record-actions { flex-direction: column; }
+  .record-actions .el-button { font-size: 13px; min-height: 30px; }
+}
+</style>
