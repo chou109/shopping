@@ -1,6 +1,7 @@
 package com.neuedu.web.controller.system;
 
 import java.util.List;
+import java.util.regex.Pattern;
 import javax.servlet.http.HttpServletResponse;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -32,6 +33,9 @@ import com.neuedu.system.service.ISysConfigService;
 @RequestMapping("/system/config")
 public class SysConfigController extends BaseController
 {
+    private static final Pattern SENSITIVE_KEY = Pattern.compile(
+            "password|passwd|secret|token|api[._-]?key|private[._-]?key|密码|密钥", Pattern.CASE_INSENSITIVE);
+
     @Autowired
     private ISysConfigService configService;
 
@@ -43,16 +47,16 @@ public class SysConfigController extends BaseController
     public TableDataInfo list(SysConfig config)
     {
         startPage();
-        List<SysConfig> list = configService.selectConfigList(config);
+        List<SysConfig> list = visibleConfigs(config);
         return getDataTable(list);
     }
 
-    @Log(title = "参数管理", businessType = BusinessType.EXPORT)
+    @Log(title = "参数管理", businessType = BusinessType.EXPORT, isSaveRequestData = false)
     @PreAuthorize("@ss.hasPermi('system:config:export')")
     @PostMapping("/export")
     public void export(HttpServletResponse response, SysConfig config)
     {
-        List<SysConfig> list = configService.selectConfigList(config);
+        List<SysConfig> list = visibleConfigs(config);
         ExcelUtil<SysConfig> util = new ExcelUtil<SysConfig>(SysConfig.class);
         util.exportExcel(response, list, "参数数据");
     }
@@ -70,6 +74,7 @@ public class SysConfigController extends BaseController
     /**
      * 根据参数键名查询参数值
      */
+    @PreAuthorize("@ss.hasPermi('system:config:query')")
     @GetMapping(value = "/configKey/{configKey}")
     public AjaxResult getConfigKey(@PathVariable String configKey)
     {
@@ -80,7 +85,7 @@ public class SysConfigController extends BaseController
      * 新增参数配置
      */
     @PreAuthorize("@ss.hasPermi('system:config:add')")
-    @Log(title = "参数管理", businessType = BusinessType.INSERT)
+    @Log(title = "参数管理", businessType = BusinessType.INSERT, isSaveRequestData = false)
     @PostMapping
     public AjaxResult add(@Validated @RequestBody SysConfig config)
     {
@@ -96,7 +101,7 @@ public class SysConfigController extends BaseController
      * 修改参数配置
      */
     @PreAuthorize("@ss.hasPermi('system:config:edit')")
-    @Log(title = "参数管理", businessType = BusinessType.UPDATE)
+    @Log(title = "参数管理", businessType = BusinessType.UPDATE, isSaveRequestData = false)
     @PutMapping
     public AjaxResult edit(@Validated @RequestBody SysConfig config)
     {
@@ -130,5 +135,20 @@ public class SysConfigController extends BaseController
     {
         configService.resetConfigCache();
         return success();
+    }
+
+    private List<SysConfig> visibleConfigs(SysConfig config)
+    {
+        List<SysConfig> rows = configService.selectConfigList(config);
+        for (SysConfig row : rows)
+        {
+            if (row.getConfigKey() != null && SENSITIVE_KEY.matcher(row.getConfigKey()).find())
+            {
+                // 初始密码等可能同时写在值和说明中，详情按查询权限单独读取。
+                row.setConfigValue(null);
+                row.setRemark(null);
+            }
+        }
+        return rows;
     }
 }
