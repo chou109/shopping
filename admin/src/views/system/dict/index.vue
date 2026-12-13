@@ -1,5 +1,6 @@
 <template>
-   <div class="app-container">
+   <div class="app-container directory-page">
+      <WorkspaceHeading title="数据字典" :count="loading || listError ? undefined : total" unit="个" description="点击类型标识查看对应的标签、键值和显示顺序。" />
       <el-form :model="queryParams" ref="queryRef" :inline="true" v-show="showSearch" label-width="68px">
          <el-form-item label="字典名称" prop="dictName">
             <el-input
@@ -34,7 +35,7 @@
                />
             </el-select>
          </el-form-item>
-         <el-form-item label="创建时间" style="width: 308px">
+         <el-form-item label="创建时间">
             <el-date-picker
                v-model="dateRange"
                value-format="YYYY-MM-DD"
@@ -54,7 +55,6 @@
          <el-col :span="1.5">
             <el-button
                type="primary"
-               plain
                icon="Plus"
                @click="handleAdd"
                v-hasPermi="['system:dict:add']"
@@ -62,10 +62,10 @@
          </el-col>
          <el-col :span="1.5">
             <el-button
-               type="success"
+               type="default"
                plain
                icon="Edit"
-               :disabled="single"
+               :disabled="loading || Boolean(listError) || single"
                @click="handleUpdate"
                v-hasPermi="['system:dict:edit']"
             >修改</el-button>
@@ -75,15 +75,14 @@
                type="danger"
                plain
                icon="Delete"
-               :disabled="multiple"
+               :disabled="loading || Boolean(listError) || multiple"
                @click="handleDelete"
                v-hasPermi="['system:dict:remove']"
             >删除</el-button>
          </el-col>
          <el-col :span="1.5">
             <el-button
-               type="warning"
-               plain
+               type="default"
                icon="Download"
                @click="handleExport"
                v-hasPermi="['system:dict:export']"
@@ -91,8 +90,6 @@
          </el-col>
          <el-col :span="1.5">
             <el-button
-               type="danger"
-               plain
                icon="Refresh"
                @click="handleRefreshCache"
                v-hasPermi="['system:dict:remove']"
@@ -106,38 +103,44 @@
          </template>
       </el-alert>
 
-      <el-table v-loading="loading" :data="typeList" @selection-change="handleSelectionChange">
-         <el-table-column type="selection" width="55" align="center" />
-         <el-table-column label="字典编号" align="center" prop="dictId" />
-         <el-table-column label="字典名称" align="center" prop="dictName" :show-overflow-tooltip="true"/>
-         <el-table-column label="字典类型" align="center" :show-overflow-tooltip="true">
-            <template #default="scope">
-               <router-link :to="'/system/dict-data/index/' + scope.row.dictId" class="link-type">
-                  <span>{{ scope.row.dictType }}</span>
+      <el-table :row-class-name="({ row }) => row.status === '1' ? 'is-inactive' : ''" v-else v-loading="loading" :data="typeList" @selection-change="handleSelectionChange">
+         <el-table-column type="selection" :width="compact ? 36 : 46" align="center" />
+         <el-table-column label="字典名称 / 类型" prop="dictName" min-width="140">
+            <template #default="{ row }">
+               <span class="record-main">{{ row.dictName }}</span>
+               <router-link :to="'/system/dict-data/index/' + row.dictId" class="link-type">
+                  {{ row.dictType }} <el-icon><ArrowRight /></el-icon>
                </router-link>
+               <span class="record-note">
+                  编号 {{ row.dictId }}
+                  <span v-if="compact" :class="{ 'record-signal': row.status === '1' }"> · {{ row.status === '1' ? '停用' : '正常' }}</span>
+               </span>
+               <span v-if="compact" class="record-note">{{ row.remark }}</span>
             </template>
          </el-table-column>
-         <el-table-column label="状态" align="center" prop="status">
-            <template #default="scope">
-               <dict-tag :options="sys_normal_disable" :value="scope.row.status" />
+         <el-table-column v-if="!compact" label="状态" prop="status" width="92">
+            <template #default="{ row }">
+               <dict-tag :options="sys_normal_disable" :value="row.status" />
             </template>
          </el-table-column>
-         <el-table-column label="备注" align="center" prop="remark" :show-overflow-tooltip="true" />
-         <el-table-column label="创建时间" align="center" prop="createTime" width="180">
-            <template #default="scope">
-               <span>{{ parseTime(scope.row.createTime) }}</span>
-            </template>
+         <el-table-column v-if="!compact" label="备注" prop="remark" min-width="110">
+            <template #default="{ row }">{{ row.remark || '—' }}</template>
          </el-table-column>
-         <el-table-column label="操作" align="center" width="160" class-name="small-padding fixed-width">
+         <el-table-column v-if="!compact" label="创建时间" prop="createTime" width="132">
+            <template #default="{ row }">{{ parseTime(row.createTime) || '—' }}</template>
+         </el-table-column>
+         <el-table-column label="操作" align="center" :width="compact ? 84 : 156">
             <template #default="scope">
-               <el-button link type="primary" icon="Edit" @click="handleUpdate(scope.row)" v-hasPermi="['system:dict:edit']">修改</el-button>
-               <el-button link type="primary" icon="Delete" @click="handleDelete(scope.row)" v-hasPermi="['system:dict:remove']">删除</el-button>
+               <div class="record-actions">
+                  <el-button link type="primary" icon="Edit" @click="handleUpdate(scope.row)" v-hasPermi="['system:dict:edit']">修改</el-button>
+                  <el-button link type="danger" icon="Delete" @click="handleDelete(scope.row)" v-hasPermi="['system:dict:remove']">删除</el-button>
+               </div>
             </template>
          </el-table-column>
       </el-table>
 
       <pagination
-         v-show="total > 0"
+         v-show="total > 0 && !listError"
          :total="total"
          v-model:page="queryParams.pageNum"
          v-model:limit="queryParams.pageSize"
@@ -145,8 +148,8 @@
       />
 
       <!-- 添加或修改参数配置对话框 -->
-      <el-dialog :title="title" v-model="open" width="500px" append-to-body>
-         <el-form ref="dictRef" :model="form" :rules="rules" label-width="80px">
+      <el-dialog :title="title" v-model="open" width="500px" append-to-body align-center :show-close="!saving" :close-on-click-modal="false" :close-on-press-escape="!saving" destroy-on-close>
+         <el-form ref="dictRef" :model="form" :rules="rules" label-position="top" :disabled="saving">
             <el-form-item label="字典名称" prop="dictName">
                <el-input v-model="form.dictName" placeholder="请输入字典名称" />
             </el-form-item>
@@ -158,7 +161,7 @@
                   <el-radio
                      v-for="dict in sys_normal_disable"
                      :key="dict.value"
-                     :label="dict.value"
+                     :value="dict.value"
                   >{{ dict.label }}</el-radio>
                </el-radio-group>
             </el-form-item>
@@ -168,8 +171,8 @@
          </el-form>
          <template #footer>
             <div class="dialog-footer">
-               <el-button type="primary" @click="submitForm">确 定</el-button>
-               <el-button @click="cancel">取 消</el-button>
+               <el-button type="primary" :loading="saving" @click="submitForm">保存</el-button>
+               <el-button :disabled="saving" @click="cancel">取消</el-button>
             </div>
          </template>
       </el-dialog>
@@ -177,9 +180,12 @@
 </template>
 
 <script setup name="Dict">
+import WorkspaceHeading from '@/components/WorkspaceHeading'
+import { useMediaQuery } from '@vueuse/core'
 import useDictStore from '@/store/modules/dict'
 import { listType, getType, delType, addType, updateType, refreshCache } from "@/api/system/dict/type";
 
+const compact = useMediaQuery('(max-width: 950px)');
 const { proxy } = getCurrentInstance();
 const { sys_normal_disable } = proxy.useDict("sys_normal_disable");
 
@@ -187,7 +193,7 @@ const typeList = ref([]);
 const open = ref(false);
 const loading = ref(true);
 const listError = ref("");
-const showSearch = ref(true);
+const showSearch = ref(!compact.value);
 const ids = ref([]);
 const single = ref(true);
 const multiple = ref(true);
@@ -283,24 +289,23 @@ function handleUpdate(row) {
   });
 }
 /** 提交按钮 */
-function submitForm() {
-  proxy.$refs["dictRef"].validate(valid => {
-    if (valid) {
-      if (form.value.dictId != undefined) {
-        updateType(form.value).then(response => {
-          proxy.$modal.msgSuccess("修改成功");
-          open.value = false;
-          getList();
-        });
-      } else {
-        addType(form.value).then(response => {
-          proxy.$modal.msgSuccess("新增成功");
-          open.value = false;
-          getList();
-        });
-      }
-    }
-  });
+const saving = ref(false);
+async function submitForm() {
+  if (saving.value || !proxy.$refs.dictRef) return;
+  saving.value = true;
+  try {
+    if (!await proxy.$refs.dictRef.validate().catch(() => false)) return;
+    const editing = form.value.dictId != null;
+    if (editing) await updateType(form.value);
+    else await addType(form.value);
+    proxy.$modal.msgSuccess(editing ? "修改成功" : "新增成功");
+    open.value = false;
+    await getList();
+  } catch {
+    // 请求失败时保留表单以便重试。
+  } finally {
+    saving.value = false;
+  }
 }
 /** 删除按钮操作 */
 function handleDelete(row) {

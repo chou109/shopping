@@ -1,8 +1,9 @@
 <template>
-   <div class="app-container">
+   <div class="app-container directory-page">
+      <WorkspaceHeading title="字典数据" :count="loading || listError ? undefined : total" unit="个" :description="queryParams.dictType || '管理字典标签、键值和排序。'"><el-button icon="Back" @click="handleClose">返回字典</el-button></WorkspaceHeading>
       <el-form :model="queryParams" ref="queryRef" :inline="true" v-show="showSearch">
          <el-form-item label="字典名称" prop="dictType">
-            <el-select v-model="queryParams.dictType" style="width: 200px">
+            <el-select v-model="queryParams.dictType" filterable :disabled="!defaultDictType" @change="handleQuery">
                <el-option
                   v-for="item in typeOptions"
                   :key="item.dictId"
@@ -40,18 +41,18 @@
          <el-col :span="1.5">
             <el-button
                type="primary"
-               plain
                icon="Plus"
+               :disabled="loading || !queryParams.dictType"
                @click="handleAdd"
                v-hasPermi="['system:dict:add']"
             >新增</el-button>
          </el-col>
          <el-col :span="1.5">
             <el-button
-               type="success"
+               type="default"
                plain
                icon="Edit"
-               :disabled="single"
+               :disabled="loading || Boolean(listError) || single"
                @click="handleUpdate"
                v-hasPermi="['system:dict:edit']"
             >修改</el-button>
@@ -61,68 +62,65 @@
                type="danger"
                plain
                icon="Delete"
-               :disabled="multiple"
+               :disabled="loading || Boolean(listError) || multiple"
                @click="handleDelete"
                v-hasPermi="['system:dict:remove']"
             >删除</el-button>
          </el-col>
          <el-col :span="1.5">
             <el-button
-               type="warning"
-               plain
+               type="default"
                icon="Download"
+               :disabled="loading || !queryParams.dictType"
                @click="handleExport"
                v-hasPermi="['system:dict:export']"
             >导出</el-button>
-         </el-col>
-         <el-col :span="1.5">
-            <el-button
-               type="warning"
-               plain
-               icon="Close"
-               @click="handleClose"
-            >关闭</el-button>
          </el-col>
          <right-toolbar v-model:showSearch="showSearch" @queryTable="getList"></right-toolbar>
       </el-row>
       <el-alert v-if="listError" :title="listError" type="error" :closable="false" show-icon>
          <template #default>
-            <el-button link type="primary" :disabled="loading" @click="getTypes(route.params && route.params.dictId)">重试</el-button>
+            <el-button link type="primary" :disabled="loading" @click="getList">重试</el-button>
          </template>
       </el-alert>
 
-      <el-table v-loading="loading" :data="dataList" @selection-change="handleSelectionChange">
-         <el-table-column type="selection" width="55" align="center" />
-         <el-table-column label="字典编码" align="center" prop="dictCode" />
-         <el-table-column label="字典标签" align="center" prop="dictLabel">
-            <template #default="scope">
-               <span v-if="scope.row.listClass == '' || scope.row.listClass == 'default'">{{ scope.row.dictLabel }}</span>
-               <el-tag v-else :type="scope.row.listClass == 'primary' ? '' : scope.row.listClass">{{ scope.row.dictLabel }}</el-tag>
+      <el-table :row-class-name="({ row }) => row.status === '1' ? 'is-inactive' : ''" v-else v-loading="loading" :data="dataList" @selection-change="handleSelectionChange">
+         <el-table-column type="selection" :width="compact ? 36 : 46" align="center" />
+         <el-table-column label="标签 / 键值" prop="dictLabel" min-width="140">
+            <template #default="{ row }">
+               <span v-if="!row.listClass || row.listClass === 'default'" class="record-main">{{ row.dictLabel }}</span>
+               <el-tag v-else :type="row.listClass">{{ row.dictLabel }}</el-tag>
+               <span class="record-note">键值 {{ row.dictValue }}</span>
+               <span class="record-note">
+                  编码 {{ row.dictCode }} · 排序 {{ row.dictSort }}
+                  <span v-if="compact" :class="{ 'record-signal': row.status === '1' }"> · {{ row.status === '1' ? '停用' : '正常' }}</span>
+               </span>
+               <span v-if="compact" class="record-note">{{ row.remark }}</span>
             </template>
          </el-table-column>
-         <el-table-column label="字典键值" align="center" prop="dictValue" />
-         <el-table-column label="字典排序" align="center" prop="dictSort" />
-         <el-table-column label="状态" align="center" prop="status">
-            <template #default="scope">
-               <dict-tag :options="sys_normal_disable" :value="scope.row.status" />
+         <el-table-column v-if="!compact" label="状态" prop="status" width="92">
+            <template #default="{ row }">
+               <dict-tag :options="sys_normal_disable" :value="row.status" />
             </template>
          </el-table-column>
-         <el-table-column label="备注" align="center" prop="remark" :show-overflow-tooltip="true" />
-         <el-table-column label="创建时间" align="center" prop="createTime" width="180">
-            <template #default="scope">
-               <span>{{ parseTime(scope.row.createTime) }}</span>
-            </template>
+         <el-table-column v-if="!compact" label="备注" prop="remark" min-width="110">
+            <template #default="{ row }">{{ row.remark || '—' }}</template>
          </el-table-column>
-         <el-table-column label="操作" align="center" width="160" class-name="small-padding fixed-width">
+         <el-table-column v-if="!compact" label="创建时间" prop="createTime" width="132">
+            <template #default="{ row }">{{ parseTime(row.createTime) || '—' }}</template>
+         </el-table-column>
+         <el-table-column label="操作" align="center" :width="compact ? 84 : 156">
             <template #default="scope">
-               <el-button link type="primary" icon="Edit" @click="handleUpdate(scope.row)" v-hasPermi="['system:dict:edit']">修改</el-button>
-               <el-button link type="primary" icon="Delete" @click="handleDelete(scope.row)" v-hasPermi="['system:dict:remove']">删除</el-button>
+               <div class="record-actions">
+                  <el-button link type="primary" icon="Edit" @click="handleUpdate(scope.row)" v-hasPermi="['system:dict:edit']">修改</el-button>
+                  <el-button link type="danger" icon="Delete" @click="handleDelete(scope.row)" v-hasPermi="['system:dict:remove']">删除</el-button>
+               </div>
             </template>
          </el-table-column>
       </el-table>
 
       <pagination
-         v-show="total > 0"
+         v-show="total > 0 && !listError"
          :total="total"
          v-model:page="queryParams.pageNum"
          v-model:limit="queryParams.pageSize"
@@ -130,8 +128,8 @@
       />
 
       <!-- 添加或修改参数配置对话框 -->
-      <el-dialog :title="title" v-model="open" width="500px" append-to-body>
-         <el-form ref="dataRef" :model="form" :rules="rules" label-width="80px">
+      <el-dialog :title="title" v-model="open" width="500px" append-to-body align-center :show-close="!saving" :close-on-click-modal="false" :close-on-press-escape="!saving" destroy-on-close>
+         <el-form ref="dataRef" :model="form" :rules="rules" label-position="top" :disabled="saving">
             <el-form-item label="字典类型">
                <el-input v-model="form.dictType" :disabled="true" />
             </el-form-item>
@@ -162,7 +160,7 @@
                   <el-radio
                      v-for="dict in sys_normal_disable"
                      :key="dict.value"
-                     :label="dict.value"
+                     :value="dict.value"
                   >{{ dict.label }}</el-radio>
                </el-radio-group>
             </el-form-item>
@@ -172,8 +170,8 @@
          </el-form>
          <template #footer>
             <div class="dialog-footer">
-               <el-button type="primary" @click="submitForm">确 定</el-button>
-               <el-button @click="cancel">取 消</el-button>
+               <el-button type="primary" :loading="saving" @click="submitForm">保存</el-button>
+               <el-button :disabled="saving" @click="cancel">取消</el-button>
             </div>
          </template>
       </el-dialog>
@@ -181,10 +179,13 @@
 </template>
 
 <script setup name="Data">
+import WorkspaceHeading from '@/components/WorkspaceHeading'
+import { useMediaQuery } from '@vueuse/core'
 import useDictStore from '@/store/modules/dict'
 import { optionselect as getDictOptionselect, getType } from "@/api/system/dict/type";
 import { listData, getData, delData, addData, updateData } from "@/api/system/dict/data";
 
+const compact = useMediaQuery('(max-width: 950px)');
 const { proxy } = getCurrentInstance();
 const { sys_normal_disable } = proxy.useDict("sys_normal_disable");
 
@@ -192,7 +193,7 @@ const dataList = ref([]);
 const open = ref(false);
 const loading = ref(true);
 const listError = ref("");
-const showSearch = ref(true);
+const showSearch = ref(!compact.value);
 const ids = ref([]);
 const single = ref(true);
 const multiple = ref(true);
@@ -205,8 +206,8 @@ let typeRequestId = 0;
 let dataListRequestId = 0;
 // 数据标签回显样式
 const listClassOptions = ref([
-  { value: "default", label: "默认" }, 
-  { value: "primary", label: "主要" }, 
+  { value: "default", label: "默认" },
+  { value: "primary", label: "主要" },
   { value: "success", label: "成功" },
   { value: "info", label: "信息" },
   { value: "warning", label: "警告" },
@@ -218,7 +219,7 @@ const data = reactive({
   queryParams: {
     pageNum: 1,
     pageSize: 10,
-    dictName: undefined,
+    dictLabel: undefined,
     dictType: undefined,
     status: undefined
   },
@@ -235,13 +236,18 @@ const { queryParams, form, rules } = toRefs(data);
 async function getTypes(dictId) {
   const requestId = ++typeRequestId;
   dataListRequestId += 1;
+  defaultDictType.value = "";
+  queryParams.value.dictType = undefined;
+  dataList.value = [];
+  total.value = 0;
   loading.value = true;
   listError.value = "";
   try {
     if (dictId == null || dictId === "") throw new Error("缺少字典类型编号");
-    const response = await getType(dictId);
+    const [response, types] = await Promise.all([getType(dictId), getDictOptionselect()]);
     if (requestId !== typeRequestId) return;
-    if (!response.data?.dictType) throw new Error("字典类型数据格式异常");
+    if (!response.data?.dictType || !Array.isArray(types.data)) throw new Error("字典类型数据格式异常");
+    typeOptions.value = types.data;
     queryParams.value.dictType = response.data.dictType;
     defaultDictType.value = response.data.dictType;
     queryParams.value.pageNum = 1;
@@ -255,14 +261,9 @@ async function getTypes(dictId) {
   }
 }
 
-/** 查询字典类型列表 */
-function getTypeList() {
-  getDictOptionselect().then(response => {
-    typeOptions.value = response.data;
-  });
-}
 /** 查询字典数据列表 */
 async function getList() {
+  if (!queryParams.value.dictType) return getTypes(route.params.dictId);
   const requestId = ++dataListRequestId;
   loading.value = true;
   listError.value = "";
@@ -313,7 +314,7 @@ function handleClose() {
 /** 重置按钮操作 */
 function resetQuery() {
   proxy.resetForm("queryRef");
-  queryParams.value.dictType = defaultDictType;
+  queryParams.value.dictType = defaultDictType.value;
   handleQuery();
 }
 /** 新增按钮操作 */
@@ -340,26 +341,24 @@ function handleUpdate(row) {
   });
 }
 /** 提交按钮 */
-function submitForm() {
-  proxy.$refs["dataRef"].validate(valid => {
-    if (valid) {
-      if (form.value.dictCode != undefined) {
-        updateData(form.value).then(response => {
-          useDictStore().removeDict(queryParams.value.dictType);
-          proxy.$modal.msgSuccess("修改成功");
-          open.value = false;
-          getList();
-        });
-      } else {
-        addData(form.value).then(response => {
-          useDictStore().removeDict(queryParams.value.dictType);
-          proxy.$modal.msgSuccess("新增成功");
-          open.value = false;
-          getList();
-        });
-      }
-    }
-  });
+const saving = ref(false);
+async function submitForm() {
+  if (saving.value || !proxy.$refs.dataRef) return;
+  saving.value = true;
+  try {
+    if (!await proxy.$refs.dataRef.validate().catch(() => false)) return;
+    const editing = form.value.dictCode != null;
+    if (editing) await updateData(form.value);
+    else await addData(form.value);
+    useDictStore().removeDict(form.value.dictType);
+    proxy.$modal.msgSuccess(editing ? "修改成功" : "新增成功");
+    open.value = false;
+    await getList();
+  } catch {
+    // 请求失败时保留表单以便重试。
+  } finally {
+    saving.value = false;
+  }
 }
 /** 删除按钮操作 */
 function handleDelete(row) {
@@ -379,8 +378,9 @@ function handleExport() {
   }, `dict_data_${new Date().getTime()}.xlsx`);
 }
 
-watch(() => route.params && route.params.dictId, dictId => getTypes(dictId), { immediate: true });
-getTypeList();
+watch(() => route.params.dictId, dictId => {
+  if (dictId) getTypes(dictId);
+}, { immediate: true });
 onBeforeUnmount(() => {
   typeRequestId += 1;
   dataListRequestId += 1;
