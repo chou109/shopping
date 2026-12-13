@@ -78,3 +78,25 @@ export const fetchAllCategoryPages = async (fetchPage, filters = {}, pageSize = 
 
   return allRows
 }
+
+// 搜索展开所有层级，保留原节点以判定子类目、商品归属及开关状态。
+export function visibleCategories(tree, expanded, { name = '', status } = {}) {
+  const term = name.trim().toLowerCase()
+  const filtered = Boolean(term) || status != null
+  const result = []
+  function visit(nodes, depth) {
+    for (const row of nodes) {
+      if ((!term || row.name.toLowerCase().includes(term)) && (status == null || row.status === status)) {
+        result.push({ row, depth: filtered ? 0 : depth })
+      }
+      if (filtered || expanded.has(row.id)) visit(row.children, depth + 1)
+    }
+  }
+  visit(tree, 0)
+  return result
+}
+
+export function categoryParents(tree, excludeId) {
+  return tree.filter(node => node.id !== excludeId)
+    .map(({ id, name, children }) => ({ id, name, children: categoryParents(children, excludeId) }))
+}

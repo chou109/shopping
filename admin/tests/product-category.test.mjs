@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { buildCategoryOptions, buildCategoryTree, fetchAllCategoryPages, getCategoryPageRows, getCategoryPageTotal } from '../src/utils/product-category.mjs'
+import { visibleCategories, categoryParents, buildCategoryOptions, buildCategoryTree, fetchAllCategoryPages, getCategoryPageRows, getCategoryPageTotal } from '../src/utils/product-category.mjs'
 
 test('builds a nested tree from flat category rows independent of row order', () => {
   const tree = buildCategoryTree([
@@ -69,4 +69,20 @@ test('fetches all matching admin category pages with the same filters', async ()
 
 test('stops paged category loading on an API error', async () => {
   await assert.rejects(fetchAllCategoryPages(async () => ({ code: 500, msg: 'denied' })), /denied/)
+})
+
+test('searches collapsed branches without losing children or allowing a move into a descendant', () => {
+  const tree = buildCategoryTree([
+    { id: 1, name: '生活', status: 1 }, { id: 2, parentId: 1, name: '音响', status: 0 },
+    { id: 3, parentId: 2, name: '耳机', status: 1 }, { id: 4, parentId: 1, name: '唱片', status: 1 }
+  ])
+  const closed = new Set()
+  assert.deepEqual(visibleCategories(tree, closed).map(r => r.row.id), [1])
+  assert.deepEqual(visibleCategories(tree, new Set([1, 2])).map(r => r.depth), [0, 1, 2, 1])
+  const result = visibleCategories(tree, closed, { name: ' 音 ', status: 0 })
+  assert.equal(result.length, 1)
+  assert.equal(result[0].row.children[0].id, 3)
+  assert.deepEqual(visibleCategories(tree, closed, { name: '音', status: 1 }), [])
+  assert.deepEqual(categoryParents(tree, 2)[0].children.map(node => node.id), [4])
+  assert.equal(tree[0].children.length, 2)
 })
