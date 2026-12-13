@@ -96,6 +96,19 @@ public class SysUser extends BaseEntity
     @Excel(name = "用户类型", readConverterExp = "0=普通用户,1=管理员,2=超级管理员,3=审核员,4=运营,5=客服")
     private Integer userType;
 
+    /** 账号列表按启用角色推导的入口，仅用于展示和筛选。 */
+    private String workspace;
+
+    public String getWorkspace()
+    {
+        return workspace;
+    }
+
+    public void setWorkspace(String workspace)
+    {
+        this.workspace = workspace;
+    }
+
     /** 账户余额 */
     @Excel(name = "账户余额")
     private BigDecimal balance;

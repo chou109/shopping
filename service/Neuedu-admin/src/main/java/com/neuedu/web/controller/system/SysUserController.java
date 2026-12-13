@@ -337,7 +337,13 @@ public class SysUserController extends BaseController
     public AjaxResult authRole(@PathVariable("userId") Long userId)
     {
         AjaxResult ajax = AjaxResult.success();
+        userService.checkUserDataScope(userId);
         SysUser user = userService.selectUserById(userId);
+        if (user == null)
+        {
+            return error("用户不存在");
+        }
+        user.setPassword(null);
         List<SysRole> roles = roleService.selectRolesByUserId(userId);
         ajax.put("user", user);
         ajax.put("roles", SysUser.isAdmin(userId) ? roles : roles.stream().filter(r -> !r.isAdmin()).collect(Collectors.toList()));
@@ -352,6 +358,7 @@ public class SysUserController extends BaseController
     @PutMapping("/authRole")
     public AjaxResult insertAuthRole(Long userId, Long[] roleIds)
     {
+        userService.checkUserAllowed(new SysUser(userId));
         userService.checkUserDataScope(userId);
         userService.insertUserAuth(userId, roleIds);
         return success();
