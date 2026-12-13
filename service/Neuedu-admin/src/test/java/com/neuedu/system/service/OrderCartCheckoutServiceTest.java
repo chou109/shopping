@@ -2,10 +2,12 @@ package com.neuedu.system.service;
 
 import com.neuedu.common.core.domain.entity.SysUser;
 import com.neuedu.system.domain.Cart;
+import com.neuedu.system.domain.OrderInfo;
 import com.neuedu.system.domain.Product;
 import com.neuedu.system.domain.Shop;
 import com.neuedu.system.domain.UserAddress;
 import com.neuedu.system.mapper.OrderInfoMapper;
+import com.neuedu.system.mapper.SysUserMapper;
 import com.neuedu.system.service.impl.OrderInfoServiceImpl;
 import org.junit.Test;
 
@@ -22,6 +24,37 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.fail;
 
 public class OrderCartCheckoutServiceTest {
+    @Test
+    public void directOrderRejectsStalePaymentBeforeReservingStock() throws Exception {
+        CheckoutFixture fixture = new CheckoutFixture(false);
+        try {
+            fixture.service.createDirectOrder(7L, 101L, 2, 9L, new BigDecimal("19.80"), "checkout-1");
+            fail("changed price");
+        } catch (RuntimeException error) {
+            assertEquals("订单金额已变化，请重新确认商品价格", error.getMessage());
+        }
+        assertEquals(0, fixture.orderInserts);
+        assertEquals(0, fixture.stockUpdates);
+    }
+
+    @Test
+    public void retriesReuseOrderAndRequireOriginalSnapshot() throws Exception {
+        CheckoutFixture fixture = new CheckoutFixture(false);
+        List<Long> ids = java.util.Collections.singletonList(102L);
+        OrderInfo order = fixture.service.createOrderFromCart(7L, 9L, ids, BigDecimal.TEN, "checkout-2");
+        OrderInfo retry = fixture.service.createOrderFromCart(7L, 9L, ids, new BigDecimal("10.00"), "checkout-2");
+        assertEquals(order.getOrderNo(), retry.getOrderNo());
+        try {
+            fixture.service.createDirectOrder(7L, 101L, 1, 9L, BigDecimal.TEN, "checkout-2");
+            fail("changed snapshot");
+        } catch (RuntimeException error) {
+            assertEquals("本次提交已用于其他订单，请先查看我的订单", error.getMessage());
+        }
+        assertEquals(1, fixture.orderInserts);
+        assertEquals(1, fixture.cartClears);
+        assertEquals(1, fixture.stockUpdates);
+    }
+
     @Test
     public void rejectsMixedStoreCartBeforeCreatingOrderOrChangingInventory() throws Exception {
         CheckoutFixture fixture = new CheckoutFixture();
@@ -90,6 +123,8 @@ public class OrderCartCheckoutServiceTest {
         private int detailInserts;
         private int stockUpdates;
         private int cartClears;
+        private String snapshot;
+        private OrderInfo saved;
 
         private CheckoutFixture() throws Exception {
             this(true);
@@ -124,6 +159,7 @@ public class OrderCartCheckoutServiceTest {
                 return null;
             }));
             inject("orderDetailService", proxy(IOrderDetailService.class, (method, args) -> {
+                if ("selectOrderDetailByOrderNo".equals(method)) return java.util.Collections.emptyList();
                 if ("insertOrderDetail".equals(method)) detailInserts++;
                 return 1;
             }));
@@ -136,8 +172,17 @@ public class OrderCartCheckoutServiceTest {
             shop.setStatus(shopActive ? 1 : 2);
             inject("shopService", proxy(IShopService.class, (method, args) ->
                 "selectShopById".equals(method) ? shop : null));
+            inject("sysUserMapper", proxy(SysUserMapper.class, (method, args) -> 7L));
             inject("orderInfoMapper", proxy(OrderInfoMapper.class, (method, args) -> {
-                if ("insertOrderInfo".equals(method)) orderInserts++;
+                if ("findCheckoutOrder".equals(method)) {
+                    return snapshot == null ? null : snapshot.equals(args[2]) ? saved.getOrderNo() : "";
+                }
+                if ("saveCheckoutOrder".equals(method)) snapshot = (String) args[2];
+                if ("selectOrderInfoByOrderNo".equals(method)) return saved;
+                if ("insertOrderInfo".equals(method)) {
+                    orderInserts++;
+                    saved = (OrderInfo) args[0];
+                }
                 return 1;
             }));
         }

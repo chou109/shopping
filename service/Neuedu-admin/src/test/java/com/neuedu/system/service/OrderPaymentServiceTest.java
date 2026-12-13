@@ -90,15 +90,25 @@ public class OrderPaymentServiceTest {
         assertEquals(0, fixture.deductionCalls);
     }
 
+    @Test
+    public void expiredPaymentCommitsCancellationWithoutDebiting() throws Exception {
+        PaymentFixture fixture = new PaymentFixture(1, true, "100.00", "60.00");
+        fixture.order.setExpireTime(new java.util.Date(0));
+        assertEquals(IOrderInfoService.PAYMENT_EXPIRED,
+                fixture.service.payOrder("order-1", OrderStatusConstants.PAYMENT_BALANCE));
+        assertEquals(java.util.Collections.singletonList("cancel"), fixture.calls);
+        assertEquals(0, fixture.deductionCalls);
+    }
+
     private static class PaymentFixture {
         private final OrderInfoServiceImpl service = new OrderInfoServiceImpl();
+        private final OrderInfo order = new OrderInfo();
         private final List<String> calls = new ArrayList<>();
         private int deductionCalls;
         private Long fulfillmentShop = 8L;
 
         private PaymentFixture(int orderUpdateResult, boolean deductionSucceeds,
                                String balance, String payment) throws Exception {
-            OrderInfo order = new OrderInfo();
             order.setOrderNo("order-1");
             order.setStatus(OrderStatusConstants.WAIT_PAY);
             order.setUserId(7L);
@@ -109,6 +119,11 @@ public class OrderPaymentServiceTest {
 
             inject("orderInfoMapper", proxy(OrderInfoMapper.class, (method, args) -> {
                 if ("lockOrderForFulfillment".equals(method)) return order;
+                if ("selectOrderInfoByOrderNo".equals(method)) return order;
+                if ("cancelOrder".equals(method)) {
+                    calls.add("cancel");
+                    return 1;
+                }
                 if ("selectFulfillmentShopId".equals(method)) return fulfillmentShop;
                 if ("payOrder".equals(method)) {
                     calls.add("claim-order");

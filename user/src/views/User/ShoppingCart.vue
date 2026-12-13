@@ -495,16 +495,24 @@ const handleCheckout = async () => {
   }))
   purchaseOrder.value = {
     cartIds: selected.map(item => item.id),
+    requestId: crypto.randomUUID(),
     payment: actualTotalPrice.value
   }
   purchaseDialogVisible.value = true
 }
 
 const createCartOrder = async (addressId) => {
-  const { cartIds, payment } = purchaseOrder.value
-  const response = await createOrderFromCart(addressId, cartIds, payment.toFixed(2))
-  if (response.code !== 200) throw new Error(response.msg || '创建订单失败')
-  return response.data
+  const { cartIds, payment, requestId } = purchaseOrder.value
+  try {
+    const response = await createOrderFromCart(addressId, cartIds, payment.toFixed(2), requestId)
+    return response.data
+  } catch (error) {
+    if (error.code === 500) {
+      purchaseDialogVisible.value = false
+      await loadCartData()
+    }
+    throw error
+  }
 }
 
 const handlePayLater = async (orderData) => {
@@ -517,7 +525,7 @@ const handlePayLater = async (orderData) => {
     await loadCartData()
     router.push('/user/orders')
   } catch (error) {
-    ElMessage.error(error.message || '创建订单失败，请稍后重试')
+    if (error.code !== 500) ElMessage.warning('未收到下单结果，可重试本次提交或查看我的订单')
   } finally {
     checkoutInFlight.value = false
   }
@@ -542,7 +550,7 @@ const handlePayNow = async (orderData) => {
       await loadCartData()
       router.push('/user/orders')
     } else {
-      ElMessage.error(error.message || '创建订单失败，请稍后重试')
+      if (error.code !== 500) ElMessage.warning('未收到下单结果，可重试本次提交或查看我的订单')
     }
   } finally {
     checkoutInFlight.value = false

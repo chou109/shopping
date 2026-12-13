@@ -58,7 +58,7 @@ public interface IOrderInfoService extends IService<OrderInfo>
      */
     public OrderInfo createOrderFromCart(Long userId, Long addressId);
 
-    OrderInfo createOrderFromCart(Long userId, Long addressId, List<Long> cartIds, BigDecimal expectedPayment);
+    OrderInfo createOrderFromCart(Long userId, Long addressId, List<Long> cartIds, BigDecimal expectedPayment, String requestId);
 
     /**
      * 直接购买创建订单（单个商品）
@@ -70,6 +70,11 @@ public interface IOrderInfoService extends IService<OrderInfo>
      * @return 订单信息
      */
     public OrderInfo createDirectOrder(Long userId, Long productId, Integer quantity, Long addressId);
+
+    OrderInfo createDirectOrder(Long userId, Long productId, Integer quantity, Long addressId,
+                                BigDecimal expectedPayment, String requestId);
+
+    int PAYMENT_EXPIRED = -1;
 
     /**
      * 直接购买创建订单（支持自定义价格和备注，用于盲盒订单）

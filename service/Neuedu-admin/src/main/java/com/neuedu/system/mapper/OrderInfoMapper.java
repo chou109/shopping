@@ -25,6 +25,12 @@ public interface OrderInfoMapper extends BaseMapper<OrderInfo>
      */
     public OrderInfo selectOrderInfoById(Long id);
 
+    String findCheckoutOrder(@Param("userId") Long userId, @Param("requestId") String requestId,
+                             @Param("snapshot") String snapshot);
+
+    int saveCheckoutOrder(@Param("userId") Long userId, @Param("requestId") String requestId,
+                          @Param("snapshot") String snapshot, @Param("orderNo") String orderNo);
+
     /** 锁定当前用户包含指定商品且未删除的订单，供评价幂等校验使用。 */
     public OrderInfo lockOrderForProductReview(@Param("userId") Long userId,
                                                @Param("orderId") Long orderId,

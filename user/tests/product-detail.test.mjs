@@ -18,9 +18,10 @@ test('formats valid prices and prevents malformed values from rendering NaN', ()
 })
 
 test('builds direct-order requests from the purchase snapshot and selected address', () => {
-  const purchaseSnapshot = { productId: 42, quantity: 2 }
+  const purchaseSnapshot = { productId: 42, quantity: 2, price: '29.90', requestId: 'checkout-42' }
   const payload = buildDirectOrderPayload(purchaseSnapshot, 17)
-  assert.deepEqual(payload, { productId: 42, quantity: 2, addressId: 17 })
+  assert.deepEqual(payload, { productId: 42, quantity: 2, addressId: 17, expectedPayment: '59.80', requestId: 'checkout-42' })
+  assert.deepEqual(buildDirectOrderPayload(purchaseSnapshot, 17), payload)
 
   purchaseSnapshot.productId = 99
   assert.equal(payload.productId, 42)

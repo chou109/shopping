@@ -343,6 +343,7 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
     <update id="reserveStock">
         update product p set stock = stock - #{quantity}, update_time = now()
         where id = #{productId} and delete_flag = 0 and p.status = 1 and stock &gt;= #{quantity}
+        and p.price = #{price}
         and exists (
             select 1 from shop s join sys_user shop_owner on shop_owner.user_id = s.user_id
             where s.id = p.shop_id and s.status = 1 and s.delete_flag = 0

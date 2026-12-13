@@ -3,6 +3,7 @@ import lombok.RequiredArgsConstructor;
 
 import java.util.Collections;
 import java.util.List;
+import java.math.BigDecimal;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.neuedu.common.utils.DateUtils;
 import com.neuedu.common.utils.SecurityUtils;
@@ -210,9 +211,9 @@ public class ProductServiceImpl extends ServiceImpl<ProductMapper, Product> impl
     }
 
     @Override
-    public void reserveProductStock(Long productId, Long quantity) {
-        if (quantity == null || quantity <= 0 || productMapper.reserveStock(productId, quantity) != 1) {
-            throw new ServiceException("商品暂不可售或库存不足，请刷新后重试");
+    public void reserveProductStock(Long productId, Long quantity, BigDecimal price) {
+        if (quantity == null || quantity <= 0 || productMapper.reserveStock(productId, quantity, price) != 1) {
+            throw new ServiceException("商品价格、库存或上架状态已变化，请刷新后重新确认");
         }
     }
 

@@ -186,14 +186,15 @@ public class OrderInfoController extends BaseController {
     @PostMapping
     public AjaxResult createOrder(@RequestParam Long addressId,
                                   @RequestParam(required = false) List<Long> cartIds,
-                                  @RequestParam(required = false) BigDecimal expectedPayment) {
+                                  @RequestParam(required = false) BigDecimal expectedPayment,
+                                  @RequestParam(required = false) String requestId) {
         Long userId = SecurityUtils.getUserId();
         if (userId == null) {
             return error("用户未登录");
         }
 
         try {
-            OrderInfo orderInfo = orderInfoService.createOrderFromCart(userId, addressId, cartIds, expectedPayment);
+            OrderInfo orderInfo = orderInfoService.createOrderFromCart(userId, addressId, cartIds, expectedPayment, requestId);
             return success(orderInfo);
         } catch (RuntimeException e) {
             return error(e.getMessage());
@@ -233,7 +234,16 @@ public class OrderInfoController extends BaseController {
             if (product == null || Integer.valueOf(1).equals(product.getIsBlindBox())) {
                 return error("该商品不能通过普通购买接口下单");
             }
-            OrderInfo orderInfo = orderInfoService.createDirectOrder(userId, productId, quantity, addressId);
+            BigDecimal expected = null;
+            if (params.get("expectedPayment") != null) {
+                try {
+                    expected = new BigDecimal(params.get("expectedPayment").toString());
+                } catch (NumberFormatException e) {
+                    return error("订单金额格式无效");
+                }
+            }
+            String requestId = params.get("requestId") == null ? null : params.get("requestId").toString();
+            OrderInfo orderInfo = orderInfoService.createDirectOrder(userId, productId, quantity, addressId, expected, requestId);
             return success(orderInfo);
         } catch (RuntimeException e) {
             return error(e.getMessage());
@@ -333,6 +343,7 @@ public class OrderInfoController extends BaseController {
 
         try {
             int result = orderInfoService.payOrder(orderNo, paymentType);
+            if (result == IOrderInfoService.PAYMENT_EXPIRED) return error("订单已超时，库存已释放，请重新下单");
             return toAjax(result);
         } catch (RuntimeException e) {
             return error(e.getMessage());

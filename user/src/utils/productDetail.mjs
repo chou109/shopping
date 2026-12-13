@@ -11,5 +11,7 @@ export const formatProductPrice = value => {
 export const buildDirectOrderPayload = (purchase, addressId) => ({
   productId: purchase.productId,
   quantity: purchase.quantity,
+  expectedPayment: formatProductPrice(purchase.price * purchase.quantity),
+  requestId: purchase.requestId,
   addressId
 })

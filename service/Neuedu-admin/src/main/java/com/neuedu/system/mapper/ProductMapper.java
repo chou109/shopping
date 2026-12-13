@@ -123,7 +123,8 @@ public interface ProductMapper extends BaseMapper<Product>
 
     Long lockShopProductStock(@Param("shopId") Long shopId, @Param("productId") Long productId);
 
-    int reserveStock(@Param("productId") Long productId, @Param("quantity") Long quantity);
+    int reserveStock(@Param("productId") Long productId, @Param("quantity") Long quantity,
+                     @Param("price") java.math.BigDecimal price);
 
     int restoreStock(@Param("productId") Long productId, @Param("quantity") Long quantity);
 

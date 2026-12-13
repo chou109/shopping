@@ -44,11 +44,11 @@ export function addInfo(data) {
 }
 
 // 从购物车创建订单
-export function createOrderFromCart(addressId, cartIds, expectedPayment) {
+export function createOrderFromCart(addressId, cartIds, expectedPayment, requestId) {
   return request({
     url: '/system/orderInfo',
     method: 'post',
-    params: { addressId, cartIds: cartIds.join(','), expectedPayment }
+    params: { addressId, cartIds: cartIds.join(','), expectedPayment, requestId }
   })
 }
 

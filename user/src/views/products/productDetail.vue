@@ -592,17 +592,24 @@ const handleBuyNow = () => {
   }]
   purchaseOrder.value = {
     productId: product.value.id,
+    price: product.value.price,
+    requestId: crypto.randomUUID(),
     quantity: quantity.value
   }
   purchaseDialogVisible.value = true
 }
 
 const createPurchaseOrder = async (orderData) => {
-  const orderRes = await createDirectOrder(buildDirectOrderPayload(purchaseOrder.value, orderData.addressId))
-  if (orderRes.code !== 200 || !orderRes.data) {
-    throw new Error(orderRes.msg || '创建订单失败')
+  try {
+    const orderRes = await createDirectOrder(buildDirectOrderPayload(purchaseOrder.value, orderData.addressId))
+    return orderRes.data
+  } catch (error) {
+    if (error.code === 500) {
+      purchaseDialogVisible.value = false
+      await loadProductData()
+    }
+    throw error
   }
-  return orderRes.data
 }
 
 // 稍后支付
@@ -615,7 +622,7 @@ const handlePayLater = async (orderData) => {
     purchaseDialogVisible.value = false
     router.push('/user/orders')
   } catch (error) {
-    ElMessage.error(error.message || '创建订单失败，请稍后重试')
+    if (error.code !== 500) ElMessage.warning('未收到下单结果，可重试本次提交或查看我的订单')
   } finally {
     checkoutInFlight.value = false
   }
@@ -639,13 +646,12 @@ const handlePayNow = async (orderData) => {
       router.push('/user/orders')
     }
   } catch (error) {
-    console.error('支付失败:', error)
     if (createdOrder) {
       ElMessage.warning('订单已创建，支付结果需确认；请前往订单页面查看订单状态')
       purchaseDialogVisible.value = false
       router.push('/user/orders')
     } else {
-      ElMessage.error(error.message || '创建订单失败，请稍后重试')
+      if (error.code !== 500) ElMessage.warning('未收到下单结果，可重试本次提交或查看我的订单')
     }
   } finally {
     checkoutInFlight.value = false

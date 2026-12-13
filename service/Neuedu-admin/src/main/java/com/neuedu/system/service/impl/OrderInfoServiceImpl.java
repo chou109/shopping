@@ -12,6 +12,7 @@ import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.*;
+import java.util.function.Supplier;
 
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.neuedu.common.utils.DateUtils;
@@ -20,6 +21,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.security.access.AccessDeniedException;
 import com.neuedu.system.mapper.OrderInfoMapper;
 import com.neuedu.system.mapper.ProductCommentMapper;
+import com.neuedu.system.mapper.SysUserMapper;
 import com.neuedu.common.utils.SecurityUtils;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -56,6 +58,9 @@ public class OrderInfoServiceImpl extends ServiceImpl<OrderInfoMapper, OrderInfo
 
     @Autowired
     private ISysUserService sysUserService;
+
+    @Autowired
+    private SysUserMapper sysUserMapper;
 
     @Autowired(required = false)
     private IOrderStatusRecordService orderStatusRecordService;
@@ -149,12 +154,38 @@ public class OrderInfoServiceImpl extends ServiceImpl<OrderInfoMapper, OrderInfo
     @Transactional(rollbackFor = Exception.class)
     public OrderInfo createOrderFromCart(Long userId, Long addressId)
     {
-        return createOrderFromCart(userId, addressId, null, null);
+        return createOrderFromCart(userId, addressId, null, null, null);
     }
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public OrderInfo createOrderFromCart(Long userId, Long addressId, List<Long> cartIds, BigDecimal expectedPayment)
+    public OrderInfo createOrderFromCart(Long userId, Long addressId, List<Long> cartIds, BigDecimal expectedPayment, String requestId)
+    {
+        return checkout(userId, requestId, "cart:" + addressId + ":" + cartIds, expectedPayment,
+                () -> placeCartOrder(userId, addressId, cartIds, expectedPayment));
+    }
+
+    private OrderInfo checkout(Long userId, String requestId, String items, BigDecimal expected, Supplier<OrderInfo> create) {
+        if (requestId == null) return create.get();
+        if (!requestId.matches("[a-zA-Z0-9_-]{8,64}") || expected == null || expected.signum() < 0) {
+            throw new ServiceException("请重新确认订单及金额");
+        }
+        // 先锁定买家再读快照，同一请求重试时购物车可能已被第一次提交清空。
+        if (sysUserMapper.lockUserForUpdate(userId) == null) throw new ServiceException("用户不存在或已停用");
+        String snapshot = items + ":" + expected.stripTrailingZeros();
+        String existing = orderInfoMapper.findCheckoutOrder(userId, requestId, snapshot);
+        if (existing != null) {
+            if (existing.isEmpty()) throw new ServiceException("本次提交已用于其他订单，请先查看我的订单");
+            OrderInfo order = selectOrderInfoByOrderNo(existing);
+            if (order == null || !userId.equals(order.getUserId())) throw new ServiceException("原订单不可用，请查看我的订单");
+            return order;
+        }
+        OrderInfo order = create.get();
+        orderInfoMapper.saveCheckoutOrder(userId, requestId, snapshot, order.getOrderNo());
+        return order;
+    }
+
+    private OrderInfo placeCartOrder(Long userId, Long addressId, List<Long> cartIds, BigDecimal expectedPayment)
     {
         // 1. 验证用户
         SysUser sysUser = sysUserService.selectUserById(userId);
@@ -309,7 +340,7 @@ public class OrderInfoServiceImpl extends ServiceImpl<OrderInfoMapper, OrderInfo
 
         // 8. 扣减商品库存（预扣）
         for (Cart cartItem : cartItems) {
-            productService.reserveProductStock(cartItem.getProductId(), cartItem.getQuantity().longValue());
+            productService.reserveProductStock(cartItem.getProductId(), cartItem.getQuantity().longValue(), cartItem.getProductUnitPrice());
         }
 
         // 只移除这次结算实际使用的购物车条目。并发结算已移除条目时回滚本单。
@@ -332,6 +363,20 @@ public class OrderInfoServiceImpl extends ServiceImpl<OrderInfoMapper, OrderInfo
     @Override
     @Transactional(rollbackFor = Exception.class)
     public OrderInfo createDirectOrder(Long userId, Long productId, Integer quantity, Long addressId)
+    {
+        return createDirectOrder(userId, productId, quantity, addressId, null, null);
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public OrderInfo createDirectOrder(Long userId, Long productId, Integer quantity, Long addressId,
+                                       BigDecimal expectedPayment, String requestId)
+    {
+        return checkout(userId, requestId, "direct:" + addressId + ":" + productId + ":" + quantity, expectedPayment,
+                () -> placeDirectOrder(userId, productId, quantity, addressId, expectedPayment));
+    }
+
+    private OrderInfo placeDirectOrder(Long userId, Long productId, Integer quantity, Long addressId, BigDecimal expectedPayment)
     {
         // 1. 验证用户
         SysUser sysUser = sysUserService.selectUserById(userId);
@@ -370,6 +415,9 @@ public class OrderInfoServiceImpl extends ServiceImpl<OrderInfoMapper, OrderInfo
 
         // 4. 计算总金额
         BigDecimal totalAmount = product.getPrice().multiply(new BigDecimal(quantity));
+        if (expectedPayment != null && totalAmount.compareTo(expectedPayment) != 0) {
+            throw new ServiceException("订单金额已变化，请重新确认商品价格");
+        }
 
         // 5. 生成订单号
         String orderNo = generateOrderNo();
@@ -437,7 +485,7 @@ public class OrderInfoServiceImpl extends ServiceImpl<OrderInfoMapper, OrderInfo
         }
 
         // 8. 扣减商品库存（预扣）
-        productService.reserveProductStock(productId, quantity.longValue());
+        productService.reserveProductStock(productId, quantity.longValue(), product.getPrice());
 
         // 设置订单明细列表
         List<OrderDetail> orderDetails = new ArrayList<>();
@@ -565,7 +613,7 @@ public class OrderInfoServiceImpl extends ServiceImpl<OrderInfoMapper, OrderInfo
         }
 
         // 8. 扣减商品库存（预扣）
-        productService.reserveProductStock(productId, quantity.longValue());
+        productService.reserveProductStock(productId, quantity.longValue(), product.getPrice());
 
         // 设置订单明细列表
         List<OrderDetail> orderDetailList = new ArrayList<>();
@@ -601,9 +649,9 @@ public class OrderInfoServiceImpl extends ServiceImpl<OrderInfoMapper, OrderInfo
 
         // 验证订单是否已超时
         if (orderInfo.getExpireTime() != null && orderInfo.getExpireTime().before(DateUtils.getNowDate())) {
-            // 自动取消超时订单
+            // 取消与库存回补需要提交，抛出异常会把它们一起回滚。
             cancelOrder(orderNo, "支付超时");
-            throw new RuntimeException("订单已超时，请重新下单");
+            return PAYMENT_EXPIRED;
         }
 
         if (orderInfoMapper.selectFulfillmentShopId(orderNo) == null) {

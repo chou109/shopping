@@ -1,6 +1,7 @@
 package com.neuedu.system.service;
 
 import java.util.List;
+import java.math.BigDecimal;
 import com.neuedu.system.domain.Product;
 import com.neuedu.system.domain.PublicProductQuery;
 import com.baomidou.mybatisplus.extension.service.IService;
@@ -117,7 +118,7 @@ public interface IProductService extends IService<Product>
      */
     public int updateProductStock(Long productId, Long quantity);
 
-    void reserveProductStock(Long productId, Long quantity);
+    void reserveProductStock(Long productId, Long quantity, BigDecimal price);
 
     void restoreProductStock(Long productId, Long quantity);
 
