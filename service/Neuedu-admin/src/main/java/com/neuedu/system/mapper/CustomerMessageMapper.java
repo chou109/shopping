@@ -24,7 +24,10 @@ public interface CustomerMessageMapper extends BaseMapper<CustomerMessage>
     List<Map<String, Object>> selectShopSessionList(@Param("shopId") Long shopId);
 
     int markShopSessionRead(@Param("shopId") Long shopId, @Param("sessionId") String sessionId,
-                            @Param("receiverType") Integer receiverType);
+                            @Param("receiverType") Integer receiverType, @Param("throughId") Long throughId);
+
+    int resolveShopSession(@Param("shopId") Long shopId, @Param("sessionId") String sessionId,
+                           @Param("messageId") Long messageId);
 
     int openHandoff(@Param("sessionId") String sessionId, @Param("messageId") Long messageId);
 

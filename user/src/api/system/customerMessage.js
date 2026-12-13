@@ -52,13 +52,14 @@ const shopConversationUrl = shopId => `/system/customerMessage/user/shops/${shop
 
 export async function getShopConversation(shopId, options = {}) {
   const response = await request({ url: shopConversationUrl(shopId), ...options })
-  return { ...response, data: response.data?.messages, shopName: response.data?.shopName, available: response.data?.available }
+  return { ...response, data: response.data?.messages, shopName: response.data?.shopName,
+    shopState: response.data?.shopState, available: response.data?.available }
 }
 
 export function sendShopMessage(shopId, draft) {
   return request({ url: shopConversationUrl(shopId), method: 'post', data: draft })
 }
 
-export function markShopConversationRead(shopId) {
-  return request({ url: `${shopConversationUrl(shopId)}/read`, method: 'put' })
+export function markShopConversationRead(shopId, throughId) {
+  return request({ url: `${shopConversationUrl(shopId)}/read`, method: 'put', params: { throughId } })
 }

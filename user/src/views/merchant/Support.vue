@@ -11,7 +11,7 @@
         :aria-pressed="active?.sessionId === session.sessionId" :disabled="sending" @click="openConversation(session)">
         <strong>{{ session.userName || '买家' }}</strong>
         <span v-if="session.unreadCount" class="inbox-unread" :aria-label="`${session.unreadCount} 条未读`">{{ session.unreadCount }}</span>
-        <span class="inbox-preview">{{ session.lastMessage }}</span>
+        <span class="inbox-preview">{{ shopSupportLabels[session.shopState] }} · {{ session.lastMessage }}</span>
       </button>
     </aside>
     <section class="support-conversation" aria-label="咨询详情">
@@ -20,6 +20,9 @@
         <header class="thread-header">
           <el-button class="back-to-inbox" link type="primary" :disabled="sending" @click="closeConversation">返回会话</el-button>
           <h3>{{ active.userName || '买家' }}</h3>
+          <span role="status">{{ shopSupportLabels[state] }}</span>
+          <el-button v-if="state === 'replied'" size="small" :disabled="sending || loadingMessages || Boolean(messageError)"
+            @click="resolve">标记已解决</el-button>
         </header>
         <div ref="thread" class="inbox-thread" :aria-busy="loadingMessages">
           <p v-if="messageError" role="alert">
@@ -53,18 +56,19 @@
 </template>
 
 <script setup>
-import { nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
 import { ElMessage } from 'element-plus'
 import {
-  listShopSupportSessions, getShopSupportMessages, replyToShopSupport, markShopSupportRead
+  listShopSupportSessions, getShopSupportMessages, replyToShopSupport, markShopSupportRead, resolveShopSupport
 } from '@/api/system/merchant'
-import { readCustomerMessageList } from '@/utils/customerMessageData.mjs'
+import { readCustomerMessageList, shopSupportLabels, shopSupportState } from '@/utils/customerMessageData.mjs'
 
 defineProps({ shop: { type: Object, required: true } })
 
 const active = ref(null)
 const sessions = ref([])
 const messages = ref([])
+const state = computed(() => shopSupportState(messages.value.at(-1)))
 const thread = ref(null)
 const draft = ref('')
 const loadingSessions = ref(false)
@@ -126,7 +130,7 @@ async function loadMessages(quiet = false) {
     if (!isCurrent(id, version)) return
     if (nearBottom && thread.value) thread.value.scrollTop = thread.value.scrollHeight
     if (list.some(message => message.senderType === 1 && Number(message.isRead) === 0)) {
-      await markShopSupportRead(id)
+      await markShopSupportRead(id, list.at(-1).id)
       if (isCurrent(id, version)) {
         sessions.value = sessions.value.map(session => session.sessionId === id ? { ...session, unreadCount: 0 } : session)
       }
@@ -146,6 +150,24 @@ async function refresh() {
     await loadMessages(true)
   } finally {
     checkingThread = false
+  }
+}
+
+async function resolve() {
+  if (sending.value || state.value !== 'replied') return
+  const id = active.value.sessionId
+  const version = ++conversationVersion
+  sending.value = true
+  try {
+    await resolveShopSupport(id, messages.value.at(-1).id)
+    if (isCurrent(id, version)) ElMessage.success('已解决，买家追问后会重新进入待回复')
+  } catch { /* 请求层提示会话变化，重新读取最新消息。 */ }
+  finally {
+    if (isCurrent(id, version)) {
+      sending.value = false
+      await loadMessages()
+      await loadSessions()
+    }
   }
 }
 

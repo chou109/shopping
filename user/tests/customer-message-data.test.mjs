@@ -1,7 +1,15 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 
-import { CustomerMessageDataError, readCustomerMessageList, readCustomerUnreadCount } from '../src/utils/customerMessageData.mjs'
+import { CustomerMessageDataError, readCustomerMessageList, readCustomerUnreadCount, shopSupportState } from '../src/utils/customerMessageData.mjs'
+
+test('shop resolution follows the last reply and is independent of read receipts', () => {
+  assert.equal(shopSupportState(), '')
+  assert.equal(shopSupportState({ senderType: 1, isRead: 1 }), 'pending')
+  assert.equal(shopSupportState({ senderType: 2, isRead: 1 }), 'replied')
+  assert.equal(shopSupportState({ senderType: 2, isRead: 0, shopResolvedAt: '2026-12-01' }), 'resolved')
+  assert.equal(shopSupportState({ senderType: 1, isRead: 0 }), 'pending')
+})
 
 test('reads successful message lists and unread counts', () => {
   const messages = [{ id: 3, content: '你好' }]

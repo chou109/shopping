@@ -48,6 +48,7 @@ import { ref, onMounted, onBeforeUnmount } from 'vue'
 import { useRouter } from 'vue-router'
 import { ChatDotRound, Shop } from '@element-plus/icons-vue'
 import { getUserSessions } from '@/api/system/customerMessage'
+import { shopSupportLabels } from '@/utils/customerMessageData.mjs'
 import { getProductImageUrl } from '@/utils/image'
 
 const router = useRouter()
@@ -120,7 +121,7 @@ const loadSessions = async () => {
 
 // 打开聊天
 function sessionTitle(session) {
-  if (session.shopId) return `${session.shopName || '店铺'} · 店铺客服`
+  if (session.shopId) return [session.shopName || '店铺', '店铺客服', shopSupportLabels[session.shopState]].filter(Boolean).join(' · ')
   if (Number(session.receiverId) === 1) return '平台客服'
   return session.shopName ? `${session.shopName} · 历史会话` : '历史客服会话'
 }

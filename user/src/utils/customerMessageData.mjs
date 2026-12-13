@@ -1,3 +1,11 @@
+export const shopSupportLabels = { pending: '待回复', replied: '已回复', resolved: '已解决' }
+
+export function shopSupportState(lastMessage) {
+  if (!lastMessage) return ''
+  if (lastMessage.senderType === 1) return 'pending'
+  return lastMessage.shopResolvedAt ? 'resolved' : 'replied'
+}
+
 export class CustomerMessageDataError extends Error {
   constructor(message) {
     super(message)

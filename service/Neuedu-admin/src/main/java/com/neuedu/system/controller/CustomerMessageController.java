@@ -167,8 +167,8 @@ public class CustomerMessageController extends BaseController
     }
 
     @PutMapping("/user/shops/{shopId}/read")
-    public AjaxResult markShopConversationRead(@PathVariable Long shopId) {
-        return success(customerMessageService.markBuyerShopConversationRead(getUserId(), shopId));
+    public AjaxResult markShopConversationRead(@PathVariable Long shopId, @RequestParam(required = false) Long throughId) {
+        return success(customerMessageService.markBuyerShopConversationRead(getUserId(), shopId, throughId));
     }
 
     // ============ 平台客服接口 ============

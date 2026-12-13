@@ -71,10 +71,15 @@ public class CustomerMessageServiceImpl extends ServiceImpl<CustomerMessageMappe
     public Map<String, Object> getBuyerShopConversation(Long userId, Long shopId) {
         Shop shop = shops.selectShopById(shopId);
         String shopName = shop == null || shop.getShopName() == null ? "" : shop.getShopName();
+        List<CustomerMessage> messages = customerMessageMapper.selectShopMessages(shopId, shopSessionId(userId, shopId));
+        CustomerMessage last = messages.isEmpty() ? null : messages.get(messages.size() - 1);
+        String state = last == null ? "" : CustomerMessage.SENDER_TYPE_USER.equals(last.getSenderType())
+                ? "pending" : last.getShopResolvedAt() == null ? "replied" : "resolved";
         return Map.of(
                 "shopName", shopName,
+                "shopState", state,
                 "available", shop != null && shops.hasShopSupport(shopId),
-                "messages", customerMessageMapper.selectShopMessages(shopId, shopSessionId(userId, shopId)));
+                "messages", messages);
     }
 
     @Override
@@ -108,9 +113,9 @@ public class CustomerMessageServiceImpl extends ServiceImpl<CustomerMessageMappe
     }
 
     @Override
-    public int markBuyerShopConversationRead(Long userId, Long shopId) {
+    public int markBuyerShopConversationRead(Long userId, Long shopId, Long throughId) {
         return customerMessageMapper.markShopSessionRead(shopId, shopSessionId(userId, shopId),
-                CustomerMessage.SENDER_TYPE_USER);
+                CustomerMessage.SENDER_TYPE_USER, throughId);
     }
 
     @Override
@@ -141,10 +146,20 @@ public class CustomerMessageServiceImpl extends ServiceImpl<CustomerMessageMappe
 
     @Override
     @Transactional
-    public int markMerchantSupportRead(String sessionId) {
+    public int markMerchantSupportRead(String sessionId, Long throughId) {
         Long shopId = shopAccess.lockShop().getId();
         requireShopSessionBuyer(shopId, sessionId);
-        return customerMessageMapper.markShopSessionRead(shopId, sessionId, CustomerMessage.SENDER_TYPE_ADMIN);
+        return customerMessageMapper.markShopSessionRead(shopId, sessionId, CustomerMessage.SENDER_TYPE_ADMIN, throughId);
+    }
+
+    @Override
+    @Transactional
+    public void resolveShopConversation(String sessionId, Long messageId) {
+        Long shopId = shopAccess.lockShop().getId();
+        requireShopSessionBuyer(shopId, sessionId);
+        if (messageId == null || customerMessageMapper.resolveShopSession(shopId, sessionId, messageId) != 1) {
+            throw new ServiceException("请核对最新消息，回复后再标记为已解决");
+        }
     }
 
     private Long requireShopSessionBuyer(Long shopId, String sessionId) {

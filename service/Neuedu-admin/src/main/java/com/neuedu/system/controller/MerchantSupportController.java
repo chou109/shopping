@@ -32,7 +32,13 @@ public class MerchantSupportController extends BaseController {
     }
 
     @PutMapping("/{sessionId}/read")
-    public AjaxResult markRead(@PathVariable String sessionId) {
-        return success(messages.markMerchantSupportRead(sessionId));
+    public AjaxResult markRead(@PathVariable String sessionId, @RequestParam(required = false) Long throughId) {
+        return success(messages.markMerchantSupportRead(sessionId, throughId));
+    }
+
+    @PutMapping("/{sessionId}/resolve")
+    public AjaxResult resolve(@PathVariable String sessionId, @RequestBody Map<String, Long> body) {
+        messages.resolveShopConversation(sessionId, body.get("messageId"));
+        return success();
     }
 }

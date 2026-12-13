@@ -52,4 +52,9 @@ export const getShopSupportMessages = id => request({ url: supportSessionUrl(id)
 export const replyToShopSupport = (id, content) => request({
   url: `${supportSessionUrl(id)}/reply`, method: 'post', data: { content }
 })
-export const markShopSupportRead = id => request({ url: `${supportSessionUrl(id)}/read`, method: 'put' })
+export const markShopSupportRead = (id, throughId) => request({
+  url: `${supportSessionUrl(id)}/read`, method: 'put', params: { throughId }
+})
+export const resolveShopSupport = (id, messageId) => request({
+  url: `${supportSessionUrl(id)}/resolve`, method: 'put', data: { messageId }
+})

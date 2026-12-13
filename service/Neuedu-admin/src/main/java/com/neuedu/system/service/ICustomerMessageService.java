@@ -22,7 +22,7 @@ public interface ICustomerMessageService extends IService<CustomerMessage>
     CustomerMessage sendBuyerShopMessage(Long userId, String userName, Long shopId, String content,
                                          String orderNo, Long productId);
 
-    int markBuyerShopConversationRead(Long userId, Long shopId);
+    int markBuyerShopConversationRead(Long userId, Long shopId, Long throughId);
 
     List<Map<String, Object>> getMerchantSupportSessions();
 
@@ -30,7 +30,9 @@ public interface ICustomerMessageService extends IService<CustomerMessage>
 
     CustomerMessage replyToShopConversation(String sessionId, String content);
 
-    int markMerchantSupportRead(String sessionId);
+    int markMerchantSupportRead(String sessionId, Long throughId);
+
+    void resolveShopConversation(String sessionId, Long messageId);
 
     Map<String, Object> getUserHandoff(Long userId, Long receiverId);
 

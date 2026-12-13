@@ -11,7 +11,10 @@
     </SupportHeader>
 
     <section class="human-conversation support-surface" aria-label="人工客服对话">
-      <p v-if="gogoHandoffStatus" class="handoff-status" :class="`is-${gogoHandoffStatus}`" role="status">
+      <p v-if="shopId && shopState" class="handoff-status" :class="`is-${shopState}`" role="status">
+        {{ shopSupportLabels[shopState] }}<template v-if="shopState === 'resolved'"> · 继续发送消息可重新咨询</template>
+      </p>
+      <p v-else-if="gogoHandoffStatus" class="handoff-status" :class="`is-${gogoHandoffStatus}`" role="status">
         {{ handoffLabels[gogoHandoffStatus] }}
       </p>
       <div ref="messageListRef" class="support-thread" @scroll.passive="trackScroll">
@@ -91,7 +94,7 @@ import {
 } from '@/api/system/customerMessage'
 import SupportHeader from '@/components/SupportHeader/index.vue'
 import { useSupportViewport } from '@/composables/useSupportViewport'
-import { CustomerMessageDataError, readCustomerMessageList, readCustomerUnreadCount } from '@/utils/customerMessageData.mjs'
+import { CustomerMessageDataError, readCustomerMessageList, readCustomerUnreadCount, shopSupportLabels } from '@/utils/customerMessageData.mjs'
 import { formatGogoHandoffDraft, GOGO_HANDOFF_STORAGE_KEY, getGogoHandoffReplyStatus } from '@/utils/gogoHandoff.mjs'
 
 const store = useStore()
@@ -118,6 +121,7 @@ const messageListRef = ref(null)
 const composerInput = ref(null)
 const followLatest = ref(true)
 const shopName = ref('')
+const shopState = ref('')
 const shopAvailable = ref(null)
 const attachedProductId = ref(null)
 const attachedOrderNo = ref('')
@@ -207,12 +211,14 @@ function loadConversation(shop, receiver) {
 }
 
 function markConversationRead(shop, receiver) {
-  return shop ? markShopConversationRead(shop) : markAsRead(receiver)
+  if (!messages.value.length) return
+  return shop ? markShopConversationRead(shop, messages.value.at(-1).id) : markAsRead(receiver)
 }
 
 function updateConversationInfo(response, list) {
   if (shopId.value) {
     shopName.value = response.shopName || ''
+    shopState.value = response.shopState || ''
     shopAvailable.value = response.available === true
   } else {
     updateHandoffStatus(response, list)
@@ -311,6 +317,7 @@ const sendMessage = async () => {
     if (!componentActive || version !== conversationVersion) return
     if (response.code === 200) {
       handoffDraft.value = false
+      if (requestShopId) shopState.value = 'pending'
       clearAttachment()
       gogoHandoffPrefilled.value = false
       // 替换临时消息
@@ -455,6 +462,7 @@ watch([receiverId, shopId, () => route.query.source, consultationDraft, productC
   conversationVersion += 1
   messages.value = []
   shopName.value = ''
+  shopState.value = ''
   shopAvailable.value = null
   sending.value = false
   gogoHandoffPrefilled.value = false
@@ -509,7 +517,7 @@ onUnmounted(() => {
   .composer-meta { justify-content: end; }
   .shortcut { display: none; }
 }
-.is-compact :is(.handoff-status, .handoff-context-note, .composer-meta) { display: none; }
+.is-compact :is(.handoff-context-note, .composer-meta) { display: none; }
 .is-compact .human-composer { padding: 2px 5px; }
 .is-compact .human-form { padding: 2px; }
 .is-compact .human-form textarea { box-sizing: border-box; height: 36px; font-size: 16px; }

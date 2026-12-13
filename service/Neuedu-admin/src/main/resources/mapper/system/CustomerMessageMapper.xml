@@ -45,6 +45,7 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
         <result property="id"           column="id"             />
         <result property="sessionId"    column="session_id"     />
         <result property="shopId"       column="shop_id"        />
+        <result property="shopResolvedAt" column="shop_resolved_at" />
         <result property="senderId"     column="sender_id"      />
         <result property="senderType"   column="sender_type"    />
         <result property="senderName"   column="sender_name"    />
@@ -64,7 +65,7 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
     </resultMap>
 
     <sql id="selectCustomerMessageVo">
-        select id, session_id, shop_id, sender_id, sender_type, sender_name, sender_avatar,
+        select id, session_id, shop_id, shop_resolved_at, sender_id, sender_type, sender_name, sender_avatar,
                receiver_id, receiver_type, content, message_type, order_id, product_id, 
                is_read, read_time, status, create_time, update_time,
                (select oi.order_no from order_info oi
@@ -140,8 +141,17 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
         order by id asc limit 1
     </select>
 
+    <sql id="shopSupportState">
+        (select case when latest.sender_type = 1 then 'pending'
+                     when latest.shop_resolved_at is null then 'replied' else 'resolved' end
+         from customer_message latest
+         where latest.session_id = cm.session_id and latest.shop_id is not null and latest.status = 1
+         order by latest.create_time desc, latest.id desc limit 1)
+    </sql>
+
     <select id="selectShopSessionList" resultType="java.util.HashMap">
         select cm.session_id as sessionId,
+               <include refid="shopSupportState"/> as shopState,
                max(case when cm.sender_type = 1 then cm.sender_name end) as userName,
                max(cm.create_time) as lastMessageTime,
                (select latest.content from customer_message latest
@@ -158,6 +168,16 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
         update customer_message set is_read = 1, read_time = now(), update_time = now()
         where shop_id = #{shopId} and session_id = #{sessionId} and status = 1
           and receiver_type = #{receiverType} and is_read = 0
+          <if test="throughId != null">and id &lt;= #{throughId}</if>
+    </update>
+
+    <update id="resolveShopSession">
+        update customer_message reply
+        left join customer_message newer on newer.shop_id = reply.shop_id
+            and newer.session_id = reply.session_id and newer.status = 1 and newer.id > reply.id
+        set reply.shop_resolved_at = now()
+        where reply.shop_id = #{shopId} and reply.session_id = #{sessionId} and reply.id = #{messageId}
+          and reply.sender_type = 2 and reply.status = 1 and reply.shop_resolved_at is null and newer.id is null
     </update>
 
     <!-- 查询用户的会话列表（去重） -->
@@ -165,6 +185,7 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
         SELECT 
             cm.session_id as sessionId,
             MAX(cm.shop_id) as shopId,
+            <include refid="shopSupportState"/> as shopState,
             COALESCE(MAX(s.shop_name), MAX(CASE WHEN cm.sender_type = 2 THEN cm.sender_name END)) as shopName,
             MAX(CASE WHEN cm.sender_type = 1 THEN cm.receiver_id END) as receiverId,
             (SELECT cm3.create_time FROM customer_message cm3 

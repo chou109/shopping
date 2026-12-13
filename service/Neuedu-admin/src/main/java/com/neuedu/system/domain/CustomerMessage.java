@@ -38,6 +38,8 @@ public class CustomerMessage extends BaseEntity
     /** 店铺会话的归属。平台及历史会话为空。 */
     private Long shopId;
 
+    private Date shopResolvedAt;
+
     /** 发送者ID（用户或商家） */
     @Schema(title = "发送者ID")
     @Excel(name = "发送者ID")
