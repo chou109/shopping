@@ -9,13 +9,13 @@ const props = defineProps({
         type: String,
         default: '100%'
     },
+    placeholder: String,
     mode: {
         type: String,
         default: 'input' // 'show'
     },
 })
-const height = ref('200px')
-const width = ref('100%')
+const { height, width, mode, placeholder } = toRefs(props)
 const emit = defineEmits(['change'])
 const length = ref(0)
 const texts = ref({})
@@ -64,7 +64,7 @@ function filterChain(str) {
     return str
 }
 const Codeformatting = () => {
-    const array = ('' + model.value).split("\n");
+    const array = String(model.value ?? '').split("\n");
     let div_id = 0;
     let temp = null;
     function render(temp) {
@@ -94,23 +94,21 @@ const Codeformatting = () => {
         temp = null
     }
 
+    if (temp !== null) render(temp)
     length.value = div_id
 }
-watch(() => model.value, () => {
-    Codeformatting()
-    emit('change', {
-        texts: texts.value,
-        htmls: htmls.value,
-        length: length.value,
-        scrollTop: sqlInput.value?.scrollTop || 0,
-        scrollLeft: sqlInput.value?.scrollLeft || 0
-    })
-})
-
 const sqlInput = ref(null)
 const sqlShow = ref(null)
-let styleObserver = null
-function wheelHandler(e) {
+watch(model, () => {
+    Codeformatting()
+    nextTick(wheelHandler)
+})
+onMounted(() => {
+    Codeformatting()
+    wheelHandler()
+})
+
+function wheelHandler() {
     if (!sqlInput.value || !sqlShow.value) return
     sqlShow.value.scrollTop = sqlInput.value.scrollTop
     sqlShow.value.scrollLeft = sqlInput.value.scrollLeft
@@ -122,128 +120,52 @@ function wheelHandler(e) {
         scrollLeft: sqlInput.value?.scrollLeft || 0
     })
 }
-
-
-onMounted(() => {
-    styleObserver = new MutationObserver(() => {
-        if (!sqlInput.value) return
-        height.value = getComputedStyle(sqlInput.value).getPropertyValue('height');
-        width.value = getComputedStyle(sqlInput.value).getPropertyValue('width');
-    });
-    //开始观测
-    const config = { attributes: true, childList: false, subtree: true, attributeFilter: ['style'], attributeOldValue: true };
-    styleObserver.observe(sqlInput.value, config);
-    Codeformatting()
-    height.value = props.height
-    width.value = props.width
-
-    emit('change', {
-        texts: texts.value,
-        htmls: htmls.value,
-        length: length.value,
-        scrollTop: sqlInput.value?.scrollTop || 0,
-        scrollLeft: sqlInput.value?.scrollLeft || 0
-    })
-})
-
-onBeforeUnmount(() => {
-    styleObserver?.disconnect()
-    styleObserver = null
-})
 </script>
 <template>
     <div class="sql-wrap" :style="{ height, width }">
-        <textarea v-show="mode === 'input'" class="sql-input" ref="sqlInput"
-            @scroll="wheelHandler" v-model="model" :style="{ height, width }"></textarea>
-        <div class="sql-show" ref="sqlShow" @scroll="wheelHandler" :style="{ height, width }">
+        <textarea v-show="mode === 'input'" class="sql-input" ref="sqlInput" aria-label="SQL 语句" :placeholder="placeholder" spellcheck="false" wrap="off"
+            @scroll="wheelHandler" v-model="model"></textarea>
+        <div class="sql-show" :aria-hidden="mode === 'input'" ref="sqlShow">
             <div class='sql-line' v-for="index in length" :key="index" v-html="htmls[index - 1]"></div>
         </div>
     </div>
 </template>
-<style lang="scss" scoped>
+<style scoped>
 .sql-wrap {
-
-    $line-height: 25px;
     position: relative;
-    width: 100%;
-    height: 200px;
-    overflow: auto;
-    border: 1px solid #ccc;
+    max-width: 100%;
     overflow: hidden;
-
-    .sql-line {
-        min-height: $line-height
-    }
-
-    :deep(.sql-show) {
-        .code-tag {
-            color: green;
-        }
-
-        .code-sql {
-            color: rgb(1, 176, 176);
-        }
-
-        .code-fun-params {
-            color: bisque;
-        }
-
-        .code-insert-params {
-            color: rgb(158, 156, 225);
-        }
-
-    }
-
-    .base-font {
-        position: absolute;
-        top: 0;
-        font-size: 18px;
-        line-height: $line-height;
-        font-family: 'Microsoft YaHei';
-        font-feature-settings: normal;
-        font-kerning: auto;
-        font-optical-sizing: auto;
-        font-size: 18px;
-        font-stretch: 100%;
-        font-style: normal;
-        font-variant-alternates: normal;
-        font-variant-caps: normal;
-        font-variant-east-asian: normal;
-        font-variant-ligatures: normal;
-        font-variant-numeric: normal;
-        font-variant-position: normal;
-        font-variation-settings: normal;
-        font-weight: 400;
-        letter-spacing: normal;
-        text-align: start;
-        text-indent: 0px;
-        text-shadow: rgba(0, 0, 0, 0.5) 0px 0px 0px;
-        text-transform: none;
-        text-wrap: wrap;
-        white-space-collapse: preserve;
-        word-break: break-all;
-        white-space: nowrap;
-    }
-
-    .sql-input {
-        @extend .base-font;
-        caret-color: black;
-        width: 100%;
-        z-index: 2;
-        mix-blend-mode: multiply;
-        color: transparent;
-        text-shadow: 0 0 0px rgba(0, 0, 0, 0);
-        white-space: nowrap;
-    }
-
-    .sql-show {
-        @extend .base-font;
-        padding: 2px;
-        border: 0.8px solid;
-        width: 100%;
-        color: black;
-        overflow: auto;
-        scrollbar-color: transparent transparent;
-    }
+    border: 1px solid var(--shop-line);
+    border-radius: 10px;
+    background: var(--shop-page);
 }
+.sql-wrap:focus-within { border-color: var(--shop-accent-strong); }
+.sql-wrap .sql-input, .sql-wrap .sql-show {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 12px;
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    border: 0;
+    font: 14px/24px Consolas, monospace;
+    white-space: pre;
+    overflow: auto;
+}
+.sql-input {
+    z-index: 1;
+    resize: none;
+    caret-color: var(--shop-ink);
+    background: transparent;
+    color: transparent;
+    outline: 0;
+}
+.sql-input::placeholder { color: var(--shop-muted); }
+.sql-show { color: var(--shop-ink); scrollbar-width: none; }
+.sql-line { min-height: 24px; }
+.sql-line :deep(.code-tag) { color: #8e4411; }
+.sql-line :deep(.code-sql) { color: #006653; }
+.sql-line :deep(.code-fun-params) { color: #603b97; }
+.sql-line :deep(.code-insert-params) { color: var(--shop-accent-strong); }
 </style>
