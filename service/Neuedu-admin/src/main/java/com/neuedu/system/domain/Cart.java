@@ -113,6 +113,10 @@ public class Cart extends BaseEntity
     @TableField(exist = false)
     private Product product;
 
+    @Schema(title = "商品所属店铺名称")
+    @TableField(exist = false)
+    private String shopName;
+
     /** 关联活动信息（非数据库字段） */
     @Schema(title = "关联活动信息")
     @TableField(exist = false)

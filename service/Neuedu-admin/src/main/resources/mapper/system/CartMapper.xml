@@ -22,6 +22,7 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
         <result property="productUnitPrice"    column="product_unit_price"    />
         <result property="selected"    column="selected"    />
         <result property="productTotalPrice"    column="product_total_price"    />
+        <result property="shopName"    column="shop_name"    />
 
         <!-- 关联用户信息 -->
         <association property="user" javaType="User">
@@ -100,6 +101,7 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
         p.stock as p_stock,
         p.status as p_status,
         p.shop_id as p_shop_id,
+        s.shop_name,
         p.is_blind_box as p_is_blind_box,
         <!-- 活动信息 -->
         a.name as a_name,
@@ -110,6 +112,7 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
         from cart c
         left join user u on c.user_id = u.id and u.delete_flag = 0
         left join product p on c.product_id = p.id and p.delete_flag = 0
+        left join shop s on s.id = p.shop_id and s.delete_flag = 0
         left join activity a on c.activity_id = a.activity_id and a.delete_flag = 0
     </sql>
 

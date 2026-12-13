@@ -1,14 +1,5 @@
 <template>
   <div class="shopping-cart">
-    <!-- 页面标题 -->
-    <div v-if="cartItems.length > 0" class="page-header">
-      <div class="page-actions">
-        <el-button type="danger" plain :disabled="cartItems.length === 0 || clearingCart || cartInteractionLocked" :loading="clearingCart" @click="handleClearCart">
-          清空购物车
-        </el-button>
-      </div>
-    </div>
-
     <!-- 购物车内容 -->
     <div class="cart-content" v-loading="loading">
       <div v-if="loadError" class="cart-load-error" role="alert">
@@ -25,12 +16,14 @@
                 @change="handleSelectAll" :indeterminate="isIndeterminate">
                 全选
               </el-checkbox>
-              <span class="selected-count">已选 {{ selectedCount }} 件商品</span>
+              <span class="selected-count" role="status">已选 {{ selectedQuantity }} 件</span>
             </div>
             <div class="toolbar-right">
               <el-button link @click="handleBatchDelete" :disabled="selectedCount === 0 || cartInteractionLocked" :loading="batchDeleting">
                 删除选中
               </el-button>
+              <el-button type="danger" link :disabled="cartInteractionLocked || cartMutationInFlight"
+                :loading="clearingCart" @click="handleClearCart">清空购物车</el-button>
             </div>
           </div>
 
@@ -54,13 +47,18 @@
 
                 <!-- 商品信息 -->
                 <div class="item-info">
+                  <router-link v-if="item.shopName && item.product?.shopId" class="cart-store" :to="{ path: '/shop', query: { id: item.product.shopId } }">
+                    <el-icon><Shop /></el-icon>{{ item.shopName }}
+                  </router-link>
                   <h3 class="product-name">
                     <router-link class="product-name-link" :to="productDetailLocation(item)">
                       {{ item.productName }}
                     </router-link>
                   </h3>
-                  <p class="product-subtitle">{{ item.productSubtitle }}</p>
-                  <el-tag v-if="item.priceChanged" type="warning" size="small">商品价格已更新，结算按当前价</el-tag>
+                  <p v-if="item.productSubtitle" class="product-subtitle">{{ item.productSubtitle }}</p>
+                  <p v-if="item.priceChanged" class="price-change">价格已更新，结算按当前价</p>
+                  <p v-if="cartItemIssue(item)" class="stock-warning">{{ cartItemIssue(item) }}</p>
+                  <p v-else-if="cartItemStock(item) != null" class="item-stock">库存 {{ cartItemStock(item) }} 件</p>
                   <div class="product-spec" v-if="item.specifications">
                     {{ item.specifications }}
                   </div>
@@ -71,28 +69,27 @@
                   <!-- 价格 -->
                   <div class="price-section">
                     <span class="current-price">¥{{ formatPrice(item.productUnitPrice) }}</span>
-                    <span class="quantity">×{{ item.quantity }}</span>
                   </div>
 
                   <!-- 数量控制 -->
                   <div class="quantity-control">
-                    <el-input-number :model-value="item.quantity" :min="1" :precision="0" :max="Math.max(1, cartItemStock(item) ?? 999)"
+                    <el-input-number :model-value="item.quantity" :min="1" :precision="0" :max="Math.max(item.quantity, cartItemStock(item) ?? 999)"
                       :aria-label="`${item.productName}的数量`"
-                      :disabled="quantitySavingIds.has(item.id) || cartItemStock(item) === 0 || cartInteractionLocked"
-                      size="small" @change="updateQuantity(item, $event)" />
+                      :disabled="quantitySavingIds.has(item.id) || cartItemStock(item) === 0 || Number(item.product?.status) !== 1 || cartInteractionLocked"
+                      @change="updateQuantity(item, $event)" />
                   </div>
 
                   <!-- 小计 -->
-                  <div class="total-price">小计: ¥{{ formatPrice(item.productTotalPrice) }}</div>
+                  <div class="total-price">小计 ¥{{ formatPrice(item.productTotalPrice) }}</div>
                 </div>
 
                 <!-- 操作按钮 -->
                 <div class="item-actions">
-                  <el-button type="danger" text size="small" :loading="deletingCartIds.has(item.id)"
+                  <el-button text :loading="deletingCartIds.has(item.id)"
                     :disabled="deletingCartIds.has(item.id) || favoriteSavingIds.has(item.id) || cartInteractionLocked" @click="handleDeleteItem(item.id)">
                     删除
                   </el-button>
-                  <el-button type="primary" text size="small" :loading="favoriteSavingIds.has(item.id)"
+                  <el-button type="primary" text :loading="favoriteSavingIds.has(item.id)"
                     :disabled="favoriteSavingIds.has(item.id) || deletingCartIds.has(item.id) || batchDeleting || clearingCart || cartInteractionLocked"
                     @click="moveToFavorites(item)">
                     移入收藏
@@ -119,29 +116,31 @@
               show-icon
             />
 
+            <el-alert v-else-if="invalidSelection" type="warning" :closable="false" show-icon
+              title="所选商品中有无法结算的商品，请调整数量或取消选择。" />
             <div class="price-details">
               <div class="price-row">
                 <span class="label">商品总价</span>
                 <span class="value">¥{{ formatPrice(selectedTotalPrice) }}</span>
               </div>
               <div class="price-row total">
-                <span class="label">实付金额</span>
+                <span class="label">应付金额</span>
                 <span class="value total-amount">¥{{ formatPrice(actualTotalPrice) }}</span>
               </div>
             </div>
 
             <div class="checkout-actions">
               <el-button type="primary" size="large" class="checkout-btn"
-                :disabled="selectedCount === 0 || hasMultipleSelectedShops || loading || cartInteractionLocked || cartMutationInFlight"
+                :disabled="selectedCount === 0 || hasMultipleSelectedShops || invalidSelection || loading || !!loadError || cartInteractionLocked || cartMutationInFlight"
                 @click="handleCheckout">
-                去结算 ({{ selectedCount }}件)
+                去结算 ({{ selectedQuantity }}件)
               </el-button>
 
               <div class="security-tips">
                 <el-icon>
                   <Lock />
                 </el-icon>
-                <span>当前仅支持账户余额支付</span>
+                <span>账户余额支付</span>
               </div>
             </div>
           </div>
@@ -169,7 +168,8 @@ import { ref, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { useStore } from 'vuex'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { Lock } from '@element-plus/icons-vue'
+import { useListReturn } from '@/composables/useListReturn.mjs'
+import { Lock, Shop } from '@element-plus/icons-vue'
 import { BLIND_BOX_IMAGE, getProductImageUrl, handleImageError } from '@/utils/image'
 import { listCart, updateCart, delCart, batchDelCart, clearCart, batchSelectCart } from '@/api/system/cart'
 import { createOrderFromCart, payOrder } from '@/api/system/orderInfo'
@@ -180,6 +180,7 @@ import { formatProductPrice } from '@/utils/productDetail.mjs'
 import PurchaseDialog from '@/components/PurchaseDialog/index.vue'
 
 const router = useRouter()
+const { restoreScroll } = useListReturn()
 const store = useStore()
 const loading = ref(false)
 const loadError = ref('')
@@ -213,6 +214,9 @@ const selectedItems = computed(() => {
 const selectedCount = computed(() => {
   return selectedItems.value.length
 })
+
+const selectedQuantity = computed(() => selectedItems.value.reduce((sum, item) => sum + Number(item.quantity), 0))
+const invalidSelection = computed(() => selectedItems.value.some(cartItemIssue))
 
 const hasMultipleSelectedShops = computed(() => {
   const shopIds = new Set(selectedItems.value.map(item => item.product?.shopId ?? null))
@@ -477,15 +481,7 @@ const handleCheckout = async () => {
     ElMessage.warning('所选商品来自多个店铺，请按店铺分开选择并结算')
     return
   }
-  if (selected.some(isBlindBoxCartItem)) {
-    ElMessage.warning('盲盒请前往盲盒页面购买')
-    return
-  }
-  if (selected.some(item => cartItemStock(item) != null && item.quantity > cartItemStock(item))) {
-    ElMessage.warning('部分商品库存不足，请调整数量后再结算')
-    await loadCartData()
-    return
-  }
+  if (invalidSelection.value || loadError.value) return
 
   purchaseProducts.value = selected.map(item => ({
     name: item.productName,
@@ -601,6 +597,15 @@ const cartItemStock = (item) => {
   return stock == null ? null : Number(stock)
 }
 
+function cartItemIssue(item) {
+  if (isBlindBoxCartItem(item)) return '盲盒需在盲盒页面购买'
+  if (Number(item.product?.status) !== 1) return '商品已下架'
+  const stock = cartItemStock(item)
+  if (stock === 0) return '暂时缺货'
+  if (stock != null && item.quantity > stock) return `仅剩 ${stock} 件，请调整数量`
+  return ''
+}
+
 const productDetailLocation = (item) => ({
   path: isBlindBoxCartItem(item) ? '/product/blind-box' : '/product/detail',
   query: { id: item.productId }
@@ -611,422 +616,94 @@ const goShopping = () => {
   router.push('/products')
 }
 
-onMounted(() => {
-  loadCartData()
+onMounted(async () => {
+  await loadCartData()
+  await restoreScroll()
 })
 </script>
 
 <style scoped>
-.shopping-cart {
-  padding-bottom: 12px;
+.cart-content { min-height: 180px; }
+.cart-load-error, .cart-toolbar, .toolbar-left, .toolbar-right, .cart-store, .item-actions, .price-row, .security-tips {
+  display: flex; align-items: center; gap: 10px;
 }
-
-.page-header {
-  display: flex;
-  justify-content: flex-end;
-  margin-bottom: 12px;
-}
-
-.cart-content {
-  min-height: 120px;
-}
-
-.cart-load-error {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  margin-bottom: 16px;
-  padding: 12px 16px;
-  color: #b42318;
-  background: #fef3f2;
-  border: 1px solid #fecdca;
-  border-radius: 8px;
-}
-
-.cart-container {
-  display: flex;
-  gap: 20px;
-  align-items: flex-start;
-}
-
-/* 左侧商品列表 - 淘宝风格布局 */
-.cart-list-section {
-  flex: 1;
-  min-width: 0;
-  /* 防止flex元素溢出 */
-  background: white;
-  border-radius: 8px;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
-  overflow: hidden;
-}
-
-.cart-toolbar {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding: 15px 20px;
-  border-bottom: 1px solid #f0f0f0;
-  background: #fafafa;
-}
-
-.toolbar-left {
-  display: flex;
-  align-items: center;
-  gap: 15px;
-}
-
-.selected-count {
-  font-size: 14px;
-  color: #666;
-}
-
-.cart-items {
-  max-height: 100%;
-  overflow-y: auto;
-}
-
-.cart-item {
-  display: flex;
-  align-items: center;
-  padding: 20px;
-  border-bottom: 1px solid #f0f0f0;
-  transition: background-color 0.3s;
-}
-
-.cart-item:hover {
-  background-color: #fafafa;
-}
-
-.cart-item.selected {
-  background-color: var(--shop-accent-soft);
-}
-
-.item-select {
-  margin-right: 15px;
-  flex-shrink: 0;
-}
-
+.cart-load-error { padding: 14px; margin-bottom: 10px; border-radius: 12px; background: #fff0ef; color: #ae3226; }
+.cart-container { display: grid; grid-template-columns: minmax(0,1fr) minmax(245px,27%); gap: var(--market-gap); align-items: start; }
+.cart-toolbar, .cart-item, .checkout-panel { border: 1px solid var(--shop-line); border-radius: var(--shop-radius); background: white; }
+.cart-toolbar { padding: 10px 18px; flex-wrap: wrap; justify-content: space-between; margin-bottom: 12px; }
+.toolbar-left, .toolbar-right { gap: 14px; }
+.toolbar-right .el-button, .item-actions .el-button { margin-left: 0; min-height: 36px; }
+.selected-count, .product-subtitle, .product-spec, .item-stock, .security-tips { color: var(--shop-muted); font-size: 13px; }
+.cart-items { display: grid; gap: 12px; }
+.cart-item { display: flex; gap: 14px; align-items: center; padding: 18px; transition: border-color .18s, background-color .18s; }
+.cart-item.selected { border-color: var(--shop-accent-line); background: #fffcfa; }
+.cart-content :deep(.el-checkbox__inner) { width: 18px; height: 18px; border-radius: 5px; }
+.cart-content :deep(.el-checkbox__inner::after) { left: 6px; top: 2px; height: 9px; }
+.cart-content :deep(.is-indeterminate .el-checkbox__inner::before) { top: 7px; }
 .item-content {
-  display: flex;
-  align-items: center;
-  gap: 15px;
-  flex: 1;
-  min-width: 0;
-  /* 防止内容溢出 */
+  display: grid; grid-template-columns: clamp(92px,12cqi,130px) minmax(0,1fr) auto; gap: 10px 16px; align-items: center;
+  grid-template-areas: "photo info controls" "photo actions actions"; flex: 1; min-width: 0; overflow-wrap: anywhere;
 }
-
-.item-image {
-  display: block;
-  width: 80px;
-  height: 80px;
-  border-radius: 4px;
-  overflow: hidden;
-  cursor: pointer;
-  flex-shrink: 0;
+.item-image { grid-area: photo; background: #f7f7f7; border-radius: 10px; aspect-ratio: 1; overflow: hidden; align-self: start; }
+.item-image img { width: 100%; height: 100%; object-fit: contain; padding: 6px; mix-blend-mode: multiply; transition: transform .3s var(--shop-ease); }
+.item-info { grid-area: info; align-self: stretch; }
+.item-info p { margin: 5px 0 0; }
+.cart-store { gap: 5px; width: fit-content; font-size: 13px; color: var(--shop-muted); }
+.product-name { margin: 6px 0 0; font-size: 15px; font-weight: 650; line-height: 1.55; }
+.product-name-link, .product-subtitle { display: -webkit-box; overflow: hidden; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.product-subtitle { -webkit-line-clamp: 1; }
+.price-change, .stock-warning { color: #ab3515; font-size: 13px; font-weight: 600; }
+.item-controls { grid-area: controls; display: grid; text-align: right; gap: 10px; }
+.current-price { font-size: 18px; font-weight: 700; }
+.quantity-control .el-input-number { width: 118px; }
+.quantity-control :deep(.el-input__wrapper) { height: 36px; padding-inline: 34px; }
+.total-price { color: var(--shop-accent); font-size: 14px; font-weight: 600; }
+.item-actions { grid-area: actions; justify-content: flex-end; gap: 4px; }
+.item-actions .el-button { padding: 8px 12px; }
+.checkout-section { position: sticky; top: 0; }
+.checkout-panel { padding: clamp(16px,2cqi,24px); }
+.panel-header h3 { font-size: 18px; margin: 0 0 18px; }
+.checkout-panel .el-alert { margin-bottom: 12px; padding: 10px; }
+.price-row { justify-content: space-between; margin-bottom: 14px; color: var(--shop-muted); }
+.price-row.total { border-top: 1px solid var(--shop-line); padding-top: 14px; font-weight: 600; color: var(--shop-ink); }
+.total-amount { font-size: 23px; color: var(--shop-accent); overflow-wrap: anywhere; }
+.checkout-btn { width: 100%; height: 46px; font-size: 16px; font-weight: 650; }
+.security-tips { justify-content: center; margin-top: 12px; gap: 5px; }
+@media (hover:hover) {
+  .cart-store:hover, .product-name-link:hover { color: var(--shop-accent-strong); }
+  .item-image:hover img { transform: scale(1.05); }
 }
-
-.item-image:focus-visible,
-.product-name-link:focus-visible {
-  outline: 3px solid var(--shop-accent-strong);
-  outline-offset: 3px;
+@container (max-width: 790px) {
+  .cart-container { display: flex; flex-direction: column; align-items: stretch; }
+  .checkout-section { top: auto; bottom: 0; z-index: 3; }
+  .checkout-panel { display: grid; grid-template-columns: 1fr auto; gap: 8px; align-items: center; padding: 12px; box-shadow: 0 -6px 22px rgb(32 36 45 / .07); }
+  .checkout-panel .el-alert { grid-column: 1/-1; margin: 0; padding: 6px 10px; }
+  .panel-header, .price-row:not(.total), .security-tips { display: none; }
+  .price-row.total { flex-wrap: wrap; justify-content: flex-start; gap: 4px 8px; font-size: 12px; border: 0; padding: 0; margin: 0; }
+  .total-amount { font-size: 21px; }
+  .checkout-btn { font-size: 14px; padding: 0 18px; height: 44px; }
 }
-
-.item-image img {
-  width: 100%;
-  height: 100%;
-  object-fit: contain;
+@container (max-width: 540px) {
+  .cart-toolbar { padding: 7px 12px; gap: 2px; }
+  .toolbar-left, .toolbar-right { gap: 8px; }
+  .toolbar-right .el-button { font-size: 13px; }
+  .cart-item { align-items: flex-start; gap: 10px; padding: 14px 12px 8px; scroll-margin-bottom: 140px; }
+  .item-content { grid-template-columns: clamp(68px,22cqi,102px) minmax(0,1fr); gap: 10px; grid-template-areas: "photo info" "controls controls" "actions actions"; }
+  .product-name { font-size: 14px; }
+  .product-subtitle { display: none; }
+  .item-controls { grid-template-columns: 1fr auto; align-items: center; gap: 4px; text-align: left; }
+  .quantity-control { grid-area: 1/2/3/3; }
+  .total-price { font-size: 13px; }
+  .item-actions { padding-top: 5px; border-top: 1px solid var(--shop-line); }
+  .item-actions .el-button { padding-inline: 8px; }
+  .cart-content :deep(.el-checkbox__label) { padding-left: 5px; }
+  .checkout-btn { padding: 0 14px; }
 }
-
-.item-info {
-  flex: 1;
-  min-width: 0;
-  margin-right: 20px;
-}
-
-.product-name {
-  margin: 0 0 8px 0;
-  font-size: 16px;
-  font-weight: 600;
-  color: #333;
-  cursor: pointer;
-  transition: color 0.3s;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.product-name:hover {
-  color: var(--shop-accent);
-}
-
-.product-name-link {
-  color: inherit;
-  text-decoration: none;
-}
-
-.product-name-link:hover {
-  color: var(--shop-accent);
-}
-
-.product-subtitle {
-  margin: 0 0 5px 0;
-  font-size: 14px;
-  color: #666;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.product-spec {
-  font-size: 12px;
-  color: #999;
-}
-
-/* 价格和数量控制区域 */
-.item-controls {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  gap: 10px;
-  min-width: 150px;
-  flex-shrink: 0;
-}
-
-.price-section {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.current-price {
-  font-size: 16px;
-  font-weight: 600;
-  color: var(--shop-accent);
-}
-
-.quantity {
-  font-size: 14px;
-  color: #666;
-}
-
-.quantity-control {
-  display: flex;
-  align-items: center;
-  gap: 5px;
-}
-
-.total-price {
-  font-size: 14px;
-  color: #999;
-  font-weight: 500;
-}
-
-.item-actions {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  min-width: 80px;
-  flex-shrink: 0;
-}
-
-/* 右侧结算面板 */
-.checkout-section {
-  width: 320px;
-  flex-shrink: 0;
-  position: sticky;
-  top: 20px;
-}
-
-.checkout-panel {
-  background: white;
-  border-radius: 8px;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
-  overflow: hidden;
-}
-
-.panel-header {
-  padding: 15px 20px;
-  border-bottom: 1px solid #f0f0f0;
-  background: #fafafa;
-}
-
-.panel-header h3 {
-  margin: 0;
-  font-size: 16px;
-  font-weight: 600;
-  color: #333;
-}
-
-.price-details {
-  padding: 20px;
-}
-
-.price-row {
-  display: flex;
-  justify-content: space-between;
-  margin-bottom: 12px;
-  font-size: 14px;
-}
-
-.price-row.total {
-  border-top: 1px solid #f0f0f0;
-  padding-top: 15px;
-  margin-top: 10px;
-  font-size: 16px;
-  font-weight: 600;
-}
-
-.label {
-  color: #666;
-}
-
-.value {
-  color: #333;
-  font-weight: 500;
-}
-
-.value.free {
-  color: #67c23a;
-}
-
-.value.discount {
-  color: #67c23a;
-}
-
-.total-amount {
-  color: var(--shop-accent);
-  font-size: 18px;
-}
-
-.checkout-actions {
-  padding: 0 20px 20px;
-}
-
-.checkout-btn {
-  width: 100%;
-  height: 44px;
-  font-size: 16px;
-  margin-bottom: 15px;
-}
-
-.security-tips {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 5px;
-  font-size: 12px;
-  color: #999;
-}
-
-/* 空购物车状态 */
-.empty-cart {
-  padding: clamp(14px, 5vw, 44px) 10px;
-  text-align: center;
-}
-
-@media (max-width: 1180px) {
-  .cart-container { flex-direction: column; gap: 12px; }
-  .cart-list-section, .checkout-section { width: 100%; }
-  .checkout-section { position: static; }
-  .checkout-panel { display: grid; grid-template-columns: minmax(0, 1fr) minmax(140px, 210px); align-items: end; }
-  .panel-header, .multi-shop-alert { grid-column: 1 / -1; }
-  .checkout-actions, .price-details { padding: 12px; }
-}
-
-@media (max-width: 680px) {
-  .cart-toolbar, .cart-item { padding: 10px; }
-  .cart-toolbar, .toolbar-left { gap: 6px; }
-  .cart-item { align-items: start; }
-  .item-select { margin-right: 7px; }
-  .item-content { display: grid; grid-template-columns: 52px minmax(0, 1fr); gap: 8px; }
-  .item-image { width: 52px; height: 52px; }
-  .item-info { margin: 0; }
-  .product-name { font-size: 13px; white-space: normal; overflow-wrap: anywhere; }
-  .item-controls, .item-actions { grid-column: 1 / -1; flex-flow: row wrap; gap: 6px; min-width: 0; }
-  .item-controls { justify-content: space-between; }
-  .item-actions { justify-content: end; }
-  .total-price { min-width: 0; }
-  .price-details, .checkout-actions { min-width: 0; }
-  .checkout-panel { grid-template-columns: minmax(0, 1fr) minmax(100px, .8fr); }
-  .checkout-btn { height: 38px; font-size: 13px; }
-  .security-tips { font-size: 11px; }
-  .total-amount { font-size: 15px; }
-}
-
-/* 抽奖弹窗样式 */
-.lottery-container {
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  min-height: 300px;
-  position: relative;
-}
-
-.lottery-drawing {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-}
-
-/* 盲盒图片样式 */
-.blind-box-image {
-  width: 200px;
-  height: 200px;
-  object-fit: contain;
-  margin-bottom: 20px;
-  transition: transform 3s ease-out;
-}
-
-.lottery-spinning {
-  transform: rotate(1800deg);
-  /* 旋转5圈 */
-}
-
-.lottery-drawing .drawing-text {
-  font-size: 18px;
-  color: var(--shop-accent);
-  font-weight: bold;
-}
-
-.lottery-result {
-  text-align: center;
-}
-
-.result-title {
-  font-size: 24px;
-  font-weight: bold;
-  color: #FF6B6B;
-  margin-bottom: 20px;
-}
-
-.result-prize {
-  font-size: 32px;
-  font-weight: bold;
-  color: #FF4500;
-  margin-bottom: 20px;
-}
-
-.result-info {
-  font-size: 16px;
-  color: #666;
-}
-
-.lottery-waiting {
-  text-align: center;
-}
-
-.waiting-text {
-  font-size: 20px;
-  font-weight: bold;
-  color: #333;
-  margin-bottom: 10px;
-}
-
-.waiting-subtext {
-  font-size: 14px;
-  color: #666;
+@container (max-width: 350px) {
+  .selected-count { display: none; }
+  .quantity-control .el-input-number { width: 104px; }
+  .quantity-control :deep(.el-input__wrapper) { padding-inline: 28px; }
+  .quantity-control :deep(.el-input-number__decrease), .quantity-control :deep(.el-input-number__increase) { width: 28px; }
+  .current-price { font-size: 16px; }
 }
 </style>
