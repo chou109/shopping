@@ -1,5 +1,12 @@
 import request from '@/utils/request'
 
+// 同源代理会移除 API 前缀，交接时仍需要浏览器侧的精确 Cookie 路径。
+const workspaceHeaders = {
+  'X-Workspace-Api': import.meta.env.VITE_APP_BASE_API,
+  isToken: false,
+  repeatSubmit: false
+}
+
 // 登录方法
 export function login(username, password, code, uuid, clientType) {
   const data = {
@@ -11,7 +18,7 @@ export function login(username, password, code, uuid, clientType) {
   return request({
     url: '/auth/login',
     method: 'post',
-    headers: { 'X-Client-Type': clientType, isToken: false, repeatSubmit: false },
+    headers: { ...workspaceHeaders, 'X-Client-Type': clientType },
     data: data
   })
 }
@@ -22,7 +29,7 @@ export function exchangeLogin(state) {
     url: '/auth/session',
     method: 'post',
     data: { state },
-    headers: { isToken: false, repeatSubmit: false },
+    headers: { ...workspaceHeaders },
     silentAuthFailure: true
   })
 }

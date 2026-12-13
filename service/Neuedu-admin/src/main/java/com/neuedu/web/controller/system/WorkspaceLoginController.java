@@ -31,7 +31,6 @@ import java.util.regex.Pattern;
 @RequiredArgsConstructor
 public class WorkspaceLoginController {
     private static final int GRANT_SECONDS = 60;
-    private static final String EXCHANGE_PATH = "/dev-api/auth/session";
     private static final Pattern UUID_PATTERN = Pattern.compile("[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}");
     private final SysLoginService loginService;
     private final RedisCache cache;
@@ -100,11 +99,16 @@ public class WorkspaceLoginController {
         return "EShop-Login-" + client.getKey() + "-" + state;
     }
 
-    // The Vite proxy removes /dev-api before forwarding the exchange request.
     private void writeCookie(HttpServletResponse response, HttpServletRequest request, LoginClient client,
                              String state, String value, int maxAge) {
+        // 同源代理转发时会移除前缀，只接受项目已有的浏览器入口路径。
+        String prefix = request.getHeader("X-Workspace-Api");
+        if (!"/prod-api".equals(prefix) && !"/stage-api".equals(prefix)) {
+            prefix = "/dev-api";
+        }
         response.setHeader(HttpHeaders.CACHE_CONTROL, "no-store");
         response.addHeader(HttpHeaders.SET_COOKIE, ResponseCookie.from(cookieName(client, state), value)
-                .path(EXCHANGE_PATH).httpOnly(true).secure(request.isSecure()).sameSite("Strict").maxAge(maxAge).build().toString());
+                .path(prefix + "/auth/session").httpOnly(true).secure(request.isSecure())
+                .sameSite("Strict").maxAge(maxAge).build().toString());
     }
 }
