@@ -1,5 +1,6 @@
 <template>
-   <div class="app-container">
+   <div class="app-container directory-page">
+      <WorkspaceHeading title="岗位管理" :count="loading || listError ? undefined : total" unit="个" description="维护岗位名称、编码和排序。账号的所属岗位可在账号管理中调整。"><RouterLink to="/system/user">管理账号 →</RouterLink></WorkspaceHeading>
       <el-form :model="queryParams" ref="queryRef" :inline="true" v-show="showSearch">
          <el-form-item label="岗位编码" prop="postCode">
             <el-input
@@ -39,7 +40,6 @@
          <el-col :span="1.5">
             <el-button
                type="primary"
-               plain
                icon="Plus"
                @click="handleAdd"
                v-hasPermi="['system:post:add']"
@@ -47,7 +47,7 @@
          </el-col>
          <el-col :span="1.5">
             <el-button
-               type="success"
+               type="default"
                plain
                icon="Edit"
                :disabled="single"
@@ -67,8 +67,7 @@
          </el-col>
          <el-col :span="1.5">
             <el-button
-               type="warning"
-               plain
+               type="default"
                icon="Download"
                @click="handleExport"
                v-hasPermi="['system:post:export']"
@@ -82,26 +81,29 @@
          </template>
       </el-alert>
 
-      <el-table v-loading="loading" :data="postList" @selection-change="handleSelectionChange">
-         <el-table-column type="selection" width="55" align="center" />
-         <el-table-column label="岗位编号" align="center" prop="postId" />
-         <el-table-column label="岗位编码" align="center" prop="postCode" />
-         <el-table-column label="岗位名称" align="center" prop="postName" />
-         <el-table-column label="岗位排序" align="center" prop="postSort" />
-         <el-table-column label="状态" align="center" prop="status">
-            <template #default="scope">
-               <dict-tag :options="sys_normal_disable" :value="scope.row.status" />
+      <el-table :row-class-name="({ row }) => row.status === '1' ? 'is-inactive' : ''" v-else v-loading="loading" :data="postList" @selection-change="handleSelectionChange">
+         <el-table-column type="selection" width="38" />
+         <el-table-column label="岗位与编码" min-width="126">
+            <template #default="{ row }">
+               <strong class="record-main">{{ row.postName }}</strong>
+               <span class="record-note">{{ row.postCode }} · #{{ row.postId }}</span>
+               <template v-if="compact">
+                  <span class="record-note">顺序 {{ row.postSort }} · {{ parseTime(row.createTime) }}</span>
+                  <dict-tag :options="sys_normal_disable" :value="row.status" />
+               </template>
             </template>
          </el-table-column>
-         <el-table-column label="创建时间" align="center" prop="createTime" width="180">
-            <template #default="scope">
-               <span>{{ parseTime(scope.row.createTime) }}</span>
-            </template>
+         <el-table-column v-if="!compact" label="顺序" prop="postSort" width="82" />
+         <el-table-column v-if="!compact" label="状态" width="92">
+            <template #default="{ row }"><dict-tag :options="sys_normal_disable" :value="row.status" /></template>
          </el-table-column>
-         <el-table-column label="操作" width="180" align="center" class-name="small-padding fixed-width">
+         <el-table-column v-if="!compact" label="创建时间" prop="createTime" width="180" />
+         <el-table-column label="操作" align="center" :width="compact ? 84 : 161">
             <template #default="scope">
-               <el-button link type="primary" icon="Edit" @click="handleUpdate(scope.row)" v-hasPermi="['system:post:edit']">修改</el-button>
-               <el-button link type="primary" icon="Delete" @click="handleDelete(scope.row)" v-hasPermi="['system:post:remove']">删除</el-button>
+               <div class="record-actions">
+                  <el-button link type="primary" icon="Edit" @click="handleUpdate(scope.row)" v-hasPermi="['system:post:edit']">修改</el-button>
+                  <el-button link type="danger" icon="Delete" @click="handleDelete(scope.row)" v-hasPermi="['system:post:remove']">删除</el-button>
+               </div>
             </template>
          </el-table-column>
       </el-table>
@@ -115,8 +117,8 @@
       />
 
       <!-- 添加或修改岗位对话框 -->
-      <el-dialog :title="title" v-model="open" width="500px" append-to-body>
-         <el-form ref="postRef" :model="form" :rules="rules" label-width="80px">
+      <el-dialog :title="title" v-model="open" width="500px" append-to-body align-center :show-close="!saving" :close-on-click-modal="false" :close-on-press-escape="!saving" destroy-on-close>
+         <el-form ref="postRef" :model="form" :rules="rules" label-position="top" :disabled="saving">
             <el-form-item label="岗位名称" prop="postName">
                <el-input v-model="form.postName" placeholder="请输入岗位名称" />
             </el-form-item>
@@ -141,8 +143,8 @@
          </el-form>
          <template #footer>
             <div class="dialog-footer">
-               <el-button type="primary" @click="submitForm">确 定</el-button>
-               <el-button @click="cancel">取 消</el-button>
+               <el-button type="primary" :loading="saving" @click="submitForm">保存</el-button>
+               <el-button :disabled="saving" @click="cancel">取消</el-button>
             </div>
          </template>
       </el-dialog>
@@ -150,8 +152,11 @@
 </template>
 
 <script setup name="Post">
+import WorkspaceHeading from '@/components/WorkspaceHeading'
+import { useMediaQuery } from '@vueuse/core'
 import { listPost, addPost, delPost, getPost, updatePost } from "@/api/system/post";
 
+const compact = useMediaQuery('(max-width: 840px)');
 const { proxy } = getCurrentInstance();
 const { sys_normal_disable } = proxy.useDict("sys_normal_disable");
 
@@ -159,7 +164,7 @@ const postList = ref([]);
 const open = ref(false);
 const loading = ref(true);
 const listError = ref("");
-const showSearch = ref(true);
+const showSearch = ref(!compact.value);
 const ids = ref([]);
 const single = ref(true);
 const multiple = ref(true);
@@ -255,24 +260,23 @@ function handleUpdate(row) {
   });
 }
 /** 提交按钮 */
-function submitForm() {
-  proxy.$refs["postRef"].validate(valid => {
-    if (valid) {
-      if (form.value.postId != undefined) {
-        updatePost(form.value).then(response => {
-          proxy.$modal.msgSuccess("修改成功");
-          open.value = false;
-          getList();
-        });
-      } else {
-        addPost(form.value).then(response => {
-          proxy.$modal.msgSuccess("新增成功");
-          open.value = false;
-          getList();
-        });
-      }
-    }
-  });
+const saving = ref(false);
+async function submitForm() {
+  if (saving.value || !proxy.$refs.postRef) return;
+  saving.value = true;
+  try {
+    if (!await proxy.$refs.postRef.validate().catch(() => false)) return;
+    const editing = form.value.postId != null;
+    if (editing) await updatePost(form.value);
+    else await addPost(form.value);
+    proxy.$modal.msgSuccess(editing ? "修改成功" : "新增成功");
+    open.value = false;
+    await getList();
+  } catch {
+    // 请求失败时保留表单以便重试。
+  } finally {
+    saving.value = false;
+  }
 }
 /** 删除按钮操作 */
 function handleDelete(row) {
