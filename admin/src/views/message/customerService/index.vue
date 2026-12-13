@@ -1,197 +1,135 @@
 <template>
-  <div class="app-container customer-service-admin" :class="{ 'has-session': currentSession }">
-    <!-- 左侧会话列表 -->
-    <div class="session-list-panel">
-      <div class="panel-header">
-        <h3>
-          <el-icon>
-            <ChatLineRound />
-          </el-icon>
-          平台客服
-        </h3>
-        <el-badge :value="totalUnreadCount" :hidden="totalUnreadCount === 0" class="unread-total">
-          <el-button type="primary" size="small" aria-label="刷新会话" @click="refreshSessions" :loading="loadingSession">
-            <el-icon>
-              <Refresh />
-            </el-icon>
-          </el-button>
-        </el-badge>
+  <div class="app-container customer-service-admin" :class="{ 'has-session': currentSession }" :style="viewport">
+    <aside class="session-list-panel">
+      <header class="panel-header">
+        <h1>平台客服 <small>{{ totalUnreadCount ? totalUnreadCount + ' 条未读' : sessionList.length + ' 个会话' }}</small></h1>
+        <el-button circle :icon="Refresh" aria-label="刷新会话" @click="refreshSessions()" :loading="loadingSession" />
+      </header>
+      <div class="inbox-filter">
+        <el-input v-model="search" placeholder="搜索用户或最近消息" aria-label="搜索平台会话" :prefix-icon="Search" clearable />
+        <nav aria-label="处理状态">
+          <button v-for="(label, state) in filters" :key="state" type="button" :aria-pressed="filter === state" @click="changeFilter(state)">{{ label }}</button>
+        </nav>
       </div>
-
-      <RouterLink v-if="pendingOnly" to="/platform/support" class="pending-back">待受理 · 查看全部会话</RouterLink>
       <div class="session-list" v-loading="loadingSession">
-        <button v-for="session in visibleSessions" :key="session.sessionId" type="button" :disabled="sending"
+        <div v-if="sessionError" class="data-error" role="alert">
+          {{ sessionError }} <el-button link type="primary" :disabled="loadingSession" @click="loadSessions()">重试</el-button>
+        </div>
+        <button v-for="session in visibleSessions" :key="session.sessionId" type="button" :disabled="busy"
           :class="['session-item', { active: currentSession?.sessionId === session.sessionId }]"
           :aria-pressed="currentSession?.sessionId === session.sessionId"
-          :aria-label="`打开与${session.userName || '用户'}的会话，未读${session.unreadCount || 0}条`"
-          @click="selectSession(session)">
-          <div class="session-avatar">
-            <el-avatar :size="45" :src="session.userAvatar">
-              <el-icon>
-                <User />
-              </el-icon>
-            </el-avatar>
-            <el-badge v-if="session.unreadCount > 0" :value="session.unreadCount" class="unread-badge" />
-          </div>
-          <div class="session-info">
-            <div class="session-header">
-              <span class="user-name">{{ session.userName || '用户' + session.sessionId.replace('CS_', '') }}</span>
-              <span class="last-time">{{ formatTime(session.lastMessageTime) }}</span>
-            </div>
-            <div class="last-message">{{ session.lastMessage || '暂无消息' }}</div>
-            <el-tag v-if="session.handoff" size="small" :type="handoffTypes[session.handoff.state]">
-              {{ sources[session.handoff.source] }} · {{ handoffLabels[session.handoff.state] }}
-            </el-tag>
-          </div>
+          :aria-label="`打开与${userName(session)}的会话，未读${session.unreadCount || 0}条`" @click="selectSession(session)">
+          <el-badge :value="session.unreadCount" :hidden="!session.unreadCount" :max="99">
+            <el-avatar :size="38" :src="session.userAvatar" :icon="User" />
+          </el-badge>
+          <span class="session-info">
+            <span class="session-header"><b>{{ userName(session) }}</b><time>{{ formatTime(session.lastMessageTime) }}</time></span>
+            <span class="last-message">{{ session.lastMessage || '暂无消息' }}</span>
+            <span class="session-status">
+              <el-tag v-if="session.handoff" size="small" :type="handoffTypes[session.handoff.state]">{{ sources[session.handoff.source] }} · {{ handoffLabels[session.handoff.state] }}</el-tag>
+              <small v-if="drafts.get(draftKey(session))">草稿</small>
+            </span>
+          </span>
         </button>
-
-        <div class="data-error" v-if="sessionError" role="alert">
-          <span>{{ sessionError }}</span>
-          <el-button link type="primary" :disabled="loadingSession" @click="loadSessions()">重试</el-button>
-        </div>
-        <div class="empty-session" v-if="visibleSessions.length === 0 && !loadingSession && !sessionError">
-          <el-empty description="暂无会话" :image-size="100" />
-        </div>
+        <el-empty v-if="!visibleSessions.length && !loadingSession && !sessionError" :description="search || filter ? '暂无匹配会话' : '暂无会话'" :image-size="78" />
       </div>
-    </div>
+    </aside>
 
-    <!-- 右侧聊天区域 -->
-    <div class="chat-panel">
-      <!-- 未选中会话时 -->
-      <div class="no-session-selected" v-if="!currentSession">
-        <el-empty description="请选择一个会话开始回复">
-          <template #image>
-            <el-icon class="empty-icon">
-              <ChatDotRound />
-            </el-icon>
-          </template>
-        </el-empty>
+    <section class="chat-panel">
+      <div v-if="!currentSession" class="no-session-selected">
+        <el-icon><ChatDotRound /></el-icon>
+        <h2>{{ pendingCount ? pendingCount + ' 个咨询待受理' : '选择左侧会话查看消息' }}</h2>
+        <p>直接咨询、订单咨询和逛逛转人工统一在这里处理。</p>
+        <el-button v-if="pendingCount && filter !== 'pending'" type="primary" plain @click="changeFilter('pending')">查看待受理</el-button>
       </div>
-
-      <!-- 选中会话时 -->
       <template v-else>
-        <!-- 聊天头部 -->
-        <div class="chat-header">
-          <el-button class="back-to-sessions" link type="primary" :disabled="sending" @click="currentSession = null">← 会话列表</el-button>
+        <header class="chat-header">
           <div class="chat-user-info">
-            <el-avatar :size="40" :src="currentSession.userAvatar">
-              <el-icon>
-                <User />
-              </el-icon>
-            </el-avatar>
+            <el-button class="back-to-sessions" link type="primary" aria-label="返回会话" :disabled="busy" :icon="ArrowLeft" @click="leaveSession" />
             <div class="user-detail">
-              <span class="name">{{ currentSession.userName || '用户' + currentSession.sessionId.replace('CS_', '')
-                }}</span>
-              <span class="session-id">会话ID: {{ currentSession.sessionId }}</span>
+              <strong>{{ userName(currentSession) }}</strong>
+              <small>{{ currentSession.sessionId }}</small>
             </div>
           </div>
-        </div>
-
-        <div v-if="currentSession.handoff" class="handoff-actions">
-          <span role="status">{{ sources[currentSession.handoff.source] }} · {{ handoffLabels[currentSession.handoff.state] }}</span>
-          <span v-if="currentSession.handoff.acceptedBy">受理人 #{{ currentSession.handoff.acceptedBy }}</span>
-          <el-button v-if="currentSession.handoff.state === 'pending'" type="primary" size="small"
-            :loading="updatingHandoff" @click="changeHandoff('in_progress')">受理咨询</el-button>
-          <el-button v-if="canReply" type="primary" size="small" :disabled="sending || loadingMessages || Boolean(messageError)"
-            :loading="updatingHandoff" @click="changeHandoff('resolved')">标记已处理</el-button>
-        </div>
-
-        <!-- 消息列表 -->
-        <div class="message-list" ref="messageListRef" v-loading="loadingMessages">
-          <div v-for="(msg, index) in messageList" :key="msg.id || index"
-            :class="['message-item', msg.senderType === 2 ? 'admin-message' : 'user-message']">
-            <!-- 时间分隔 -->
-            <div class="time-divider" v-if="shouldShowTime(index)">
-              <span>{{ formatFullTime(msg.createTime) }}</span>
+          <div v-if="currentSession.handoff" class="handoff-actions">
+            <div>
+              <span role="status">{{ sources[currentSession.handoff.source] }} · {{ handoffLabels[currentSession.handoff.state] }}</span>
+              <small v-if="currentSession.handoff.acceptedBy">受理人 #{{ currentSession.handoff.acceptedBy }}</small>
             </div>
-
-            <!-- 消息内容 -->
+            <el-button v-if="currentSession.handoff.state === 'pending'" type="primary"
+              :loading="updatingHandoff" @click="changeHandoff('in_progress')">受理咨询</el-button>
+            <el-button v-if="canReply" type="primary" plain :disabled="sending || loadingMessages || Boolean(messageError) || !messageList.length"
+              :loading="updatingHandoff" @click="changeHandoff('resolved')">标记已处理</el-button>
+          </div>
+        </header>
+        <div ref="messageListRef" class="message-list" role="log" aria-label="平台聊天记录" v-loading="loadingMessages" @scroll.passive="trackThread">
+          <div v-for="(msg, index) in messageList" :key="msg.id" :class="['message-item', msg.senderType === 2 ? 'admin-message' : 'user-message']">
+            <div class="time-divider" v-if="shouldShowTime(index)">{{ formatFullTime(msg.createTime) }}</div>
             <div class="message-content">
-              <div class="avatar">
-                <el-avatar v-if="msg.senderType === 1" :size="36" :src="currentSession.userAvatar">
-                  <el-icon>
-                    <User />
-                  </el-icon>
-                </el-avatar>
-                <el-avatar v-else :size="36" class="admin-avatar">
-                  <el-icon>
-                    <Service />
-                  </el-icon>
-                </el-avatar>
-              </div>
-              <div class="bubble">
-                <div class="sender-info">
-                  <span class="sender-name">{{ msg.senderType === 2 ? (msg.senderName || '客服') :
-                    (currentSession.userName || '用户') }}</span>
-                  <span class="send-time">{{ formatMsgTime(msg.createTime) }}</span>
+              <el-avatar v-if="msg.senderType === 1" :size="32" :src="currentSession.userAvatar" :icon="User" />
+              <el-avatar v-else :size="32" class="admin-avatar" :icon="Service" />
+              <div class="message-body">
+                <div class="sender-info">{{ msg.senderType === 2 ? (msg.senderName || '客服') : userName(currentSession) }} · {{ formatMsgTime(msg.createTime) }}</div>
+                <div class="bubble">
+                  <div>{{ msg.content }}</div>
+                  <RouterLink v-if="msg.orderNo" class="order-context-link" :to="{ path: '/platform/refunds', query: { orderNo: msg.orderNo } }">
+                    查看订单 {{ msg.orderNo }} 的平台售后
+                  </RouterLink>
                 </div>
-                <div class="text">{{ msg.content }}</div>
-                <RouterLink v-if="msg.orderNo" class="order-context-link"
-                  :to="{ path: '/platform/refunds', query: { orderNo: msg.orderNo } }">
-                  查看订单 {{ msg.orderNo }} 的平台售后
-                </RouterLink>
               </div>
             </div>
           </div>
-
           <div v-if="messageError" class="data-error" role="alert">
-            <span>{{ messageError }}</span>
-            <el-button link type="primary" :disabled="loadingMessages"
-              @click="loadMessages(currentSession.sessionId)">重试</el-button>
+            {{ messageError }}
+            <el-button link type="primary" :disabled="loadingMessages" @click="loadMessages(currentSession.sessionId)">重试</el-button>
           </div>
-          <div ref="scrollAnchor"></div>
         </div>
-
-        <!-- 输入区域 -->
-        <div v-if="canReply" class="input-area">
-          <div class="quick-replies">
-            <span class="quick-label">快捷回复：</span>
-            <button v-for="(reply, index) in quickReplies" :key="index" type="button" class="quick-tag"
-              :aria-label="`填入快捷回复：${reply}`" @click="useQuickReply(reply)">
-              {{ reply }}
-            </button>
-          </div>
-          <div class="input-wrapper">
-            <el-input v-model="inputMessage" type="textarea" :rows="3" :maxlength="500"
-              label="回复客服会话的消息" placeholder="输入回复内容..."
-              @keyup.ctrl.enter="sendReply" resize="none" />
-            <div class="input-actions">
-              <span class="char-count">{{ inputMessage.length }}/500</span>
-              <el-button type="primary" :disabled="!inputMessage.trim() || sending" :loading="sending"
-                @click="sendReply">
-                发送回复
-              </el-button>
+        <footer class="reply-panel">
+          <button v-if="!followLatest" class="jump-latest" type="button" @click="jumpLatest">↓ 回到最新</button>
+          <div v-if="canReply" class="input-area">
+            <div class="quick-replies">
+              <button v-for="reply in quickReplies" :key="reply" type="button" class="quick-tag"
+                :aria-label="'填入快捷回复：' + reply" @click="inputMessage = reply">{{ reply }}</button>
             </div>
+            <div class="input-wrapper">
+              <textarea v-model="inputMessage" rows="2" maxlength="500" aria-label="回复客服会话的消息"
+                placeholder="输入回复内容..." @keydown="handleReplyKey" />
+              <el-button type="primary" :disabled="!inputMessage.trim() || busy || loadingMessages || Boolean(messageError)"
+                :loading="sending" @click="sendReply">发送回复</el-button>
+            </div>
+            <div class="input-help"><span>Ctrl 或 ⌘ + Enter 发送</span>{{ inputMessage.length }}/500</div>
           </div>
-        </div>
+          <p v-else class="reply-note">{{ replyNote }}</p>
+        </footer>
       </template>
-    </div>
+    </section>
   </div>
 </template>
 
 <script setup name="CustomerServiceAdmin">
-import { useRoute } from 'vue-router'
-import { ref, computed, onMounted, nextTick, onUnmounted } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
+import { ref, computed, reactive, onMounted, onActivated, onDeactivated, nextTick, onUnmounted } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import useUserStore from '@/store/modules/user'
-import { ChatLineRound, Refresh, User, ChatDotRound, Service } from '@element-plus/icons-vue'
-import {
-  getSessionList,
-  getSessionMessages,
-  updateHandoff,
-  replyMessage,
-  markAsRead
-} from '@/api/message/customerMessage'
-import { CustomerMessageDataError, readCustomerMessageList } from '@/utils/customerMessageData.mjs'
+import { ArrowLeft, Refresh, Search, User, ChatDotRound, Service } from '@element-plus/icons-vue'
+import { getSessionList, getSessionMessages, updateHandoff, replyMessage, markAsRead } from '@/api/message/customerMessage'
+import { CustomerMessageDataError, draftKey, filterSessions, readCustomerMessageList } from '@/utils/customerMessageData.mjs'
 
-// 响应式数据
 const route = useRoute()
-const pendingOnly = computed(() => route.query.state === 'pending')
+const router = useRouter()
+const search = ref('')
 const sessionList = ref([])
-const visibleSessions = computed(() => pendingOnly.value ? sessionList.value.filter(item => item.handoff?.state === 'pending') : sessionList.value)
 const currentSession = ref(null)
 const messageList = ref([])
-const inputMessage = ref('')
+const drafts = reactive(new Map())
+const inputMessage = computed({
+  get: () => drafts.get(draftKey(currentSession.value)) || '',
+  set: value => {
+    const key = draftKey(currentSession.value)
+    if (value) drafts.set(key, value)
+    else drafts.delete(key)
+  }
+})
 const loadingSession = ref(false)
 const loadingMessages = ref(false)
 const sending = ref(false)
@@ -205,58 +143,114 @@ const canReply = computed(() => {
 })
 const handoffLabels = { pending: '待受理', in_progress: '处理中', resolved: '已处理' }
 const handoffTypes = { pending: 'warning', in_progress: 'primary', resolved: 'success' }
-const totalUnreadCount = ref(0)
+const filters = { '': '全部', ...handoffLabels }
+const filter = computed(() => Object.hasOwn(filters, route.query.state) ? route.query.state : '')
+const visibleSessions = computed(() => filterSessions(sessionList.value, filter.value, search.value))
+const pendingCount = computed(() => sessionList.value.filter(s => s.handoff?.state === 'pending').length)
+const totalUnreadCount = computed(() => sessionList.value.reduce((sum, s) => sum + (s.unreadCount || 0), 0))
+const busy = computed(() => sending.value || updatingHandoff.value)
+const userName = s => s.userName || '用户' + s.sessionId.replace('CS_', '')
+const replyNote = computed(() => ({
+  pending: '受理后即可回复买家',
+  in_progress: '其他客服已受理，你可以查看处理记录',
+  resolved: '本次咨询已办结，买家可继续追问'
+})[currentSession.value?.handoff?.state] || '历史会话，仅供查阅')
 const sessionError = ref('')
 const messageError = ref('')
-
 const messageListRef = ref(null)
-const scrollAnchor = ref(null)
+const followLatest = ref(true)
+const viewport = reactive({})
 let messageLoadVersion = 0
 let sessionLoadVersion = 0
 let componentActive = false
+const quickReplies = [
+  '您好，请问有什么可以帮您？', '好的，我马上为您处理。', '感谢您的咨询，祝您购物愉快！',
+  '您的问题已收到，正在核实中。', '请稍等，我为您查询一下。'
+]
 
-// 快捷回复
-const quickReplies = ref([
-  '您好，请问有什么可以帮您？',
-  '好的，我马上为您处理。',
-  '感谢您的咨询，祝您购物愉快！',
-  '您的问题已收到，正在核实中。',
-  '请稍等，我为您查询一下。'
-])
+function changeFilter(state) {
+  search.value = ''
+  router.replace({ path: route.path, query: { ...route.query, state: state || undefined } })
+}
 
-// 加载会话列表
-const loadSessions = async (quiet = false) => {
-  const requestVersion = ++sessionLoadVersion
+async function loadSessions(quiet = false) {
+  const version = ++sessionLoadVersion
   if (!quiet) loadingSession.value = true
-  if (!quiet) sessionError.value = ''
   try {
-    const response = await getSessionList()
-    const sessions = readCustomerMessageList(response, '会话列表')
-    if (response.code === 200 && componentActive && requestVersion === sessionLoadVersion) {
-      sessionList.value = sessions
-      sessionError.value = ''
-      // 计算总未读数
-      totalUnreadCount.value = sessionList.value.reduce((sum, s) => sum + (s.unreadCount || 0), 0)
-      if (currentSession.value) {
-        const updatedSession = sessionList.value.find(session => session.sessionId === currentSession.value.sessionId)
-        if (updatedSession) currentSession.value = updatedSession
-      }
+    const sessions = readCustomerMessageList(await getSessionList(), '会话列表')
+    if (!componentActive || version !== sessionLoadVersion) return
+    sessionList.value = sessions
+    sessionError.value = ''
+    if (currentSession.value) {
+      const updated = sessions.find(item => item.sessionId === currentSession.value.sessionId)
+      if (!updated) leaveSession()
+      else currentSession.value = updated
     }
   } catch (error) {
-    if (componentActive && requestVersion === sessionLoadVersion) {
-      console.error('加载会话列表失败:', error)
-      sessionError.value = error instanceof CustomerMessageDataError
-        ? error.message
-        : '加载会话列表失败，请检查网络后重试'
+    if (componentActive && version === sessionLoadVersion) {
+      sessionError.value = error instanceof CustomerMessageDataError ? error.message : '会话加载失败，请重试'
     }
   } finally {
-    if (componentActive && requestVersion === sessionLoadVersion) loadingSession.value = false
+    if (version === sessionLoadVersion) loadingSession.value = false
   }
 }
 
-// 刷新会话列表
-const refreshSessions = () => {
-  loadSessions()
+function leaveSession() {
+  ++messageLoadVersion
+  currentSession.value = null
+  messageList.value = []
+  loadingMessages.value = false
+  followLatest.value = true
+}
+
+async function selectSession(session) {
+  if (busy.value) return
+  if (currentSession.value?.sessionId !== session.sessionId) leaveSession()
+  currentSession.value = session
+  await loadMessages(session.sessionId)
+}
+
+function trackThread() {
+  const el = messageListRef.value
+  if (el) followLatest.value = el.scrollHeight - el.scrollTop - el.clientHeight < 60
+}
+
+function jumpLatest() {
+  const el = messageListRef.value
+  if (el) el.scrollTop = el.scrollHeight
+  followLatest.value = true
+}
+
+async function loadMessages(sessionId, quiet = false) {
+  const version = ++messageLoadVersion
+  if (!quiet) loadingMessages.value = true
+  try {
+    const messages = readCustomerMessageList(await getSessionMessages(sessionId))
+    if (!componentActive || version !== messageLoadVersion || currentSession.value?.sessionId !== sessionId) return
+    const follow = !quiet || followLatest.value
+    messageError.value = ''
+    messageList.value = messages
+    await nextTick()
+    if (!componentActive || version !== messageLoadVersion || !follow) return
+    jumpLatest()
+    const current = currentSession.value
+    if (current?.unreadCount > 0 && messages.length && !document.hidden) {
+      await markAsRead(sessionId, messages.at(-1).id)
+      if (current === currentSession.value && version === messageLoadVersion) current.unreadCount = 0
+    }
+  } catch (error) {
+    if (componentActive && version === messageLoadVersion) {
+      messageError.value = error instanceof CustomerMessageDataError ? error.message : '消息同步失败，请重试'
+    }
+  } finally {
+    if (version === messageLoadVersion) loadingMessages.value = false
+  }
+}
+
+async function refreshSessions(quiet = false) {
+  await loadSessions(quiet)
+  const id = currentSession.value?.sessionId
+  if (id && componentActive && !busy.value && !loadingMessages.value) await loadMessages(id, true)
 }
 
 const changeHandoff = async state => {
@@ -277,9 +271,9 @@ const changeHandoff = async state => {
   updatingHandoff.value = true
   try {
     await updateHandoff(session.sessionId, session.handoff.requestId, state, throughId, resolution)
-    if (state === 'resolved') inputMessage.value = ''
+    if (state === 'resolved') drafts.delete(draftKey(session))
   } catch {
-    // The request interceptor shows the error, then the list reloads the current state.
+    // 受理或办结发生冲突时重新核对后端的处理人和会话状态。
   } finally {
     await loadSessions(true)
     if (currentSession.value?.sessionId === session.sessionId) await loadMessages(session.sessionId)
@@ -287,90 +281,35 @@ const changeHandoff = async state => {
   }
 }
 
-// 选择会话
-const selectSession = async (session) => {
-  if (currentSession.value?.sessionId !== session.sessionId) {
-    inputMessage.value = ''
-    messageList.value = []
-  }
-  currentSession.value = session
-  const loaded = await loadMessages(session.sessionId)
-  // 标记为已读
-  if (loaded && componentActive && currentSession.value?.sessionId === session.sessionId && session.unreadCount > 0) {
-    try {
-      await markAsRead(session.sessionId, messageList.value.at(-1)?.id)
-      if (!componentActive || currentSession.value?.sessionId !== session.sessionId) return
-      session.unreadCount = 0
-      totalUnreadCount.value = sessionList.value.reduce((sum, s) => sum + (s.unreadCount || 0), 0)
-    } catch (error) {
-      console.error('标记会话已读失败:', error)
-    }
+function handleReplyKey(event) {
+  if (event.key === 'Enter' && (event.ctrlKey || event.metaKey) && !event.isComposing && !event.repeat) {
+    event.preventDefault()
+    sendReply()
   }
 }
 
-// 加载消息列表
-const loadMessages = async (sessionId) => {
-  const requestVersion = ++messageLoadVersion
-  loadingMessages.value = true
-  messageError.value = ''
-  try {
-    const response = await getSessionMessages(sessionId)
-    const messages = readCustomerMessageList(response)
-    if (response.code === 200 && componentActive && requestVersion === messageLoadVersion && currentSession.value?.sessionId === sessionId) {
-      messageList.value = messages
-      await nextTick()
-      if (!componentActive || requestVersion !== messageLoadVersion || currentSession.value?.sessionId !== sessionId) return false
-      scrollToBottom()
-      return true
-    }
-  } catch (error) {
-    if (componentActive && requestVersion === messageLoadVersion) {
-      console.error('加载消息失败:', error)
-      messageError.value = error instanceof CustomerMessageDataError
-        ? error.message
-        : '加载消息失败，请检查网络后重试'
-    }
-  } finally {
-    if (componentActive && requestVersion === messageLoadVersion) loadingMessages.value = false
-  }
-  return false
-}
-
-// 发送回复
-const sendReply = async () => {
-  if (!inputMessage.value.trim() || !canReply.value || sending.value || loadingMessages.value || updatingHandoff.value) return
-
+async function sendReply() {
   const content = inputMessage.value.trim()
-  const sessionId = currentSession.value.sessionId
+  if (!content || !canReply.value || busy.value || loadingMessages.value || messageError.value) return
+  const session = currentSession.value
+  const key = draftKey(session)
+  ++messageLoadVersion
   sending.value = true
-
   try {
-    const response = await replyMessage(sessionId, content, 1, currentSession.value.handoff?.requestId)
-    if (response.code === 200) {
-      if (currentSession.value?.sessionId === sessionId && inputMessage.value === content) inputMessage.value = ''
-      if (currentSession.value?.sessionId === sessionId) {
-        if (response.data) {
-          messageList.value.push(response.data)
-          await nextTick()
-          scrollToBottom()
-        } else {
-          await loadMessages(sessionId)
-        }
-      }
-      const session = sessionList.value.find(item => item.sessionId === sessionId)
-      if (session) {
-        session.lastMessage = content
-        session.lastMessageTime = new Date().toISOString()
-      }
-
-      ElMessage.success('回复成功')
+    const response = await replyMessage(session.sessionId, content, 1, session.handoff?.requestId)
+    if (drafts.get(key)?.trim() === content) drafts.delete(key)
+    if (currentSession.value?.sessionId !== session.sessionId) return
+    if (response.data) {
+      if (!messageList.value.some(item => item.id === response.data.id)) messageList.value.push(response.data)
+      await nextTick()
+      jumpLatest()
     } else {
-      ElMessage.error(response.msg || '回复失败')
+      await loadMessages(session.sessionId)
     }
-  } catch (error) {
-    console.error('发送回复失败:', error)
-    if (componentActive && currentSession.value?.sessionId === sessionId) {
-      await loadMessages(sessionId)
+    await loadSessions(true)
+  } catch {
+    if (componentActive && currentSession.value?.sessionId === session.sessionId) {
+      await loadMessages(session.sessionId)
       ElMessage.warning('回复结果暂不确定，草稿已保留。请先检查消息记录，确认未发送后再重试')
     }
   } finally {
@@ -378,19 +317,6 @@ const sendReply = async () => {
   }
 }
 
-// 使用快捷回复
-const useQuickReply = (reply) => {
-  inputMessage.value = reply
-}
-
-// 滚动到底部
-const scrollToBottom = () => {
-  if (scrollAnchor.value) {
-    scrollAnchor.value.scrollIntoView({ behavior: 'smooth' })
-  }
-}
-
-// 判断是否显示时间
 const shouldShowTime = (index) => {
   if (index === 0) return true
   const current = new Date(messageList.value[index].createTime).getTime()
@@ -411,7 +337,7 @@ const formatTime = (timeStr) => {
     return `${date.getHours().toString().padStart(2, '0')}:${date.getMinutes().toString().padStart(2, '0')}`
   }
 
-  const diffDays = Math.floor((now - date) / (1000 * 60 * 60 * 24))
+  const diffDays = Math.round((now.setHours(0, 0, 0, 0) - date.setHours(0, 0, 0, 0)) / 86400000)
   if (diffDays === 1) return '昨天'
   if (diffDays < 7) return `${diffDays}天前`
 
@@ -438,412 +364,137 @@ const formatMsgTime = (timeStr) => {
   return `${date.getHours().toString().padStart(2, '0')}:${date.getMinutes().toString().padStart(2, '0')}`
 }
 
-// 定时刷新
-let refreshTimer = null
-let refreshInFlight = false
-const startRefresh = () => {
-  refreshTimer = setInterval(async () => {
-    if (refreshInFlight) return
-    refreshInFlight = true
-    try {
-      // 刷新会话列表
-      try {
-        await loadSessions(true)
-      } catch (error) {
-        console.error('刷新会话失败:', error)
-      }
+let timer
+let polling = false
+function updateViewport() {
+  const view = window.visualViewport
+  if (view?.scale !== 1) return
+  viewport['--chat-height'] = Math.floor(view.height) + 'px'
+  viewport['--chat-top'] = Math.max(0, view.offsetTop) + 'px'
+  if (followLatest.value) nextTick(jumpLatest)
+}
 
-      // 如果有选中的会话，刷新消息并将当前打开的会话保持为已读。
-      const sessionId = currentSession.value?.sessionId
-      if (sessionId && componentActive) {
-        try {
-          const response = await getSessionMessages(sessionId)
-          if (response.code === 200 && componentActive && currentSession.value?.sessionId === sessionId) {
-            const newMessages = readCustomerMessageList(response)
-            const oldIds = messageList.value.map(message => message.id)
-            const newIds = newMessages.map(message => message.id)
-            if (oldIds.length !== newIds.length || oldIds.some((id, index) => id !== newIds[index])) {
-              messageList.value = newMessages
-              await nextTick()
-              if (!componentActive || currentSession.value?.sessionId !== sessionId) return
-              scrollToBottom()
-            }
-            const session = sessionList.value.find(item => item.sessionId === sessionId)
-            if (session?.unreadCount > 0) {
-              await markAsRead(sessionId, newMessages.at(-1)?.id)
-              if (!componentActive || currentSession.value?.sessionId !== sessionId) return
-              session.unreadCount = 0
-              totalUnreadCount.value = sessionList.value.reduce((sum, item) => sum + (item.unreadCount || 0), 0)
-            }
-          }
-        } catch (error) {
-          console.error('刷新消息或标记已读失败:', error)
-        }
-      }
-    } finally {
-      refreshInFlight = false
-    }
+function start() {
+  if (componentActive) return
+  componentActive = true
+  updateViewport()
+  window.visualViewport?.addEventListener('resize', updateViewport)
+  window.visualViewport?.addEventListener('scroll', updateViewport)
+  refreshSessions()
+  timer = setInterval(async () => {
+    if (polling || busy.value || loadingSession.value || loadingMessages.value || document.hidden) return
+    polling = true
+    try { await refreshSessions(true) } finally { polling = false }
   }, 5000)
 }
 
-const stopRefresh = () => {
-  if (refreshTimer) {
-    clearInterval(refreshTimer)
-    refreshTimer = null
-  }
+function stop() {
+  componentActive = false
+  ++sessionLoadVersion
+  ++messageLoadVersion
+  loadingSession.value = false
+  loadingMessages.value = false
+  clearInterval(timer)
+  window.visualViewport?.removeEventListener('resize', updateViewport)
+  window.visualViewport?.removeEventListener('scroll', updateViewport)
 }
 
-onMounted(() => {
-  componentActive = true
-  loadSessions()
-  startRefresh()
-})
-
-onUnmounted(() => {
-  componentActive = false
-  messageLoadVersion += 1
-  stopRefresh()
-})
+onMounted(start)
+onActivated(start)
+onDeactivated(stop)
+onUnmounted(stop)
 </script>
 
-<style scoped lang="scss">
-.pending-back { display: block; color: var(--shop-accent); padding: 12px 14px; }
-.customer-service-admin {
-  display: grid;
-  grid-template-columns: minmax(200px, 28%) minmax(0, 1fr);
-  min-height: 440px;
-  height: calc(100dvh - 118px);
-  overflow: hidden;
+<style scoped>
+.app-container.customer-service-admin {
   padding: 0;
-}
-
-.session-list-panel, .chat-panel {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-  min-height: 0;
-  background: var(--shop-surface);
-}
-
-.session-list-panel {
-  border-right: 1px solid var(--shop-line);
-}
-
-.panel-header {
-  padding: 15px 20px;
-  border-bottom: 1px solid #e8e8e8;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-
-  h3 {
-    margin: 0;
-    font-size: 16px;
-    display: flex;
-    align-items: center;
-    gap: 8px;
-  }
-}
-
-.session-list {
-  flex: 1;
-  overflow-y: auto;
-}
-
-.session-item {
-  width: 100%;
-  display: flex;
-  padding: 15px;
-  cursor: pointer;
-  border: 0;
-  border-bottom: 1px solid #f0f0f0;
-  background: white;
-  color: inherit;
-  font: inherit;
-  text-align: left;
-  transition: background 0.2s;
-
-  &:hover {
-    background: #f9f9f9;
-  }
-
-  &.active {
-    background: var(--shop-accent-soft);
-    border-left: 3px solid var(--shop-accent);
-  }
-}
-
-.session-item:focus-visible {
-  outline: 2px solid var(--shop-accent);
-  outline-offset: -2px;
-}
-
-.session-avatar {
-  position: relative;
-  margin-right: 12px;
-
-  .unread-badge {
-    position: absolute;
-    top: -5px;
-    right: -5px;
-  }
-}
-
-.session-info {
-  flex: 1;
-  min-width: 0;
-}
-
-.session-header {
-  display: flex;
-  justify-content: space-between;
-  margin-bottom: 5px;
-}
-
-.user-name {
-  font-weight: 500;
-  color: #333;
-  font-size: 14px;
-}
-
-.last-time {
-  font-size: 12px;
-  color: #999;
-}
-
-.last-message {
-  font-size: 13px;
-  color: #666;
+  display: grid;
+  grid-template-columns: clamp(300px, 29%, 380px) minmax(0, 1fr);
+  height: max(470px, calc(100dvh - var(--platform-top) - 2 * var(--platform-gap)));
   overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.empty-session {
-  padding: 50px 20px;
-}
-
-.data-error {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  padding: 16px;
-  color: #b42318;
-  font-size: 13px;
-}
-
-/* 右侧聊天区域 */
-.no-session-selected {
-  flex: 1;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-
-  .empty-icon {
-    font-size: 80px;
-    color: #ddd;
-  }
-}
-
-.chat-header {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 10px 16px;
-  border-bottom: 1px solid var(--shop-line);
-}
-
-.chat-header .back-to-sessions { display: none; }
-
-.handoff-actions {
-  display: flex;
-  flex: none;
-  flex-wrap: wrap;
-  gap: 8px 12px;
-  align-items: center;
-  justify-content: space-between;
-  padding: 8px 16px;
-  border-bottom: 1px solid var(--shop-line);
-  color: var(--shop-accent-strong);
-  font-size: 13px;
-}
-
-.chat-user-info {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-}
-
-.user-detail {
-  display: flex;
-  flex-direction: column;
-
-  .name {
-    font-weight: 500;
-    font-size: 15px;
-    color: #333;
-  }
-
-  .session-id {
-    font-size: 12px;
-    color: #999;
-  }
-}
-
-/* 消息列表 */
-.message-list {
-  flex: 1;
-  min-height: 0;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  padding: 20px;
-}
-
-.time-divider {
-  text-align: center;
-  margin: 15px 0;
-
-  span {
-    background: #e8e8e8;
-    color: #999;
-    font-size: 12px;
-    padding: 3px 10px;
-    border-radius: 10px;
-  }
-}
-
-.message-item {
-  margin-bottom: 15px;
-}
-
-.message-content {
-  display: flex;
-  gap: 10px;
-  align-items: flex-start;
-}
-
-.admin-message .message-content {
-  flex-direction: row-reverse;
-}
-
-.bubble {
-  max-width: min(80%, 640px);
-  min-width: 0;
-  padding: 10px 15px;
-  border-radius: 8px;
-}
-
-.user-message .bubble {
-  background: #f5f5f5;
-  border-bottom-left-radius: 2px;
-}
-
-.admin-message .bubble {
-  background: var(--shop-accent-soft);
   color: var(--shop-ink);
-  border-bottom-right-radius: 2px;
 }
-
-.sender-info {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  margin-bottom: 5px;
-  font-size: 12px;
+.session-list-panel, .chat-panel { display: flex; flex-direction: column; min-height: 0; min-width: 0; }
+.session-list-panel { margin: 0; padding: 0; color: inherit; background: white; font: inherit; border-right: 1px solid var(--shop-line); }
+.panel-header, .chat-header, .session-header, .session-status, .input-help, .handoff-actions, .chat-user-info {
+  display: flex; align-items: center; gap: 8px; justify-content: space-between;
 }
-
-.user-message .sender-info {
-  color: #999;
+.panel-header { padding: 16px 16px 12px; }
+h1, h2 { font-size: 19px; color: var(--shop-ink); font-weight: 700; margin: 0; }
+small, time, .input-help, .sender-info, .time-divider { color: var(--shop-muted); font-size: 12px; font-weight: normal; }
+:where(.session-item, nav button, .quick-tag, .jump-latest) { background: none; border: none; cursor: pointer; font: inherit; }
+.inbox-filter { padding: 0 14px 8px; border-bottom: 1px solid var(--shop-line); }
+nav { display: flex; gap: 3px; padding-top: 8px; }
+nav button { flex: 1; padding: 8px 1px; border-radius: 8px; font-size: 13px; color: var(--shop-muted); }
+nav button[aria-pressed=true] { background: var(--shop-accent-soft); color: var(--shop-accent-strong); font-weight: 600; }
+.session-list, .message-list { overflow-y: auto; min-height: 0; flex: 1; overscroll-behavior: contain; }
+.session-item {
+  display: flex; align-items: center; gap: 14px; padding: 14px 16px; width: 100%;
+  border-bottom: 1px solid var(--shop-line); text-align: left; color: inherit; transition: background .18s;
 }
-
-.admin-message .sender-info {
-  color: var(--shop-accent-strong);
-}
-
-.text {
-  font-size: 14px;
-  line-height: 1.5;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-}
-
-.admin-avatar {
-  background: var(--shop-accent);
-}
-
-/* 输入区域 */
-.input-area {
-  border-top: 1px solid #e8e8e8;
-  padding: 15px 20px;
-}
-
-.quick-replies {
-  margin-bottom: 10px;
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-
-.quick-label {
-  font-size: 12px;
-  color: #999;
-}
-
-.quick-tag {
-  border: 1px solid #dcdfe6;
-  border-radius: 4px;
-  padding: 5px 9px;
-  background: white;
-  color: #606266;
-  font: inherit;
-  line-height: 1.2;
-  cursor: pointer;
-
-  &:hover {
-    border-color: var(--shop-accent-line);
-    color: var(--shop-accent);
-    background: var(--shop-accent-soft);
+.session-item.active, .session-item:hover { background: var(--shop-accent-soft); }
+.session-item.active { box-shadow: inset 3px 0 var(--shop-accent); }
+.session-info { display: grid; min-width: 0; flex: 1; gap: 4px; }
+.session-header b, .last-message, .user-detail { min-width: 0; text-overflow: ellipsis; white-space: nowrap; overflow: hidden; }
+.last-message { color: var(--shop-muted); font-size: 13px; }
+time { flex: none; }
+.no-session-selected { text-align: center; margin: auto; padding: 20px; }
+.no-session-selected .el-icon { font-size: 40px; color: var(--shop-accent); margin-bottom: 12px; }
+.no-session-selected p, .reply-note { color: var(--shop-muted); }
+.chat-header { padding: 14px 18px; border-bottom: 1px solid var(--shop-line); }
+.chat-header small { display: block; }
+.chat-user-info { min-width: 0; }
+.handoff-actions { flex: none; gap: 14px; font-size: 13px; }
+.back-to-sessions { display: none; }
+.message-list { padding: 18px 4%; background: var(--shop-page); overflow-anchor: none; }
+.time-divider { text-align: center; margin: 0 auto 12px; }
+.message-content { display: flex; gap: 10px; margin-bottom: 14px; }
+.message-body { display: flex; flex-direction: column; align-items: flex-start; min-width: 0; max-width: min(78%, 610px); overflow-wrap: anywhere; }
+.bubble { padding: 10px 14px; line-height: 1.65; margin-top: 4px; background: white; border-radius: 3px 15px 15px; white-space: pre-wrap; box-shadow: 0 2px 6px #10255608; }
+.admin-message .message-content { flex-direction: row-reverse; }
+.admin-message .message-body { align-items: flex-end; }
+.admin-avatar, .admin-message .bubble { color: white; background: var(--shop-accent-strong); }
+.admin-message .bubble { border-radius: 15px 3px 15px 15px; animation: var(--shop-enter); }
+.order-context-link { display: block; margin-top: 6px; font-weight: 600; text-decoration: underline; color: var(--shop-accent-strong); }
+.admin-message .order-context-link { color: inherit; }
+.data-error, .reply-note { margin: 0; padding: 12px; text-align: center; font-size: 13px; }
+.reply-panel { position: relative; border-top: 1px solid var(--shop-line); }
+.jump-latest { position: absolute; bottom: calc(100% + 8px); left: 50%; transform: translateX(-50%); padding: 7px 14px; border-radius: 18px; font-size: 13px; color: var(--shop-accent-strong); background: white; box-shadow: var(--shop-shadow); }
+.input-area { padding: 10px 16px; }
+.quick-replies { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 8px; scrollbar-width: thin; }
+.quick-tag { flex: none; white-space: nowrap; border: 1px solid var(--shop-line); border-radius: 16px; padding: 5px 10px; font-size: 12px; color: var(--shop-muted); }
+.quick-tag:hover { color: var(--shop-accent-strong); background: var(--shop-accent-soft); }
+.input-wrapper { display: flex; gap: 8px; align-items: center; }
+textarea { font: inherit; line-height: 1.5; padding: 8px; border: 1px solid var(--shop-line); border-radius: 10px; min-width: 0; flex: 1; resize: none; }
+.input-help { padding-top: 6px; }
+@media (max-width: 960px) {
+  .app-container.customer-service-admin { grid-template-columns: minmax(0, 1fr); }
+  .session-list-panel { border-right: none; }
+  .has-session .session-list-panel, .customer-service-admin:not(.has-session) .chat-panel { display: none; }
+  .back-to-sessions { display: inline-flex; width: 32px; min-height: 32px; font-size: 20px; }
+  .has-session .chat-panel {
+    position: fixed; inset: var(--chat-top, 0) 0 auto; z-index: 1050;
+    height: var(--chat-height, 100dvh); background: white;
   }
-
-  &:focus-visible {
-    outline: 2px solid var(--shop-accent);
-    outline-offset: 2px;
-  }
+  .input-area { padding: 8px 10px max(8px, env(safe-area-inset-bottom)); }
+  .chat-header { padding: 8px 12px; }
+  .message-list { padding: 12px; }
+  .input-help span { visibility: hidden; }
+  .input-wrapper .el-button { padding: 10px; min-height: 40px; }
 }
-
-.input-wrapper {
-  display: flex;
-  gap: 10px;
-  align-items: flex-end;
+@media (max-width: 530px) {
+  .chat-header { align-items: stretch; flex-direction: column; }
+  .chat-user-info { justify-content: flex-start; }
+  .user-detail small { display: inline; margin-left: 6px; }
+  .handoff-actions { gap: 6px; }
+  .handoff-actions .el-button { margin-left: auto; }
+  .handoff-actions small { display: inline; padding-left: 4px; }
+  .message-content { gap: 7px; }
+  .message-body { max-width: calc(100% - 40px); }
 }
-
-.input-wrapper .el-textarea {
-  flex: 1;
-}
-
-.input-actions {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  gap: 5px;
-}
-
-.char-count {
-  font-size: 12px;
-  color: #999;
-}
-
-@media (max-width: 900px) {
-  .customer-service-admin { grid-template-columns: minmax(0, 1fr); }
-  .session-list-panel { border-right: 0; }
-  .customer-service-admin:not(.has-session) .chat-panel,
-  .customer-service-admin.has-session .session-list-panel { display: none; }
-  .chat-header .back-to-sessions { display: inline-flex; }
-  .panel-header, .chat-header, .message-list, .input-area { padding: 10px; }
-  .quick-replies { flex-wrap: nowrap; overflow-x: auto; padding: 4px; }
-  .quick-replies > * { flex: none; }
-  .input-wrapper :deep(textarea) { font-size: 16px; }
+@media (max-height: 540px) {
+  .quick-replies, .input-help, .handoff-actions small { display: none; }
+  .chat-header { gap: 0; padding: 4px 10px; }
+  textarea { height: 44px; }
 }
 </style>

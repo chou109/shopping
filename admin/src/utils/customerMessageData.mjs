@@ -14,3 +14,14 @@ export function readCustomerMessageList(response, label = '消息列表') {
   }
   return response.data
 }
+
+export function filterSessions(sessions, state, search) {
+  const term = search.trim().toLowerCase()
+  return sessions.filter(row => (!state || row.handoff?.state === state)
+    && (!term || [row.userName, row.sessionId, row.lastMessage]
+      .some(value => value?.toLowerCase().includes(term))))
+}
+
+export function draftKey(session) {
+  return session ? [session.sessionId, session.handoff?.requestId || ''].join('/') : ''
+}
