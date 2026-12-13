@@ -18,10 +18,10 @@
           </RouterLink>
           <button type="button" class="quiet-button" aria-label="移除咨询商品" :disabled="isRequestInFlight" @click="clearProductContext">移除</button>
         </div>
-        <div ref="chatHistory" class="chat-history support-thread" @scroll.passive="trackScroll">
+        <div ref="chatHistory" class="chat-history support-thread" aria-label="与逛逛的对话记录" tabindex="0" @scroll.passive="trackScroll">
           <div class="support-body">
             <section v-if="!chatList.length" class="welcome">
-              <span class="brand-icon"><el-icon><ChatDotRound /></el-icon></span>
+              <span class="brand-icon" aria-hidden="true"><span class="eshop-mark"></span></span>
               <h2>{{ selectedProduct ? '想了解这件商品的什么？' : '想买什么，问逛逛' }}</h2>
               <p>查商品、比较价格和库存，或了解商城配送与售后。</p>
               <div class="quick-questions">
@@ -29,11 +29,14 @@
               </div>
             </section>
             <article v-for="(message, index) in chatList" :key="index" class="message" :class="message.type">
-              <div class="message-meta"><b>{{ message.type === 'user' ? '你' : '逛逛' }}</b><time>{{ formatTime(message.time) }}</time></div>
+              <div class="message-meta">
+                <span v-if="message.type === 'ai'" class="eshop-mark" aria-hidden="true"></span>
+                <b>{{ message.type === 'user' ? '你' : '逛逛' }}</b><time>{{ formatTime(message.time) }}</time></div>
               <div v-if="message.type === 'user'" class="user-text">{{ message.content }}</div>
               <template v-else>
                 <button v-if="hasFacts(message)" type="button" class="message-action mobile-jump" @click="openMobileFacts($event)">跳到商品与资料 ↓</button>
-                <div v-if="message.content" class="assistant-text" v-html="formatAssistantMessage(message.content, message.sources)"></div>
+                <div v-if="message.content" class="assistant-text"
+                  :class="{ streaming: isRequestInFlight && index === chatList.length - 1 }" v-html="formatAssistantMessage(message.content, message.sources)"></div>
               </template>
               <button v-if="hasFacts(message)" type="button" class="message-action desktop-result"
                 :aria-pressed="(selectedFactIndex ?? latestFactIndex) === index" @click="selectedFactIndex = index">查看本轮结果与资料 →</button>
@@ -46,6 +49,8 @@
                 <button type="button" class="message-action" @click="goToHumanService(message)">联系人工客服</button>
               </div>
             </article>
+            <div v-if="isRequestInFlight && (chatList.at(-1)?.type === 'user' || !chatList.at(-1)?.content)"
+              class="thinking" aria-hidden="true"><i></i><i></i><i></i></div>
           </div>
         </div>
 
@@ -69,7 +74,7 @@
       </section>
 
       <aside v-if="selectedFacts" class="facts-panel support-surface" aria-label="查询结果与参考资料">
-        <header><h2>本轮查询</h2><button v-if="selectedFactIndex !== latestFactIndex" class="message-action" type="button" @click="selectedFactIndex = null">回到最新结果</button></header>
+        <header><h2>本轮查询</h2><button v-if="selectedFactIndex != null && selectedFactIndex !== latestFactIndex" class="message-action" type="button" @click="selectedFactIndex = null">回到最新结果</button></header>
         <ChatFacts :key="selectedFactIndex ?? latestFactIndex" :message="selectedFacts" />
       </aside>
     </div>
@@ -350,74 +355,72 @@ onUnmounted(() => {
 </script>
 
 <style scoped>
-.quiet-button, .message-action { color: var(--shop-accent-strong); font: inherit; font-weight: 600; background: transparent; border: 0; cursor: pointer; padding: 5px 0; }
+.quiet-button, .message-action { border: none; background: transparent; color: var(--support-ink); font: 550 13px/1.5 var(--shop-font); padding: 4px 0; cursor: pointer; }
 .quiet-button:disabled, .quick-questions button:disabled { opacity: .55; cursor: default; }
-.brand-icon { display: inline-grid; place-items: center; width: 36px; height: 36px; border-radius: 9px; color: var(--shop-accent-strong); background: var(--shop-accent-soft); font-size: 20px; }
-.connection { white-space: nowrap; }
-.connection::before { display: inline-block; vertical-align: 1px; content: ''; width: 6px; height: 6px; margin-right: 5px; border-radius: 50%; background: var(--el-color-warning); }
-.connection.online::before { background: var(--el-color-success); }
-.workspace { display: grid; grid-template-columns: minmax(0, 1fr) clamp(278px, 30vw, 360px); gap: 12px; min-height: 0; flex: 1; }
-.conversation { display: flex; flex-direction: column; overflow: hidden; grid-column: 1 / -1; }
-.workspace:has(.facts-panel) .conversation { grid-column: auto; }
-.product-context { display: flex; flex: none; align-items: center; justify-content: space-between; gap: 12px; background: var(--shop-accent-soft); border-bottom: 1px solid var(--shop-line); padding: 8px 14px; }
-.product-context a { display: flex; align-items: center; gap: 9px; min-width: 0; color: var(--shop-ink); text-decoration: none; }
-.product-context a span { min-width: 0; }
-.product-context img { width: 38px; height: 38px; object-fit: contain; border-radius: 6px; background: var(--shop-page); }
-.product-context small, .product-context strong { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.product-context small { color: var(--shop-muted); font-size: 11px; }
-.product-context button { flex: none; }
-.chat-history { min-height: 0; flex: 1; overflow-y: auto; overscroll-behavior: contain; scroll-behavior: auto; }
-.welcome { max-width: 480px; padding-top: clamp(12px, 6vh, 56px); }
-.welcome h2 { margin: 10px 0 3px; font-size: clamp(20px, 2.5vw, 28px); line-height: 1.2; }
-.welcome p { color: var(--shop-muted); margin: 0; }
-.message { margin: 0 0 22px; min-width: 0; overflow-wrap: anywhere; }
-.message:last-child { margin-bottom: 0; }
+.message-action:hover { text-decoration: underline; }
+.connection::before { display: inline-block; content: ''; width: 7px; height: 7px; border-radius: 50%; background: #cf7918; margin-right: 6px; }
+.connection.online::before { background: #148062; box-shadow: 0 0 0 3px #daefe7; }
+.workspace { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0,1fr); gap: 16px; }
+.workspace:has(.facts-panel) { grid-template-columns: minmax(0,1fr) clamp(310px,30vw,380px); }
+.brand-icon { display: grid; place-items: center; width: 72px; height: 72px; margin: 0 auto; background: var(--shop-accent-soft); border-radius: 25px; transform: rotate(-7deg); animation: shop-reveal .44s var(--shop-ease); }
+.brand-icon .eshop-mark { width: 44px; }
+.product-context { display: flex; flex: none; align-items: center; gap: 12px; justify-content: space-between; padding: 12px 20px; background: var(--shop-accent-soft); }
+.product-context a { display: flex; min-width: 0; gap: 12px; align-items: center; }
+.product-context img { width: 46px; height: 46px; flex: none; border-radius: 10px; object-fit: contain; background: white; }
+.product-context span { min-width: 0; }
+.product-context small, .product-context strong { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.product-context small { color: var(--shop-muted); font-size: 12px; }
+.product-context button { flex: none; padding: 8px; }
+.message { min-width: 0; overflow-wrap: anywhere; font-size: 15px; line-height: 1.8; }
+.message + .message { margin-top: 24px; }
 .message.user { display: flex; flex-direction: column; align-items: flex-end; }
-.message-meta { display: flex; align-items: center; gap: 8px; margin-bottom: 5px; }
-.message-meta time { font-size: 11px; color: var(--shop-muted); }
-.user-text { white-space: pre-wrap; border-radius: 11px 2px 11px 11px; background: var(--shop-accent-soft); color: var(--shop-ink); padding: 8px 13px; max-width: 90%; }
-.assistant-text { line-height: 1.72; }
-.assistant-text :deep(p), .assistant-text :deep(h3) { margin: 0 0 8px; }
-.assistant-text :deep(h3) { font-size: 15px; }
-.assistant-text :deep(.assistant-table) { overflow-x: auto; margin-bottom: 10px; }
-.assistant-text :deep(table) { border-collapse: collapse; }
-.assistant-text :deep(th), .assistant-text :deep(td) { border: 1px solid var(--shop-line); padding: 4px 8px; text-align: left; }
+.message-meta { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; font-size: 14px; }
+.message-meta .eshop-mark { width: 22px; }
+.message-meta time { font-size: 12px; color: var(--shop-muted); }
+.user-text { max-width: min(90%,620px); padding: 12px 16px; white-space: pre-wrap; border-radius: 18px 4px 18px 18px; background: var(--shop-accent-soft); }
+.assistant-text { min-width: 0; }
+.assistant-text :deep(p), .assistant-text :deep(h3) { margin: 0 0 10px; }
+.assistant-text :deep(h3) { font-size: 16px; }
+.assistant-text :deep(.assistant-table) { overflow-x: auto; margin: 10px 0; border: 1px solid var(--shop-line); border-radius: 12px; }
+.assistant-text :deep(table) { border-collapse: collapse; width: 100%; text-align: left; font-size: 14px; }
+.assistant-text :deep(th), .assistant-text :deep(td) { border-bottom: 1px solid var(--shop-line); padding: 9px 14px; min-width: 86px; }
 .assistant-text :deep(th) { background: var(--shop-page); }
-.assistant-text :deep(ul), .assistant-text :deep(ol) { margin: 2px 0 10px; padding-left: 22px; }
-.message-actions { display: flex; gap: 14px; flex-wrap: wrap; }
-.message-action { font-size: 12px; }
-.desktop-result[aria-pressed='true'] { text-decoration: underline; }
-.mobile-jump, .mobile-result { display: none; }
-.facts-panel { overflow-y: auto; overscroll-behavior: contain; padding: 15px; background: var(--shop-surface); }
-.facts-panel > header { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 0 0 13px; padding-bottom: 9px; border-bottom: 1px solid var(--shop-line); }
-.facts-panel h2 { margin: 0; font-size: 16px; }
-.composer { position: relative; flex: none; border-top: 1px solid var(--shop-line); padding: 10px clamp(10px, 2vw, 24px) 6px; }
-.composer > *:not(.jump-button) { max-width: 800px; margin-inline: auto; }
-.jump-button { position: absolute; z-index: 1; bottom: calc(100% + 8px); right: 14px; border-radius: 8px; border: 1px solid var(--shop-line); color: var(--shop-accent-strong); background: #fff; padding: 5px 10px; cursor: pointer; }
-.quick-questions { display: flex; gap: 6px; overflow-x: auto; padding: 2px 0 7px; }
-.quick-questions button { flex: none; border-radius: 7px; border: 1px solid var(--shop-line); color: var(--shop-accent-strong); background: var(--shop-accent-soft); padding: 4px 9px; font: inherit; font-size: 12px; cursor: pointer; }
-.welcome .quick-questions { flex-wrap: wrap; margin-top: 14px; }
-.composer-notice { color: var(--shop-accent-strong); font-size: 12px; margin-bottom: 5px; }
-.composer-form { display: flex; align-items: flex-end; gap: 6px; border: 1px solid var(--shop-line); border-radius: 11px; padding: 5px; }
-.composer-form:focus-within { border-color: var(--shop-accent); }
-.composer-form textarea { flex: 1; min-width: 0; min-height: 43px; max-height: 120px; resize: vertical; box-sizing: border-box; padding: 5px 8px; color: inherit; background: transparent; font: inherit; border: 0; outline: 0; }
-.composer-meta { display: flex; align-items: center; gap: 6px; color: var(--shop-muted); font-size: 11px; }
-.composer-meta > span { margin-inline-start: auto; }
+.assistant-text :deep(tr:last-child td) { border: none; }
+.assistant-text :deep(ul), .assistant-text :deep(ol) { margin: 6px 0 12px; padding-left: 20px; }
+.assistant-text :deep(li) { margin-block: 4px; }
+.thinking { display: flex; gap: 6px; margin: 20px 0 10px; }
+.thinking i, .streaming :deep(p:last-child)::after { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--shop-accent); animation: pulse .85s ease-in-out infinite alternate; }
+.streaming :deep(p:last-child)::after { content: ''; margin-left: 6px; }
+.thinking i:nth-child(2) { animation-delay: .18s; }
+.thinking i:nth-child(3) { animation-delay: .36s; }
+@keyframes pulse { from { opacity: .25; } to { transform: translateY(-3px); } }
+.mobile-result, .mobile-jump { display: none; }
+.message-actions { display: flex; gap: 16px; }
+.desktop-result { padding: 6px 12px; border-radius: 9px; }
+.desktop-result[aria-pressed="true"] { background: var(--support-soft); }
+.facts-panel { overflow-y: auto; overscroll-behavior: contain; padding: 20px; }
+.facts-panel > header { display: flex; align-items: center; justify-content: space-between; gap: 8px; border-bottom: 1px solid var(--shop-line); margin-bottom: 16px; padding-bottom: 12px; }
+.facts-panel h2 { font-size: 18px; margin: 0; }
+.composer .quick-questions { justify-content: flex-start; margin: 0 auto 10px; }
+.composer .quick-questions button { font-size: 13px; padding: 7px 12px; }
+.composer-notice { margin-bottom: 8px; color: var(--support-ink); font-size: 13px; }
+.composer-meta .message-action { padding: 0; font-size: inherit; }
+.composer-meta span { margin-left: auto; }
 @media (max-width: 880px) {
-  .workspace { grid-template-columns: minmax(0, 1fr); }
+  .workspace:has(.facts-panel) { grid-template-columns: minmax(0,1fr); }
   .facts-panel, .desktop-result { display: none; }
-  .mobile-jump { display: inline-block; margin-bottom: 5px; }
-  .mobile-result { display: block; margin-top: 7px; padding: 8px 10px; border: 1px solid var(--shop-line); border-radius: 9px; background: var(--shop-surface); }
-  .mobile-result > summary { color: var(--shop-accent-strong); cursor: pointer; font-size: 13px; font-weight: 600; }
+  .mobile-jump { display: block; margin-bottom: 6px; }
+  .mobile-result { display: block; margin-top: 12px; padding: 10px; border: 1px solid var(--shop-line); border-radius: 14px; }
+  .mobile-result > summary { cursor: pointer; color: var(--support-ink); font-size: 14px; font-weight: 600; }
   .mobile-result[open] > summary { margin-bottom: 12px; }
 }
 @media (max-width: 520px) {
-  .composer-form textarea { font-size: 16px; }
-  .composer-meta > span:not([role]) { display: none; }
+  .product-context { padding: 8px 12px; }
+  .composer .quick-questions { flex-wrap: nowrap; overflow-x: auto; padding: 2px 0; }
+  .composer .quick-questions button { flex: none; }
+  .message + .message { margin-top: 18px; }
+  .assistant-text :deep(th), .assistant-text :deep(td) { padding: 6px 10px; }
 }
-.is-compact :is(.product-context, .composer > .quick-questions, .composer-notice, .composer-meta, .facts-panel) { display: none; }
-.is-compact .workspace { grid-template-columns: minmax(0, 1fr); }
-.is-compact .composer { padding: 2px 5px; }
-.is-compact .composer-form { padding: 2px; }
-.is-compact .composer-form textarea { height: 36px; min-height: 0; font-size: 16px; }
+.is-compact :is(.product-context,.composer > .quick-questions,.facts-panel) { display: none; }
+.is-compact .workspace:has(.facts-panel) { grid-template-columns: minmax(0,1fr); }
 </style>

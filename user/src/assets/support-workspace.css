@@ -1,76 +1,93 @@
 .support-page {
+  --support-accent: var(--shop-accent);
+  --support-ink: var(--shop-accent-strong);
+  --support-soft: var(--shop-accent-soft);
+  --support-border: var(--shop-accent-line);
   position: fixed;
   inset-inline: 0;
   top: var(--viewport-top, 0px);
-  box-sizing: border-box;
   display: flex;
   flex-direction: column;
-  gap: 12px;
-  width: 100%;
+  gap: 10px;
   height: var(--viewport-height, 100dvh);
-  padding: 14px clamp(12px, 4vw, 56px) max(14px, env(safe-area-inset-bottom));
-  background: var(--shop-page);
+  padding: 18px clamp(14px, 4vw, 60px) max(18px, env(safe-area-inset-bottom));
   color: var(--shop-ink);
+  background: var(--shop-page);
   font-size: 14px;
 }
-
-.support-page > * {
-  width: 100%;
-  max-width: 1320px;
-  margin-inline: auto;
+.support-page.shop-channel {
+  --support-accent: #087665;
+  --support-ink: #075c50;
+  --support-soft: #e6f6f0;
+  --support-border: #aadfd0;
 }
-
+.support-page.platform-channel {
+  --support-accent: #3154c9;
+  --support-ink: #223e9f;
+  --support-soft: #edf2ff;
+  --support-border: #c3d0f8;
+}
+.support-page > * { width: 100%; max-width: 1250px; margin-inline: auto; }
 .support-page .support-surface {
   min-width: 0;
   min-height: 0;
   border: 1px solid var(--shop-line);
-  border-radius: var(--shop-radius);
-  background: var(--shop-surface);
+  border-radius: 22px;
+  background: white;
   box-shadow: var(--shop-shadow);
+  animation: var(--shop-enter);
 }
-
-.support-page .support-thread {
-  flex: 1;
-  min-height: 0;
-  overflow: auto;
-  overscroll-behavior: contain;
-  scrollbar-gutter: stable;
+.support-page :is(.conversation,.human-conversation) { display: flex; flex-direction: column; overflow: hidden; flex: 1; }
+.support-page .support-thread { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; scrollbar-gutter: stable; }
+.support-page .support-body { max-width: 860px; margin-inline: auto; padding: clamp(16px,3vw,32px); }
+.support-page :is(.welcome,.human-welcome) { margin: clamp(14px,9vh,110px) auto 12px; max-width: 600px; text-align: center; }
+.support-page :is(.welcome,.human-welcome) h2 { margin: 18px 0 8px; font-size: clamp(21px,2.45vw,32px); letter-spacing: -.03em; }
+.support-page :is(.welcome,.human-welcome) p { margin: 0 auto; max-width: 36em; line-height: 1.8; color: var(--shop-muted); }
+.support-page :is(.human-questions,.quick-questions) { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin: 22px auto 0; }
+.support-page :is(.human-questions,.quick-questions) button, .support-page .jump-button {
+  padding: 11px 16px; border-radius: 24px; color: var(--support-ink); border: 1px solid var(--support-border);
+  background: white; cursor: pointer; font: 500 14px/1.45 var(--shop-font); transition: background-color .2s, transform .2s var(--shop-ease);
 }
-
-.support-page .support-body {
-  max-width: 880px;
-  margin-inline: auto;
-  padding: clamp(14px, 3vw, 32px);
+.support-page :is(.human-questions,.quick-questions) button:enabled:hover, .support-page .jump-button:hover { background: var(--support-soft); transform: translateY(-2px); }
+.support-page :is(.composer,.human-composer) { position: relative; flex: none; padding: 10px clamp(16px,3vw,32px) 14px; }
+.support-page :is(.composer,.human-composer) > :not(.jump-button) { max-width: 800px; margin-inline: auto; }
+.support-page :is(.composer-form,.human-form) {
+  display: flex; align-items: flex-end; gap: 12px; padding: 8px; background: white; border-radius: 18px;
+  border: 1px solid #d8dbe1; box-shadow: 0 3px 18px rgb(24 34 48 / .05); transition: border-color .2s, box-shadow .2s;
 }
-
+.support-page :is(.composer-form,.human-form):focus-within {
+  border-color: var(--support-accent); box-shadow: 0 0 0 3px var(--support-soft);
+}
+.support-page textarea {
+  flex: 1; min-width: 0; max-height: min(135px,24dvh); resize: vertical; border: 0; outline: 0;
+  padding: 6px 8px; background: transparent; font: 15px/1.6 var(--shop-font); color: var(--shop-ink);
+}
+.support-page .composer-meta {
+  display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; min-height: 24px;
+  margin-top: 6px; padding: 0 4px; gap: 8px; color: var(--shop-muted); font-size: 12px;
+}
 .support-page .support-send {
-  flex: none;
-  min-height: 38px;
-  padding: 6px 13px;
-  border: 0;
-  border-radius: 8px;
-  background: var(--shop-accent);
-  color: #fff;
-  font: inherit;
-  font-weight: 600;
-  cursor: pointer;
+  flex: none; min-height: 42px; padding: 6px 18px; border: 0; border-radius: 12px; cursor: pointer;
+  font: 600 14px var(--shop-font); background: var(--support-accent); color: white; transition: background-color .2s;
 }
-
-.support-page .support-send:disabled {
-  background: var(--shop-page);
-  color: var(--shop-muted);
-  cursor: default;
-}
-
-@media (max-width: 580px) {
+.support-page .support-send:enabled:hover { background: var(--support-ink); }
+.support-page .support-send:disabled { background: var(--shop-page); color: var(--shop-muted); cursor: default; }
+.support-page .jump-button { position: absolute; bottom: calc(100% + 8px); right: 22px; z-index: 2; box-shadow: var(--shop-shadow); font-size: 13px; padding-block: 8px; }
+@media (max-width: 670px) {
   .support-page { gap: 8px; padding: 8px 8px max(8px, env(safe-area-inset-bottom)); }
-  .support-page textarea { font-size: 16px; }
+  .support-page .support-surface { border-radius: 16px; }
+  .support-page :is(.welcome,.human-welcome) { margin-top: min(8vh,55px); }
+  .support-page :is(.human-questions,.quick-questions) { gap: 8px; margin-top: 16px; }
+  .support-page :is(.human-questions,.quick-questions) button { font-size: 13px; padding: 10px 12px; }
+  .support-page :is(.composer,.human-composer) { padding: 8px 10px; }
+  .support-page :is(.composer-form,.human-form) { padding: 6px; gap: 4px; }
+  .support-page .support-send { padding-inline: 12px; }
+  .support-page textarea { font-size: 16px; resize: none; padding: 6px; }
+  .support-page .composer-meta { min-height: 18px; font-size: 11px; margin-top: 5px; }
+  .support-page .support-thread { scrollbar-gutter: auto; }
+  .support-page .jump-button { right: 12px; }
 }
-
-.support-page.is-compact {
-  padding-block: 2px;
-}
-
-.support-page.is-compact .support-header {
-  display: none;
-}
+.support-page.is-compact { padding-block: 2px; }
+.support-page.is-compact :is(.support-header,.composer-meta) { display: none; }
+.support-page.is-compact :is(.composer,.human-composer,.composer-form,.human-form) { padding: 3px; }
+.support-page.is-compact textarea { height: 40px; }

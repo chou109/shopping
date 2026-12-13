@@ -1,8 +1,8 @@
 <template>
   <section v-if="products.size || searches.length" class="facts-group" aria-label="商品结果">
     <div class="facts-heading">
-      <h3>{{ products.size ? `商品候选（${products.size}）` : '商品查询' }}</h3>
-      <span v-if="message.restored">查询时记录</span>
+      <h3>{{ products.size ? `相关商品（${products.size}）` : '商品查询' }}</h3>
+      <span v-if="message.restored">历史查询，价格以详情为准</span>
     </div>
     <p v-if="!products.size" class="facts-note">
       {{ searches.some(result => result.status === 'error') ? '商品查询失败，请稍后重试。' : '当前条件下没有匹配的商品。' }}
@@ -43,6 +43,7 @@
       <span>订单尾号 {{ item.orderNoMasked }}</span><strong>{{ item.status }}</strong>
     </div>
     <p v-if="!result.items.length" class="facts-note">暂无符合条件的订单。</p>
+    <RouterLink v-else to="/user/orders" class="catalog-all">我的订单 →</RouterLink>
   </section>
 </template>
 
@@ -75,25 +76,33 @@ const useFallback = event => {
 </script>
 
 <style scoped>
-.facts-group { display: grid; gap: 8px; min-width: 0; }
-.facts-group + .facts-group { margin-top: 20px; }
-.facts-heading { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
-.facts-heading h3 { margin: 0; font-size: 14px; color: var(--shop-ink); }
+.facts-group { display: grid; gap: 10px; min-width: 0; animation: var(--shop-enter); overflow-wrap: anywhere; }
+.facts-group + .facts-group { margin-top: 22px; }
+.facts-heading { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px; }
+.facts-heading h3 { margin: 0; font-size: 15px; color: var(--shop-ink); }
 .facts-heading span, .facts-note { margin: 0; color: var(--shop-muted); font-size: 12px; }
 .catalog-card {
-  display: grid; grid-template-columns: 48px minmax(0, 1fr) auto; align-items: center; gap: 10px;
-  padding: 7px; border: 1px solid var(--shop-line); border-radius: 10px; background: #fff; color: var(--shop-ink); text-decoration: none;
+  display: grid; grid-template-columns: 60px minmax(0,1fr) auto; align-items: center; gap: 10px;
+  padding: 9px; border: 1px solid var(--shop-line); border-radius: 14px; background: white; color: var(--shop-ink);
+  transition: transform .18s, box-shadow .18s, border-color .18s;
 }
-.catalog-card:hover { border-color: var(--shop-accent); }
-.catalog-card img { width: 48px; height: 48px; object-fit: contain; background: var(--shop-page); border-radius: 6px; }
-.catalog-copy { display: grid; gap: 2px; min-width: 0; }
-.catalog-copy strong { font-size: 13px; line-height: 1.3; overflow-wrap: anywhere; }
+.catalog-card:hover { transform: translateY(-2px); border-color: var(--shop-accent-line); box-shadow: var(--shop-shadow); }
+.catalog-card img { width: 60px; height: 60px; border-radius: 10px; object-fit: contain; background: var(--shop-page); }
+.catalog-copy { display: grid; gap: 5px; min-width: 0; }
+.catalog-copy strong { font-size: 14px; line-height: 1.55; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .catalog-copy span { color: var(--shop-muted); font-size: 12px; }
-.catalog-copy b, .catalog-all, .fact-source a { color: var(--shop-accent-strong); }
-.catalog-arrow { padding: 2px 4px; color: var(--shop-muted); }
-.catalog-all { font-size: 13px; font-weight: 600; width: fit-content; padding: 4px 0; }
-.fact-source, .fact-order { padding: 9px 10px; border: 1px solid var(--shop-line); border-radius: 8px; background: #fff; font-size: 13px; }
-.fact-source summary { cursor: pointer; overflow-wrap: anywhere; }
-.fact-source p { white-space: pre-wrap; overflow-wrap: anywhere; margin: 6px 0 0; color: var(--shop-muted); }
-.fact-order { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 5px; }
+.catalog-copy b { color: var(--shop-accent); font-size: 16px; }
+.catalog-arrow { color: var(--shop-muted); font-size: 18px; }
+.catalog-all, .fact-source a { width: fit-content; padding: 6px 0; font-size: 13px; font-weight: 600; color: var(--shop-accent-strong); }
+.fact-source { font-size: 13px; border-radius: 12px; background: var(--shop-page); padding: 12px; }
+.fact-source summary { cursor: pointer; line-height: 1.6; }
+.fact-source strong { color: var(--shop-accent-strong); }
+.fact-source p { white-space: pre-line; color: var(--shop-muted); line-height: 1.8; margin: 8px 0; }
+.fact-order { display: flex; flex-wrap: wrap; gap: 8px; justify-content: space-between; background: var(--shop-page); padding: 14px; border-radius: 12px; }
+.fact-order strong { color: var(--shop-accent-strong); }
+@media (max-width: 480px) {
+  .catalog-card { grid-template-columns: 46px 1fr; gap: 8px; }
+  .catalog-card img { width: 46px; height: 46px; }
+  .catalog-arrow { display: none; }
+}
 </style>

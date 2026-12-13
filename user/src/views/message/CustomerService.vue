@@ -1,7 +1,8 @@
 <template>
-  <main class="support-page customer-service-page" :class="{ 'is-compact': compactViewport }" :style="viewportStyle">
+  <main class="support-page customer-service-page"
+    :class="[shopId ? 'shop-channel' : 'platform-channel', { 'is-compact': compactViewport }]" :style="viewportStyle">
     <SupportHeader :title="channelTitle">
-      <template #icon><el-icon><Service /></el-icon></template>
+      <template #icon><el-icon><Shop v-if="shopId" /><Service v-else /></el-icon></template>
       <template #status>{{ shopId ? shopName : historicalConversation ? '历史会话' : '人工咨询与售后' }}</template>
       <template #actions>
         <RouterLink to="/user/message" class="support-link">我的消息<span v-if="unreadCount">（{{ unreadCount }}）</span></RouterLink>
@@ -18,12 +19,12 @@
         {{ handoffLabels[gogoHandoffStatus] }}
         <template v-if="gogoHandoffStatus === 'resolved'"> 再次发送可发起新咨询。</template>
       </p>
-      <div ref="messageListRef" class="support-thread" @scroll.passive="trackScroll">
+      <div ref="messageListRef" class="support-thread" role="log" aria-label="客服消息" @scroll.passive="trackScroll">
         <div class="support-body">
           <section v-if="!readOnly && !messages.length && !loading && !messageError" class="human-welcome">
-            <span class="human-icon" aria-hidden="true"><el-icon><Service /></el-icon></span>
-            <h2>需要客服帮您处理什么？</h2>
-            <p>可以先选一个常见问题，也可以直接描述遇到的情况。</p>
+            <span class="human-icon" aria-hidden="true"><el-icon><Shop v-if="shopId" /><Service v-else /></el-icon></span>
+            <h2>{{ shopId ? '想问这家店什么？' : '需要平台帮您处理什么？' }}</h2>
+            <p>{{ shopId ? '商品细节、补货与发货进度，都可以直接问店铺。' : '账户、订单或售后问题，请描述具体情况。' }}</p>
             <div class="human-questions">
               <button v-for="question in quickQuestions" :key="question" type="button" @click="useQuickQuestion(question)">
                 {{ question }}
@@ -36,10 +37,10 @@
             <div class="message-row">
               <img v-if="msg.senderType === 1" class="human-avatar" :src="userAvatar" alt=""
                 @error="handleImageError($event, DEFAULT_AVATAR_IMAGE)" />
-              <span v-else class="human-icon" aria-hidden="true"><el-icon><Service /></el-icon></span>
+              <span v-else class="human-icon" aria-hidden="true"><el-icon><Shop v-if="shopId" /><Service v-else /></el-icon></span>
               <div class="bubble">
                 <strong class="sender-name">{{ msg.senderType === 1 ? '你' : channelTitle }}</strong>
-                <div>{{ msg.content }}</div>
+                <div class="human-text">{{ msg.content }}</div>
                 <div v-if="msg.orderNo || msg.productId" class="message-reference">
                   <span v-if="msg.orderNo">关联订单 {{ msg.orderNo }}</span>
                   <RouterLink v-if="msg.productId" class="support-link"
@@ -88,7 +89,7 @@ import { ref, onMounted, onUnmounted, nextTick, computed, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { useStore } from 'vuex'
 import { ElMessage } from 'element-plus'
-import { Service } from '@element-plus/icons-vue'
+import { Service, Shop } from '@element-plus/icons-vue'
 import {
   sendMessage as sendMessageApi, getMessages, getUnreadCount, markAsRead,
   getShopConversation, sendShopMessage, markShopConversationRead
@@ -484,43 +485,42 @@ onUnmounted(() => {
 </script>
 
 <style scoped>
-.support-link { color: var(--shop-accent-strong); font-weight: 600; }
-.message-reference { display: grid; gap: 3px; margin-top: 6px; font-size: 12px; color: var(--shop-muted); }
-.human-conversation { display: flex; flex: 1; flex-direction: column; overflow: hidden; }
-.handoff-status { flex: none; margin: 0; padding: 8px 14px; border-bottom: 1px solid var(--shop-accent-line); background: var(--shop-accent-soft); color: var(--shop-accent-strong); font-size: 13px; }
-.handoff-status:is(.is-resolved, .is-replied) { color: var(--el-color-success-dark-2); background: var(--el-color-success-light-9); border-color: var(--el-color-success-light-7); }
-.human-welcome { max-width: 520px; padding-top: clamp(12px, 6vh, 56px); }
-.human-icon { display: grid; place-items: center; width: 34px; height: 34px; flex: none; border-radius: 9px; background: var(--shop-accent-soft); color: var(--shop-accent-strong); font-size: 18px; }
-.human-welcome h2 { margin: 10px 0 4px; font-size: clamp(20px, 2.5vw, 28px); }
-.human-welcome p { margin: 0; color: var(--shop-muted); }
-.human-questions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
-.human-questions button, .jump-button { border: 1px solid var(--shop-accent-line); border-radius: 8px; padding: 6px 10px; background: var(--shop-surface); color: var(--shop-accent-strong); font: inherit; font-size: 13px; cursor: pointer; }
-.human-questions button:hover, .jump-button:hover { background: var(--shop-accent-soft); }
-.human-message { margin: 0 0 14px; }
-.message-time { text-align: center; color: var(--shop-muted); font-size: 12px; margin-bottom: 8px; }
-.message-row { display: flex; gap: 9px; align-items: start; }
-.outgoing .message-row { flex-direction: row-reverse; }
-.human-avatar { width: 34px; height: 34px; flex: none; border-radius: 9px; object-fit: cover; }
-.bubble { min-width: 0; max-width: min(80%, 620px); padding: 8px 11px; border-radius: 2px 11px 11px; background: var(--shop-page); white-space: pre-wrap; overflow-wrap: anywhere; }
-.outgoing .bubble { border-radius: 11px 2px 11px 11px; background: var(--shop-accent-soft); }
-.sender-name { display: block; margin-bottom: 2px; font-size: 12px; color: var(--shop-muted); }
-.loading-tip { color: var(--shop-muted); }
-.message-load-error { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; color: var(--el-color-danger-dark-2); }
-.human-composer { position: relative; flex: none; padding: 10px clamp(10px, 2vw, 24px) 8px; border-top: 1px solid var(--shop-line); }
-.human-composer > :not(.jump-button) { max-width: 820px; margin-inline: auto; }
-.jump-button { position: absolute; bottom: calc(100% + 8px); right: 12px; }
-.handoff-context-note { margin: 0 0 6px; padding: 6px 9px; border-radius: 7px; background: var(--shop-accent-soft); color: var(--shop-accent-strong); font-size: 12px; }
-.human-form { display: flex; align-items: end; gap: 7px; padding: 5px; border: 1px solid var(--shop-line); border-radius: 10px; }
-.human-form:focus-within { border-color: var(--shop-accent); }
-.human-form textarea { flex: 1; min-width: 0; max-height: 120px; padding: 5px 7px; border: 0; background: transparent; color: inherit; font: inherit; resize: vertical; outline: 0; }
-.composer-meta { display: flex; justify-content: space-between; margin-top: 4px; color: var(--shop-muted); font-size: 11px; }
-@media (max-width: 580px) {
-  .human-form textarea { font-size: 16px; }
-  .composer-meta { justify-content: end; }
-  .shortcut { display: none; }
+.handoff-status {
+  flex: none; margin: 0; text-align: center; border-bottom: 1px solid var(--support-border);
+  padding: 11px 16px; background: var(--support-soft); color: var(--support-ink); font-size: 13px;
 }
-.is-compact :is(.handoff-context-note, .composer-meta) { display: none; }
-.is-compact .human-composer { padding: 2px 5px; }
-.is-compact .human-form { padding: 2px; }
-.is-compact .human-form textarea { box-sizing: border-box; height: 36px; font-size: 16px; }
+.handoff-status::before { content: ''; display: inline-block; width: 7px; height: 7px; background: currentColor; border-radius: 50%; margin-right: 8px; vertical-align: 1px; }
+.handoff-status:is(.is-resolved,.is-replied) { color: #12624b; background: #ecf8f3; border-color: #d2ebdf; }
+.support-link { color: var(--support-ink); font-weight: 600; }
+.human-icon, .human-avatar {
+  display: grid; flex: none; place-items: center; width: 38px; height: 38px; border-radius: 14px;
+  font-size: 20px; background: var(--support-soft); color: var(--support-ink); object-fit: cover;
+}
+.human-welcome > .human-icon { margin: auto; width: 68px; height: 68px; border-radius: 24px; font-size: 34px; animation: shop-reveal .42s var(--shop-ease); }
+.human-message + .human-message { margin-top: 16px; }
+.human-message:last-of-type .message-row { animation: var(--shop-enter); }
+.message-time, .loading-tip, .message-load-error { padding-block: 6px; margin-bottom: 12px; color: var(--shop-muted); font-size: 12px; text-align: center; }
+.message-load-error { color: #aa3524; }
+.message-row { display: flex; align-items: flex-start; gap: 12px; }
+.outgoing .message-row { flex-direction: row-reverse; }
+.outgoing .human-avatar { border-radius: 50%; }
+.bubble { min-width: 0; max-width: min(80%,615px); padding: 12px 16px; border-radius: 4px 16px 16px; background: #f4f6f8; overflow-wrap: anywhere; }
+.sender-name { display: block; color: var(--support-ink); font-size: 12px; margin-bottom: 4px; }
+.human-text { font-size: 15px; white-space: pre-wrap; line-height: 1.7; }
+.outgoing .bubble { background: var(--support-soft); border-radius: 16px 4px 16px 16px; }
+.outgoing .sender-name { color: var(--shop-muted); }
+.message-reference { display: grid; gap: 4px; margin-top: 10px; padding-top: 9px; border-top: 1px solid var(--support-border); font-size: 13px; }
+.handoff-context-note { margin: 0 auto 8px; padding: 8px 12px; border-radius: 10px; font-size: 13px; background: var(--support-soft); color: var(--support-ink); overflow-wrap: anywhere; }
+.handoff-context-note .el-button { color: var(--support-ink); margin-left: 6px; }
+@media (max-width: 670px) {
+  .message-row { gap: 8px; }
+  .bubble { padding: 10px 12px; max-width: calc(100% - 43px); }
+  .human-icon, .human-avatar { width: 32px; height: 32px; border-radius: 12px; }
+  .human-icon { font-size: 17px; }
+  .shortcut { display: none; }
+  .human-composer .composer-meta { justify-content: flex-end; }
+  .handoff-status { padding: 9px 10px; font-size: 12px; }
+}
+.is-compact .handoff-status { display: none; }
+.is-compact .handoff-context-note { font-size: 12px; padding: 4px; margin-bottom: 4px; }
 </style>
