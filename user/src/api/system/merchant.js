@@ -12,6 +12,9 @@ export const saveMerchantShopCategory = (id, data) => request({
 export const deleteMerchantShopCategory = id => request({ url: `${categoryUrl}/${id}`, method: 'delete' })
 export const listMerchantProducts = params => request({ url: '/merchant/products', params })
 export const getMerchantProduct = id => request({ url: `/merchant/products/${id}` })
+export const suggestProductCopy = data => request({
+  url: '/merchant/ai/product-copy', method: 'post', data, timeout: 65000
+})
 export const saveMerchantProduct = (id, data) => request({
   url: id ? `/merchant/products/${id}` : '/merchant/products', method: id ? 'put' : 'post', data
 })

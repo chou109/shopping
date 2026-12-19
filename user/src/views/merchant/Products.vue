@@ -92,6 +92,7 @@
         <h3>基本信息</h3>
         <el-form-item label="商品名称"><el-input v-model="draft.name" maxlength="60" /></el-form-item>
         <el-form-item label="简要描述"><el-input v-model="draft.subTitle" maxlength="100" /></el-form-item>
+        <MerchantCopy v-if="editing && canEdit" :draft="draft" @apply="(field, text) => draft[field] = text" />
         <el-form-item label="平台商品类目">
           <el-select v-model="draft.categoryId" filterable placeholder="选择平台类目" aria-label="平台商品类目">
             <el-option v-for="category in categories" :key="category.id" :label="category.name" :value="category.id" />
@@ -157,6 +158,7 @@ import { getProductImageUrl, handleImageError } from '@/utils/image'
 import { formatOrderPrice as formatPrice } from '@/utils/orderDisplay.mjs'
 import { getFrontCategoryTree } from '@/api/system/category'
 import MerchantProductPreview from '@/components/MerchantProductPreview.vue'
+import MerchantCopy from './MerchantCopy.vue'
 import {
   adjustMerchantStock, archiveMerchantProduct, changeMerchantProductStatus, getMerchantProduct,
   getMerchantShopCategories, listMerchantProducts, saveMerchantProduct, uploadMerchantProductImage
