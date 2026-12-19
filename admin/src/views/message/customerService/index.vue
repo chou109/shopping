@@ -88,6 +88,10 @@
           <button v-if="!followLatest" class="jump-latest" type="button" @click="jumpLatest">↓ 回到最新</button>
           <div v-if="canReply" class="input-area">
             <div class="quick-replies">
+              <SupportAssistant v-if="currentSession.handoff?.requestId && messageList.at(-1)?.senderType === 1 && !messageError && !loadingMessages && !busy"
+                :key="draftKey(currentSession) + ':' + messageList.at(-1).id" :session-id="currentSession.sessionId"
+                :request-id="currentSession.handoff.requestId" :through-id="messageList.at(-1).id"
+                :load="assistPlatformSupport" :draft="inputMessage" @apply="inputMessage = $event" />
               <button v-for="reply in quickReplies" :key="reply" type="button" class="quick-tag"
                 :aria-label="'填入快捷回复：' + reply" @click="inputMessage = reply">{{ reply }}</button>
             </div>
@@ -112,7 +116,8 @@ import { ref, computed, reactive, onMounted, onActivated, onDeactivated, nextTic
 import { ElMessage, ElMessageBox } from 'element-plus'
 import useUserStore from '@/store/modules/user'
 import { ArrowLeft, Refresh, Search, User, ChatDotRound, Service } from '@element-plus/icons-vue'
-import { getSessionList, getSessionMessages, updateHandoff, replyMessage, markAsRead } from '@/api/message/customerMessage'
+import { getSessionList, getSessionMessages, updateHandoff, replyMessage, markAsRead, assistPlatformSupport } from '@/api/message/customerMessage'
+import SupportAssistant from '../../../../../ui/SupportAssistant.vue'
 import { CustomerMessageDataError, draftKey, filterSessions, readCustomerMessageList } from '@/utils/customerMessageData.mjs'
 
 const route = useRoute()

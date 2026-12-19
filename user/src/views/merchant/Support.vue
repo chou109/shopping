@@ -55,6 +55,9 @@
         </div>
         <form class="inbox-reply" @submit.prevent="sendReply">
           <button v-if="!followLatest" type="button" class="inbox-jump" @click="jumpLatest">↓ 回到最新</button>
+          <SupportAssistant v-if="state === 'pending' && !messageError && !loadingMessages && !sending"
+            :key="active.sessionId + ':' + messages.at(-1).id" :session-id="active.sessionId"
+            :through-id="messages.at(-1).id" :load="assistShopSupport" :draft="draft" @apply="draft = $event" />
           <textarea v-model="draft" rows="2" maxlength="500" aria-label="回复买家" placeholder="输入回复"
             @keydown="handleReplyKey" />
           <el-button native-type="submit" type="primary" :loading="sending"
@@ -69,11 +72,13 @@
 <script setup>
 import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
 import { Search } from '@element-plus/icons-vue'
+import SupportAssistant from '../../../../ui/SupportAssistant.vue'
 import { useSupportViewport } from '@/composables/useSupportViewport'
 import { useRoute } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import {
-  listShopSupportSessions, getShopSupportMessages, replyToShopSupport, markShopSupportRead, resolveShopSupport
+  listShopSupportSessions, getShopSupportMessages, replyToShopSupport, markShopSupportRead, resolveShopSupport,
+  assistShopSupport
 } from '@/api/system/merchant'
 import { readCustomerMessageList, shopSupportLabels, shopSupportState } from '@/utils/customerMessageData.mjs'
 

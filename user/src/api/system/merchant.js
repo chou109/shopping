@@ -53,6 +53,9 @@ const supportSessionsUrl = '/merchant/support/sessions'
 const supportSessionUrl = id => `${supportSessionsUrl}/${encodeURIComponent(id)}`
 export const listShopSupportSessions = () => request({ url: supportSessionsUrl })
 export const getShopSupportMessages = id => request({ url: supportSessionUrl(id) })
+export const assistShopSupport = (id, data) => request({
+  url: `${supportSessionUrl(id)}/assistant`, method: 'post', data, timeout: 65000
+})
 export const replyToShopSupport = (id, content) => request({
   url: `${supportSessionUrl(id)}/reply`, method: 'post', data: { content }
 })

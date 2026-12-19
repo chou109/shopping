@@ -16,6 +16,7 @@ export default defineConfig(({ mode, command }) => {
     optimizeDeps: { include: elementPlusDeps(__dirname) },
     plugins: createVitePlugins(env, command === 'build'),
     resolve: {
+      dedupe: ['vue'],
       // https://cn.vitejs.dev/config/#resolve-alias
       alias: {
         // 设置路径

@@ -140,6 +140,28 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
         )
     </select>
 
+    <!-- 仅取当前店铺或本次平台受理的最近消息，不加载用户资料、订单号和附件。 -->
+    <select id="selectAssistantMessages" resultMap="CustomerMessageResult">
+        select cm.id, cm.sender_type, cm.message_type, cm.shop_resolved_at,
+               case when cm.message_type = 1 then cm.content end as content
+        from customer_message cm
+        where cm.session_id = #{sessionId} and cm.status = 1
+        <choose>
+            <when test="shopId != null">
+                and cm.shop_id = #{shopId}
+            </when>
+            <otherwise>
+                and cm.shop_id is null and cm.id &gt;= #{requestId}
+                and exists (
+                    select 1 from customer_handoff h
+                    where h.session_id = cm.session_id and h.request_message_id = #{requestId}
+                      and h.state = 'in_progress' and h.accepted_by = #{agentId}
+                )
+            </otherwise>
+        </choose>
+        order by cm.id desc limit 6
+    </select>
+
     <select id="selectShopMessages" resultMap="CustomerMessageResult">
         <include refid="selectCustomerMessageVo"/>
         where shop_id = #{shopId} and session_id = #{sessionId} and status = 1

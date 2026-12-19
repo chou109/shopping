@@ -1,5 +1,9 @@
 import request from '@/utils/request'
 
+export const assistPlatformSupport = (id, data) => request({
+  url: `/platform/support/sessions/${encodeURIComponent(id)}/assistant`, method: 'post', data, timeout: 65000
+})
+
 /**
  * 平台人工客服消息 API
  */
