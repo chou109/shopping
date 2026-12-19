@@ -5,6 +5,7 @@
       <router-view v-else />
       <!-- 右侧固定侧边栏 -->
       <FixedSidebar v-if="isStorefront && $route.matched.length && !$route.meta.hideQuickNav" />
+      <ProductComparison v-if="isStorefront && comparing" />
     </div>
   </el-config-provider>
 </template>
@@ -13,11 +14,16 @@
 import { defineAsyncComponent, defineComponent } from 'vue'
 import zhCn from 'element-plus/es/locale/lang/zh-cn'
 import { isStorefront } from '@/utils/workspaceNavigation'
+import { comparing } from '@/composables/productComparison'
 
 export default defineComponent({
   name: 'App',
   components: {
+    ProductComparison: defineAsyncComponent(() => import('@/components/ProductComparison.vue')),
     FixedSidebar: defineAsyncComponent(() => import('@/views/index/FixedSidebar.vue'))
+  },
+  setup() {
+    return { comparing }
   },
   data() {
     return { locale: zhCn, isStorefront }

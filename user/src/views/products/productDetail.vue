@@ -36,6 +36,8 @@ import { recordFootprint } from '@/api/system/footprint'
 import { createDirectOrder, payOrder } from '@/api/system/orderInfo'
 import { toggleFavorite, checkFavorite } from '@/api/system/favorite'
 import { getToken } from '@/utils/auth'
+import CompareProduct from '@/components/CompareProduct.vue'
+import OpenComparison from '@/components/OpenComparison.vue'
 import PurchaseDialog from '@/components/PurchaseDialog/index.vue'
 import { buildDirectOrderPayload, formatProductPrice, normalizeProductStock } from '@/utils/productDetail.mjs'
 
@@ -910,6 +912,10 @@ watch(() => route.query.id, (newId, oldId) => {
                 </el-icon>
               </button>
             </div>
+            <div class="detail-comparison">
+              <CompareProduct :product="product" />
+              <OpenComparison />
+            </div>
             <button type="button" class="ask-gogo-btn" @click="askGogoAboutProduct" :disabled="!product.id">
               <el-icon><ChatDotRound /></el-icon>
               <span>问一问逛逛</span>
@@ -1119,6 +1125,7 @@ watch(() => route.query.id, (newId, oldId) => {
 .image-count { right: 14px; bottom: 14px; }
 .out-of-stock { font-size: 16px; padding: 12px 24px; }
 .product-detail .shop-card { grid-area: seller; padding: 18px 20px; }
+.detail-comparison { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
 .shop-header, .shop-rating, .shop-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 14px; }
 .shop-info { min-width: 0; flex: 1 1 140px; }
 .shop-name { font-weight: 620; font-size: 16px; overflow-wrap: anywhere; }

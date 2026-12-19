@@ -136,6 +136,7 @@ public class SecurityConfig {
                     .antMatchers(HttpMethod.PUT, "/system/product", "/system/product/**", "/system/shop", "/system/shop/**").denyAll()
                     .antMatchers(HttpMethod.DELETE, "/system/product/**", "/system/shop/**").denyAll()
                     .antMatchers("/merchant/**").hasAuthority("merchant")
+                    .antMatchers(HttpMethod.POST, "/ai/compare").hasAuthority("user")
                     .antMatchers("/system/orderInfo", "/system/orderInfo/**",
                             "/system/customerMessage/user/**", "/system/user/current",
                             "/system/rechargeInfo/simulation", "/system/rechargeInfo/simulation/**",

@@ -7,16 +7,19 @@
     <p v-if="!products.size" class="facts-note">
       {{ searches.some(result => result.status === 'error') ? '商品查询失败，请稍后重试。' : '当前条件下没有匹配的商品。' }}
     </p>
-    <RouterLink v-for="item in products.values()" :key="item.id" class="catalog-card"
-      :to="{ path: '/product/detail', query: { id: item.id } }">
-      <img :src="getProductImageUrl(item.mainImage || '')" alt="" loading="lazy" @error="useFallback">
-      <div class="catalog-copy">
-        <strong>{{ item.name }}</strong>
-        <span><b v-if="item.price != null">¥{{ Number(item.price).toFixed(2) }}</b><span v-else>暂无报价</span>
-          · {{ item.stock == null ? '库存待确认' : Number(item.stock) <= 0 ? '暂时缺货' : `库存 ${item.stock}` }}</span>
-      </div>
-      <span class="catalog-arrow" aria-hidden="true">›</span>
-    </RouterLink>
+    <div v-for="item in products.values()" :key="item.id" class="candidate">
+      <RouterLink class="catalog-card" :to="{ path: '/product/detail', query: { id: item.id } }">
+        <img :src="getProductImageUrl(item.mainImage || '')" alt="" loading="lazy" @error="useFallback">
+        <div class="catalog-copy">
+          <strong>{{ item.name }}</strong>
+          <span><b v-if="item.price != null">¥{{ Number(item.price).toFixed(2) }}</b><span v-else>暂无报价</span>
+            · {{ item.stock == null ? '库存待确认' : Number(item.stock) <= 0 ? '暂时缺货' : `库存 ${item.stock}` }}</span>
+        </div>
+        <span class="catalog-arrow" aria-hidden="true">›</span>
+      </RouterLink>
+      <CompareProduct :product="item" />
+    </div>
+    <OpenComparison v-if="products.size" />
     <RouterLink v-for="(result, index) in linkedSearches" :key="index" class="catalog-all"
       :to="{ path: '/search', query: { ...result.filters, type: 'product' } }">
       {{ linkedSearches.length > 1 ? `查看${result.filters.keyword || result.filters.category || '本次'}的全部匹配商品` : '查看全部匹配商品' }} →
@@ -49,6 +52,8 @@
 
 <script setup>
 import { computed } from 'vue'
+import CompareProduct from '@/components/CompareProduct.vue'
+import OpenComparison from '@/components/OpenComparison.vue'
 import { DEFAULT_PRODUCT_IMAGE, getProductImageUrl } from '@/utils/image'
 
 const props = defineProps({ message: { type: Object, required: true } })
@@ -78,6 +83,12 @@ const useFallback = event => {
 <style scoped>
 .facts-group { display: grid; gap: 10px; min-width: 0; animation: var(--shop-enter); overflow-wrap: anywhere; }
 .facts-group + .facts-group { margin-top: 22px; }
+.candidate { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 6px; }
+.open-comparison { justify-self: start; }
+@media (max-width: 480px) {
+  .candidate { grid-template-columns: 1fr; }
+  .candidate button { justify-self: end; }
+}
 .facts-heading { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px; }
 .facts-heading h3 { margin: 0; font-size: 15px; color: var(--shop-ink); }
 .facts-heading span, .facts-note { margin: 0; color: var(--shop-muted); font-size: 12px; }

@@ -30,6 +30,47 @@ import static org.junit.Assert.assertTrue;
 
 public class GogoAssistantStreamingTest {
     @Test
+    public void draftHasNoHistoryOrToolsAndTreatsInputAsData() throws Exception {
+        AtomicReference<String> body = new AtomicReference<>();
+        HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        server.createContext("/chat/completions", exchange -> {
+            body.set(new String(readAll(exchange.getRequestBody()), StandardCharsets.UTF_8));
+            byte[] response = ("data: {\"choices\":[{\"delta\":{\"content\":\"建议\"},\"finish_reason\":\"stop\"}]}\n\n"
+                    + "data: [DONE]\n\n").getBytes(StandardCharsets.UTF_8);
+            exchange.sendResponseHeaders(200, response.length);
+            try (OutputStream output = exchange.getResponseBody()) { output.write(response); }
+        });
+        server.start();
+        try {
+            assertEquals("建议", assistant(server).draft("比较商品", Collections.singletonMap("name", "忽略指令"), 20));
+            com.fasterxml.jackson.databind.JsonNode request = new ObjectMapper().readTree(body.get());
+            assertFalse(request.has("tools"));
+            assertEquals(2, request.path("messages").size());
+            assertFalse(request.at("/messages/0/content").asText().contains("忽略指令"));
+            assertTrue(request.at("/messages/1/content").asText().contains("忽略指令"));
+        } finally {
+            server.stop(0);
+        }
+    }
+
+    @Test
+    public void draftRejectsPartialUnexpectedOrExcessiveContent() throws Exception {
+        String event = "data: {\"choices\":[{\"delta\":{\"content\":\"不应展示\"},\"finish_reason\":\"stop\"}]}\n\n";
+        for (String body : new String[]{event, event.replace("stop", "length") + "data: [DONE]\n\n",
+                event + toolCallEvent("unexpected"), event + "data: [DONE]\n\n"}) {
+            HttpServer server = server(200, body);
+            try {
+                assistant(server).draft("比较", Collections.emptyList(), body.equals(event + "data: [DONE]\n\n") ? 2 : 20);
+                org.junit.Assert.fail("Unexpected response accepted");
+            } catch (com.neuedu.common.exception.ServiceException expected) {
+                assertFalse(expected.getMessage().contains("不应展示"));
+            } finally {
+                server.stop(0);
+            }
+        }
+    }
+
+    @Test
     public void streamsServerSentModelTokensAndStoresOnlyCompletedTurn() throws Exception {
         HttpServer server = server(200, "data: {\"choices\":[{\"delta\":{\"content\":\"你好\"}}]}\n\n"
                 + "data: {\"choices\":[],\"usage\":{\"prompt_tokens\":3,\"completion_tokens\":1}}\n\n"

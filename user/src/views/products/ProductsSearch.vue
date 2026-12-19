@@ -61,6 +61,10 @@
       </div>
     </section>
 
+    <div class="selection-strip">
+      <span>选 2～3 件，让逛逛帮你对比</span>
+      <OpenComparison />
+    </div>
     <section class="catalog-results" :data-browse-location="route.fullPath" :aria-busy="loading">
       <div v-if="loading" class="catalog-skeleton" role="status" aria-label="正在加载搜索结果">
         <el-skeleton v-for="n in 4" :key="n" :rows="2" animated />
@@ -73,22 +77,24 @@
         <section v-if="products.length" aria-label="商品结果" class="product-section">
           <h2 v-if="shops.length">商品</h2>
           <div class="product-grid">
-            <RouterLink v-for="item in products" :key="item.id" class="product-item"
-              :to="{ path: '/product/detail', query: { id: item.id } }">
-              <article class="product-card">
-                <div class="product-image">
-                  <img loading="lazy" :src="getProductImageUrl(item.mainImage)" alt="" @error="handleImageError" />
-                </div>
-                <div class="product-info">
-                  <h3 class="product-name">{{ item.name }}</h3>
-                  <div v-if="item.subTitle" class="product-desc">{{ item.subTitle }}</div>
-                  <div class="product-price">¥{{ formatProductPrice(item.price) }}</div>
-                  <div v-if="item.stock !== undefined && item.stock !== null" class="product-meta">
-                    {{ item.stock > 0 ? `库存 ${item.stock} 件` : '暂无库存' }}
+            <div v-for="item in products" :key="item.id" class="comparable-product">
+              <RouterLink class="product-item" :to="{ path: '/product/detail', query: { id: item.id } }">
+                <article class="product-card">
+                  <div class="product-image">
+                    <img loading="lazy" :src="getProductImageUrl(item.mainImage)" alt="" @error="handleImageError" />
                   </div>
-                </div>
-              </article>
-            </RouterLink>
+                  <div class="product-info">
+                    <h3 class="product-name">{{ item.name }}</h3>
+                    <div v-if="item.subTitle" class="product-desc">{{ item.subTitle }}</div>
+                    <div class="product-price">¥{{ formatProductPrice(item.price) }}</div>
+                    <div v-if="item.stock !== undefined && item.stock !== null" class="product-meta">
+                      {{ item.stock > 0 ? `库存 ${item.stock} 件` : '暂无库存' }}
+                    </div>
+                  </div>
+                </article>
+              </RouterLink>
+              <CompareProduct :product="item" />
+            </div>
           </div>
         </section>
 
@@ -125,6 +131,8 @@
 <script setup>
 import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import CompareProduct from '@/components/CompareProduct.vue'
+import OpenComparison from '@/components/OpenComparison.vue'
 import api from '@/utils/request'
 import { getFrontCategoryTree } from '@/api/system/category'
 import { listHotShop } from '@/api/system/shop'
@@ -279,3 +287,14 @@ watch(() => route.fullPath, () => {
   loadSearchResults()
 }, { immediate: true })
 </script>
+
+<style scoped>
+.comparable-product { min-width: 0; position: relative; }
+.comparable-product .product-item { height: 100%; }
+.comparable-product .pick-compare { position: absolute; top: 12px; right: 12px; box-shadow: 0 2px 7px #1320310e; }
+.selection-strip { display: flex; align-items: center; flex-wrap: wrap; gap: 4px; justify-content: space-between; position: sticky; top: 0; z-index: 3; margin-top: 12px; background: var(--shop-page); color: var(--shop-muted); font-size: 13px; padding: 6px 0; }
+@media (max-width: 600px) {
+  .comparable-product .pick-compare { top: 8px; right: 8px; min-height: 31px; padding: 4px 7px; }
+  .selection-strip { font-size: 12px; }
+}
+</style>
