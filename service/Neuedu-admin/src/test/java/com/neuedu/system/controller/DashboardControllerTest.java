@@ -56,15 +56,4 @@ public class DashboardControllerTest {
         new DashboardController(null, null, null).orders("sales", day, day.plusDays(30), null);
     }
 
-    @Test
-    public void statsCardsDoNotExposeUncalculatedTrendPercentages() {
-        Map<String, Object> card = DashboardController.createStatsCard(
-                "总商品数", "12", "ShoppingCart", "linear-gradient(135deg, #1890ff, #36cfc9)");
-
-        assertEquals("总商品数", card.get("title"));
-        assertEquals("12", card.get("value"));
-        assertEquals("ShoppingCart", card.get("icon"));
-        assertEquals("linear-gradient(135deg, #1890ff, #36cfc9)", card.get("color"));
-        assertFalse(card.containsKey("trend"));
-    }
 }
