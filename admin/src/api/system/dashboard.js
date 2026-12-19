@@ -18,13 +18,6 @@ export function getStatistics() {
 }
 
 // 获取统计卡片数据
-export function getStatsCards() {
-  return request({
-    url: '/system/dashboard/stats-cards',
-    method: 'get'
-  })
-}
-
 // 获取销售趋势数据
 export function getSalesTrend(timeRange = 'week') {
   return request({

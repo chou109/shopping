@@ -14,7 +14,6 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
 import java.math.BigDecimal;
-import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.util.*;
 
@@ -35,18 +34,6 @@ public class DashboardController extends BaseController {
         Map<String, Object> summary = dashboard.summary();
         summary.put("role", "admin");
         return success(summary);
-    }
-
-    @GetMapping("/stats-cards")
-    public AjaxResult getStatsCards() {
-        Map<String, Object> summary = dashboard.summary();
-        BigDecimal sales = new BigDecimal(summary.get("totalSales").toString());
-        return success(Arrays.asList(
-                createStatsCard("总商品数", summary.get("totalProducts").toString(), "ShoppingCart", "#3154c9"),
-                createStatsCard("订单数量", summary.get("totalOrders").toString(), "List", "#087665"),
-                createStatsCard("销售总额", "¥" + sales.setScale(2, RoundingMode.HALF_UP), "Money", "#a84c17"),
-                createStatsCard("店铺数量", summary.get("totalShops").toString(), "Shop", "#654aba")
-        ));
     }
 
     @GetMapping("/sales-trend")
@@ -138,12 +125,4 @@ public class DashboardController extends BaseController {
         return success(shops.selectShopByUserId(getUserId()));
     }
 
-    static Map<String, Object> createStatsCard(String title, String value, String icon, String color) {
-        Map<String, Object> card = new HashMap<>();
-        card.put("title", title);
-        card.put("value", value);
-        card.put("icon", icon);
-        card.put("color", color);
-        return card;
-    }
 }
