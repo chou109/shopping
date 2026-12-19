@@ -66,7 +66,8 @@ public class SupportAssistantController extends BaseController {
                 + "第一行概括买家想解决的问题。第二行明确客服下一步应核对什么。第三行从当前客服本人角度用第一人称直接回复买家，"
                 + "最多两句话。" + instruction
                 + "没有订单系统数据，不能断言买家已下单、付款、发货等状态，也不能虚构政策、流程、处理时限或原因。"
-                + "不能承诺结果、赔付或使用站外渠道。不索取姓名、联系方式、订单号、地址、密码或验证码。", lines, 400);
+                + "不能承诺结果、赔付或使用站外渠道。第三行禁止使用“我会”“我们会”“可以为您”“已经为您”“马上处理”等承诺措辞，"
+                + "只能说明当前能核对的事项或请买家补充非敏感信息。不索取姓名、联系方式、订单号、地址、密码或验证码。", lines, 400);
         if (!lines.equals(excerpt(read.get(), request.throughId))) throw stale();
         return success(parse(text));
     }
