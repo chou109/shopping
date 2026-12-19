@@ -1,5 +1,9 @@
 import request from '@/utils/request'
 
+export const reviewBusiness = days => request({
+  url: '/platform/ai/business-review', method: 'post', params: { days }, timeout: 65000
+})
+
 /**
  * 首页统计Dashboard API
  * 平台经营看板

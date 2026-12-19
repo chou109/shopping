@@ -89,18 +89,22 @@ public class DashboardController extends BaseController {
 
     @GetMapping("/recent-orders")
     public AjaxResult getRecentOrders(@RequestParam(defaultValue = "5") int limit) {
-        return success(dashboard.orderRows("all", null, null, Math.min(50, Math.max(1, limit))));
+        return success(dashboard.orderRows("all", null, null, null, Math.min(50, Math.max(1, limit))));
     }
 
     @GetMapping("/orders")
     public TableDataInfo orders(@RequestParam(defaultValue = "all") String group,
                                 @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate day,
+                                @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate endDay,
                                 @RequestParam(required = false) String orderNo) {
         if (!"all".equals(group) && !"sales".equals(group) && !GROUPS.contains(group)) {
             throw new ServiceException("请选择有效的订单状态");
         }
+        if (endDay != null && (day == null || endDay.isBefore(day) || endDay.isAfter(day.plusDays(29)))) {
+            throw new ServiceException("请选择不超过 30 天的有效日期范围");
+        }
         startPage();
-        return getDataTable(dashboard.orderRows(group, day, orderNo, null));
+        return getDataTable(dashboard.orderRows(group, day, endDay, orderNo, null));
     }
 
     @GetMapping("/category-stats")

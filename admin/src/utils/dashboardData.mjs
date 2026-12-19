@@ -36,3 +36,14 @@ export function readDashboardSalesTrend(response) {
   }
   return data
 }
+
+export function readBusinessReview(response) {
+  const data = readDashboardObject(response, '经营对比')
+  for (const period of [data.current, data.previous]) {
+    if (!period?.start || !period.end || !Number.isFinite(period.sales) ||
+        ![period.orders, period.paidOrders, period.refunds].every(n => Number.isInteger(n) && n >= 0)) {
+      throw new DashboardDataError('经营对比数据不完整，请重试')
+    }
+  }
+  return data
+}

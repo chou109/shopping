@@ -44,6 +44,7 @@
           <el-icon><Warning /></el-icon>订单归属异常<b>{{ summary.data.unassignedOrders }}</b>
         </RouterLink>
       </nav>
+      <BusinessReview :key="reviewVersion" @details="(label, filters) => details.open(label, filters)" />
     </template>
 
     <div class="overview-grid">
@@ -128,12 +129,14 @@ import {
 import { DashboardDataError, readDashboardArray, readDashboardObject, readDashboardSalesTrend } from '@/utils/dashboardData.mjs'
 import { getDashboardActionRoute } from '@/utils/dashboardRoutes.mjs'
 import DashboardPanel from './platform/DashboardPanel.vue'
+import BusinessReview from './platform/BusinessReview.vue'
 import OrderBreakdown from './platform/OrderBreakdown.vue'
 
 const user = useUserStore()
 const router = useRouter()
 const navigate = action => router.push(getDashboardActionRoute(action))
 const details = ref(null)
+const reviewVersion = ref(0)
 const today = ref('')
 const range = ref('week')
 const ranges = [{ key: 'week', label: '近 7 天' }, { key: 'month', label: '近 30 天' },
@@ -171,6 +174,7 @@ const categories = report('商品分类', getCategoryStats)
 const reports = [summary, trend, distribution, recent, hot, categories]
 const updating = computed(() => reports.some(item => item.loading))
 function reload() {
+  reviewVersion.value++
   today.value = new Date().toLocaleDateString('zh-CN', { year: 'numeric', month: 'long', day: 'numeric' })
   reports.forEach(item => item.load())
 }

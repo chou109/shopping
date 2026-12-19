@@ -47,7 +47,13 @@ public class DashboardControllerTest {
 
     @Test(expected = ServiceException.class)
     public void invalidOrderFilterCannotSilentlyReturnAllOrders() {
-        new DashboardController(null, null, null).orders("unknown", null, null);
+        new DashboardController(null, null, null).orders("unknown", null, null, null);
+    }
+
+    @Test(expected = ServiceException.class)
+    public void rejectsOverlongDrillDown() {
+        LocalDate day = LocalDate.of(2026, 12, 1);
+        new DashboardController(null, null, null).orders("sales", day, day.plusDays(30), null);
     }
 
     @Test

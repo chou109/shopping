@@ -13,10 +13,14 @@ public interface DashboardMapper {
 
     List<Map<String, Object>> salesTrend(@Param("start") LocalDate start);
 
+    List<Map<String, Object>> reviewPeriods(@Param("previousStart") LocalDate previousStart,
+                                            @Param("start") LocalDate start, @Param("end") LocalDate end);
+
     List<Map<String, Object>> categoryStats();
 
     List<Map<String, Object>> orderDistribution();
 
     List<Map<String, Object>> orderRows(@Param("group") String group, @Param("day") LocalDate day,
+                                        @Param("endDay") LocalDate endDay,
                                         @Param("orderNo") String orderNo, @Param("limit") Integer limit);
 }

@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 
 import {
   DashboardDataError,
+  readBusinessReview,
   readDashboardArray,
   readDashboardObject,
   readDashboardSalesTrend
@@ -22,4 +23,14 @@ test('rejects failed or malformed dashboard responses', () => {
   assert.throws(() => readDashboardObject({ code: 200, data: [] }), DashboardDataError)
   assert.throws(() => readDashboardArray({ code: 200, data: [null] }, '商品列表'), DashboardDataError)
   assert.throws(() => readDashboardSalesTrend({ code: 200, data: { dates: [], amounts: [1], orderCounts: [] } }), /格式异常/)
+})
+
+test('business review keeps empty periods without AI and rejects incomplete metrics', () => {
+  const current = { start: '2026-12-08', end: '2026-12-14', sales: 0, orders: 0, paidOrders: 0, refunds: 0 }
+  const previous = { ...current, start: '2026-12-01', end: '2026-12-07', orders: 2, sales: 23.54, paidOrders: 1, refunds: 1 }
+  const data = { current, previous, notice: '暂无解读' }
+  assert.equal(readBusinessReview({ code: 200, data }), data)
+  for (const period of [null, { ...previous, sales: null }, { ...previous, refunds: -1 }, { ...previous, end: '' }]) {
+    assert.throws(() => readBusinessReview({ code: 200, data: { current, previous: period } }), DashboardDataError)
+  }
 })

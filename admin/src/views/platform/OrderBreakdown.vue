@@ -8,7 +8,8 @@
       <el-alert v-if="failed" type="error" title="订单加载失败" :closable="false">
         <el-button link type="primary" @click="load">重试</el-button>
       </el-alert>
-      <el-empty v-else-if="!loading && !rows.length" description="暂无符合条件的订单" :image-size="80" />
+      <el-skeleton v-else-if="loading" :rows="2" />
+      <el-empty v-else-if="!rows.length" description="暂无符合条件的订单" :image-size="80" />
       <template v-else>
         <p class="read-only">共 {{ total }} 笔 · 订单金额按下单时记录，退款与取消不计入销售额</p>
         <article v-for="row in rows" :key="row.orderNo" class="summary-order">
@@ -56,9 +57,9 @@ function search() {
   page.value = 1
   load()
 }
-function open(label, { group = 'all', day, orderNo = '' } = {}) {
+function open(label, { group = 'all', day, endDay, orderNo = '' } = {}) {
   title.value = label
-  params = { group, day }
+  params = { group, day, endDay }
   number.value = orderNo
   rows.value = []
   total.value = 0
