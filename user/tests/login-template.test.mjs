@@ -57,6 +57,13 @@ test('keeps login return paths on the selected local workspace', () => {
   assert.equal(url.searchParams.get('redirect'), '/merchant/orders?status=20')
 })
 
+test('uses public workspace subdomains outside local development', () => {
+  const authUrl = new URL(workspaceUrl({ origin: 'https://egoshop.store', hostname: 'egoshop.store' }, 'auth', '/login', { role: 'user' }))
+  assert.equal(authUrl.href, 'https://auth.egoshop.store/login?role=user')
+  const merchantUrl = new URL(workspaceUrl({ origin: 'https://egoshop.store', hostname: 'egoshop.store' }, 'merchant', '/session'))
+  assert.equal(merchantUrl.href, 'https://merchant.egoshop.store/session')
+})
+
 test('honors the server captcha switch on consumer login and registration forms', () => {
   const loginSource = readFileSync(filename, 'utf8')
   const registerFilename = fileURLToPath(new URL('../src/views/register.vue', import.meta.url))
