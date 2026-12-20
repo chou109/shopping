@@ -12,7 +12,7 @@
 [![MySQL](https://img.shields.io/badge/MySQL-8.0-4479a1?logo=mysql&logoColor=white)](https://www.mysql.com/)
 [![License](https://img.shields.io/badge/license-MIT-blue.svg)](service/LICENSE)
 
-[功能概览](#功能概览) · [AI 能力](#逛逛-ai) · [快速开始](#快速开始) · [配置](#配置) · [测试与验收](#测试与验收) · [开发](#开发) · [安全边界](#安全边界) · [路线图](#路线图)
+[项目官网](https://chou109.github.io/shopping/) · [功能概览](#功能概览) · [AI 能力](#逛逛-ai) · [快速开始](#快速开始) · [配置](#配置) · [测试与验收](#测试与验收) · [开发](#开发) · [安全边界](#安全边界) · [路线图](#路线图)
 
 </div>
 
