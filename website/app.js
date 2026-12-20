@@ -1,0 +1,12 @@
+const body=document.body
+const themeButton=document.querySelector('[data-theme-toggle]')
+const savedTheme=localStorage.getItem('eshop-theme')
+if(savedTheme==='light')body.classList.add('theme-light')
+themeButton?.addEventListener('click',()=>{body.classList.toggle('theme-light');localStorage.setItem('eshop-theme',body.classList.contains('theme-light')?'light':'dark')})
+const observer=new IntersectionObserver(entries=>entries.forEach(entry=>{if(entry.isIntersecting){entry.target.classList.add('in-view');observer.unobserve(entry.target)}}),{threshold:.12})
+document.querySelectorAll('.reveal').forEach(element=>observer.observe(element))
+document.querySelectorAll('.workspace-tab').forEach(tab=>tab.addEventListener('click',()=>{const name=tab.dataset.workspace;document.querySelectorAll('.workspace-tab').forEach(item=>{const active=item===tab;item.classList.toggle('active',active);item.setAttribute('aria-selected',active)});document.querySelectorAll('[data-workspace-content]').forEach(panel=>panel.classList.toggle('hidden',panel.dataset.workspaceContent!==name))}))
+const counters=document.querySelectorAll('[data-count]')
+const counterObserver=new IntersectionObserver(entries=>entries.forEach(entry=>{if(!entry.isIntersecting)return;const node=entry.target;const target=Number(node.dataset.count);const suffix=node.dataset.suffix||'';let start=0;const step=Math.max(1,Math.ceil(target/18));const tick=()=>{start=Math.min(target,start+step);node.textContent=start+suffix;if(start<target)requestAnimationFrame(tick)};tick();counterObserver.unobserve(node)}),{threshold:.7})
+counters.forEach(node=>counterObserver.observe(node))
+document.querySelector('[data-year]').textContent=new Date().getFullYear()
